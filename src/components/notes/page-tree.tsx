@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
   ChevronRight,
@@ -17,6 +17,25 @@ import {
 } from "lucide-react";
 import type { NoteTreeNodeDTO } from "@/lib/types";
 import styles from "./notes-workspace.module.css";
+
+const EXPANDED_FOLDERS_KEY = "lifeos:notes:expanded-folders:v1";
+
+function readExpandedFolders(): Set<string> {
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(EXPANDED_FOLDERS_KEY) ?? "[]");
+    return new Set(Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeExpandedFolders(ids: Set<string>) {
+  try {
+    window.localStorage.setItem(EXPANDED_FOLDERS_KEY, JSON.stringify([...ids]));
+  } catch {
+    // The tree remains usable if browser storage is disabled or full.
+  }
+}
 
 type DropTarget = { id: string | null; placement: "inside" | "before" };
 
@@ -284,6 +303,18 @@ export function PageTree({
   onQueryChange,
 }: PageTreeProps) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [restoredExpansion, setRestoredExpansion] = useState(false);
+
+  // Load after hydration, not during the server render. Don't overwrite the
+  // saved state with the initial empty set before it has been restored.
+  useEffect(() => {
+    setExpanded(readExpandedFolders());
+    setRestoredExpansion(true);
+  }, []);
+
+  useEffect(() => {
+    if (restoredExpansion) writeExpandedFolders(expanded);
+  }, [expanded, restoredExpansion]);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const byId = useMemo(() => new Map(flatNodes.map((node) => [node.id, node])), [flatNodes]);
