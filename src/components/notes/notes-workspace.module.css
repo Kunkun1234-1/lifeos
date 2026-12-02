@@ -537,8 +537,8 @@
 
 .tabBar {
   display: flex;
-  height: 54px;
-  flex: 0 0 54px;
+  height: 36px;
+  flex: 0 0 36px;
   align-items: stretch;
   border-bottom: 1px solid var(--workspace-border);
   background: var(--workspace-raised);
@@ -560,9 +560,9 @@
 .tab {
   position: relative;
   display: flex;
-  min-width: 150px;
-  max-width: 230px;
-  flex: 0 1 210px;
+  min-width: 112px;
+  max-width: 180px;
+  flex: 0 1 160px;
   align-items: center;
   border-right: 1px solid var(--workspace-border);
   color: var(--workspace-muted);
@@ -588,14 +588,20 @@
   height: 100%;
   flex: 1;
   align-items: center;
-  gap: 8px;
-  padding: 0 4px 0 14px;
+  gap: 6px;
+  padding: 0 3px 0 10px;
   border: 0;
   color: inherit;
   background: transparent;
   cursor: pointer;
   font-size: 13px;
   text-align: left;
+}
+
+.tabSelect > svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 .tabSelect span {
@@ -606,36 +612,36 @@
 }
 
 .tabClose {
-  width: 27px;
-  height: 27px;
+  width: 24px;
+  height: 24px;
   flex: 0 0 auto;
-  margin-right: 6px;
+  margin-right: 4px;
   border-radius: 4px;
 }
 
 .newTab {
-  width: 38px;
-  height: 38px;
+  width: 30px;
+  height: 30px;
   flex: 0 0 auto;
   align-self: center;
-  margin: 0 5px;
+  margin: 0 3px;
   border-radius: 4px;
 }
 
 .tabCommand {
-  width: 42px;
-  flex: 0 0 42px;
+  width: 34px;
+  flex: 0 0 34px;
   border-left: 1px solid var(--workspace-border);
 }
 
 .editorPaneHeader {
   display: flex;
-  min-height: 44px;
-  flex: 0 0 44px;
+  min-height: 34px;
+  flex: 0 0 34px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 0 11px 0 20px;
+  gap: 12px;
+  padding: 0 8px 0 14px;
   border-bottom: 1px solid var(--workspace-border);
   background: var(--workspace-paper);
 }
@@ -677,8 +683,8 @@
 }
 
 .editorModes button {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 4px;
@@ -1566,8 +1572,29 @@
 }
 
 @media (max-width: 560px) {
+  .tabBar {
+    height: 40px;
+    flex-basis: 40px;
+  }
+
   .tab {
     min-width: 130px;
+  }
+
+  .tabClose,
+  .newTab {
+    width: 32px;
+    height: 32px;
+  }
+
+  .tabCommand {
+    width: 40px;
+    flex-basis: 40px;
+  }
+
+  .editorModes button {
+    width: 30px;
+    height: 30px;
   }
 
   .tab:not(.tabActive) {
@@ -1575,6 +1602,8 @@
   }
 
   .editorPaneHeader {
+    min-height: 38px;
+    flex-basis: 38px;
     padding-left: 12px;
   }
 
