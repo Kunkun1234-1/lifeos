@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { PageTree } from "./page-tree";
+import { useNoteScrollPosition } from "./use-note-scroll-position";
 import { TrashPanel } from "./trash-panel";
 import {
   CommandPalette,
@@ -582,6 +583,8 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
   );
 
   const empty = !treeLoading && flatNodes.length === 0;
+  const activeDocumentId = !showTrash && !empty && draft?.id === selectedId ? draft.id : null;
+  const { paneRef, onEditorReady } = useNoteScrollPosition(activeDocumentId);
   const workspaceClassName = [
     styles.workspace,
     leftCollapsed ? styles.leftCollapsed : "",
@@ -647,7 +650,7 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
             deleting={deleteNote.isPending || transitioning}
           />
 
-          <main className={styles.main}>
+          <main key={activeDocumentId ?? "no-document"} ref={paneRef} className={styles.main}>
             {showTrash ? (
               <TrashPanel onBack={leaveTrash} />
             ) : empty ? (
@@ -683,7 +686,7 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
                   </p>
                 ) : null}
               </div>
-            ) : !selectedId || (!draft && noteLoading) ? (
+            ) : !selectedId || ((!draft || draft.id !== selectedId) && noteLoading) ? (
               <div className={styles.emptyState}>
                 <div className={styles.emptyMark}>
                   <Command size={26} />
@@ -691,7 +694,7 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
                 <h2>没有打开的页面</h2>
                 <p>从左侧文件树选择页面，或按 ⌘P 打开命令面板。</p>
               </div>
-            ) : draft ? (
+            ) : draft && draft.id === activeDocumentId ? (
               <>
                 {draft.coverUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -699,6 +702,7 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
                 ) : null}
                 <PageEditor
                   noteId={draft.id}
+                  onReady={onEditorReady}
                   title={draft.title}
                   body={draft.body}
                   reading={reading}
