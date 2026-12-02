@@ -17,6 +17,7 @@ type PageEditorProps = {
   reading?: boolean;
   onTitleChange: (title: string) => void;
   onBodyChange: (body: string) => void;
+  onReady?: (noteId: string) => void;
   disabled?: boolean;
 };
 
@@ -84,6 +85,7 @@ export function PageEditor({
   reading = false,
   onTitleChange,
   onBodyChange,
+  onReady,
   disabled,
 }: PageEditorProps) {
   const loadedNoteId = useRef<string | null>(null);
@@ -105,7 +107,10 @@ export function PageEditor({
   );
 
   useEffect(() => {
-    if (loadedNoteId.current === noteId) return;
+    if (loadedNoteId.current === noteId) {
+      onReady?.(noteId);
+      return;
+    }
     loadedNoteId.current = noteId;
     suppressEditorChange.current = true;
 
@@ -118,7 +123,8 @@ export function PageEditor({
     } finally {
       suppressEditorChange.current = false;
     }
-  }, [body, editor, noteId]);
+    onReady?.(noteId);
+  }, [body, editor, noteId, onReady]);
 
   return (
     <div className={`${styles.editor} ${reading ? styles.editorReading : ""}`}>
