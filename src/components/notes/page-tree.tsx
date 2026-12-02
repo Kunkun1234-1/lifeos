@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Archive,
   ChevronRight,
@@ -292,15 +292,26 @@ export function PageTree({
     [forest, mode, query],
   );
 
-  useEffect(() => {
-    setExpanded((previous) => {
-      if (previous.size > 0) return previous;
-      return new Set(flatNodes.filter((node) => node.childCount > 0).map((node) => node.id));
-    });
-  }, [flatNodes]);
+  // Keep the user's choices even when the tree is refetched. In particular,
+  // an empty set is a valid "all collapsed" state, not an initialization flag.
+  const searching = mode === "search" && Boolean(query.trim());
+  const [searchCollapsed, setSearchCollapsed] = useState<Set<string>>(() => new Set());
+  const visibleExpanded = useMemo(() => {
+    if (!searching) return expanded;
+    const result = new Set<string>();
+    const visit = (nodes: NoteTreeNodeDTO[]) => {
+      for (const node of nodes) {
+        if (node.children?.length && !searchCollapsed.has(node.id)) result.add(node.id);
+        visit(node.children ?? []);
+      }
+    };
+    visit(visible);
+    return result;
+  }, [expanded, searching, searchCollapsed, visible]);
 
   const toggle = (id: string) => {
-    setExpanded((prev) => {
+    const update = searching ? setSearchCollapsed : setExpanded;
+    update((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -310,6 +321,11 @@ export function PageTree({
 
   const ensureExpanded = (id: string) => {
     setExpanded((prev) => new Set(prev).add(id));
+    if (searching) setSearchCollapsed((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
   };
 
   const endDrag = () => {
@@ -391,7 +407,10 @@ export function PageTree({
           <button type="button" title="新建文件夹" onClick={onCreateFolderRoot}>
             <FolderPlus size={16} />
           </button>
-          <button type="button" title="全部折叠" onClick={() => setExpanded(new Set())}>
+          <button type="button" title="全部折叠" onClick={() => {
+            if (searching) setSearchCollapsed(new Set(flatNodes.map((node) => node.id)));
+            else setExpanded(new Set());
+          }}>
             <ChevronsUp size={16} />
           </button>
           <button
@@ -409,7 +428,7 @@ export function PageTree({
             <input
               autoFocus
               value={query}
-              onChange={(e) => onQueryChange(e.target.value)}
+              onChange={(e) => { setSearchCollapsed(new Set()); onQueryChange(e.target.value); }}
               placeholder="搜索页面…"
               className={styles.searchInput}
             />
@@ -459,7 +478,7 @@ export function PageTree({
               node={node}
               depth={0}
               selectedId={selectedId}
-              expanded={expanded}
+              expanded={visibleExpanded}
               onToggle={toggle}
               onSelect={onSelect}
               onCreateChild={(parentId) => {
