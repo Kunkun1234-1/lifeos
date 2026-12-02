@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { BlockNoteSchema, defaultBlockSpecs } from "@blocknote/core";
 import { zh } from "@blocknote/core/locales";
 import { BlockNoteView, type Theme } from "@blocknote/mantine";
 import { useCreateBlockNote } from "@blocknote/react";
@@ -18,6 +19,36 @@ type PageEditorProps = {
   onBodyChange: (body: string) => void;
   disabled?: boolean;
 };
+
+// The upstream numbered-list input rule also fires inside an existing list
+// item. For example, typing "2. " into item 1 replaces its content and
+// changes its displayed number to 2. Never re-trigger it inside a numbered item.
+const numberedListSpec = defaultBlockSpecs.numberedListItem;
+const notesSchema = BlockNoteSchema.create({
+  blockSpecs: {
+    ...defaultBlockSpecs,
+    numberedListItem: {
+      ...numberedListSpec,
+      extensions: numberedListSpec.extensions?.map((factory) => {
+        if (typeof factory !== "function") return factory;
+        return (context) => {
+          const extension = factory(context);
+          if (extension.key !== "numbered-list-item-shortcuts") return extension;
+          return {
+            ...extension,
+            inputRules: extension.inputRules?.map((rule) => ({
+              ...rule,
+              replace: (args) =>
+                args.editor.getTextCursorPosition().block.type === "numberedListItem"
+                  ? undefined
+                  : rule.replace(args),
+            })),
+          };
+        };
+      }),
+    },
+  },
+});
 
 const blockNoteTheme: Theme = {
   colors: {
@@ -59,6 +90,7 @@ export function PageEditor({
   const suppressEditorChange = useRef(false);
   const editor = useCreateBlockNote(
     {
+      schema: notesSchema,
       dictionary: {
         ...zh,
         placeholders: {
