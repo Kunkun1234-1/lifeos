@@ -16,6 +16,7 @@ import {
   UserRound,
   Wallet,
   CalendarDays,
+  Smartphone,
 } from "lucide-react";
 import {
   useAssets,
@@ -607,6 +608,18 @@ export default function SettingsPage() {
             </label>
           </div>
           <p className={styles.hint}>本机偏好，创建任务时自动带入。</p>
+        </section>
+        <section id="settings-app" className={styles.card}>
+          <div className={styles.cardHead}>
+            <h2 className={styles.cardTitle}><Smartphone size={15} strokeWidth={1.75} /> 安装 LifeOS</h2>
+          </div>
+          <p className={styles.hint}>把 LifeOS 添加到主屏幕，直接像 App 一样启动。</p>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
+            <li>iPhone / iPad：在 Safari 打开 LifeOS。</li>
+            <li>点分享，选择「添加到主屏幕」，开启「作为网页 App 打开」（如有）。</li>
+            <li>确认添加。以后点击主屏幕的 LifeOS 图标即可。</li>
+          </ol>
+          <p className={styles.hint}>Android 或电脑端也可在浏览器菜单中寻找安装选项。数据仍通过原账户同步，首次独立打开可能需要登录。</p>
         </section>
       </div>
 

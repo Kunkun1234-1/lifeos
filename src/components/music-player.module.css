@@ -371,3 +371,9 @@
     height: 40px;
   }
 }
+
+@media (max-width: 1050px) and (display-mode: standalone) {
+  .root {
+    bottom: calc(72px + max(10px, env(safe-area-inset-bottom)));
+  }
+}
