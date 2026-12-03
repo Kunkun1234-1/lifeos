@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createEventColors, eventColor, shortEventTitle } from "../src/app/routines/event-presentation";
 import type { RoutineDTO, TaskDTO } from "../src/lib/types";
 import {
   SCHEDULE_META_KEY,
@@ -99,3 +100,17 @@ const task: TaskDTO = {
 
 assert.deepEqual(tasksForDate([task], "2026-07-11").map((item) => item.id), ["task-1"]);
 console.log("schedule model tests passed");
+
+// Repeated schedules share a color across dates, independent of category.
+const subjects = ["组会", "政治课", "英语三课程", "概率论", "嵌入式开发"];
+assert.equal(new Set(subjects.map((title) => eventColor(title).dot)).size, subjects.length);
+assert.equal(eventColor(" 英语三课程 "), eventColor("英语三课程"));
+assert.equal(shortEventTitle("概率论"), "概率论");
+assert.equal(shortEventTitle("概率论与数理统计"), "概率论与数…");
+assert.equal(shortEventTitle("😀😀😀😀😀😀"), "😀😀😀😀😀…");
+
+const titles = [...subjects, "一个非常长的自定义日程标题用于验证", "人工智能", "数据结构"];
+const colors = createEventColors(titles);
+const reversed = createEventColors([...titles].reverse());
+assert.equal(new Set(titles.map((title) => colors(title).dot)).size, titles.length);
+for (const title of titles) assert.equal(colors(title), reversed(title));
