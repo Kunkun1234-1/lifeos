@@ -15,6 +15,7 @@ import {
   useGoals,
 } from "@/hooks/queries";
 import type { ProjectDTO } from "@/lib/types";
+import { DEFAULT_PROJECT_STATUS_FILTER, PROJECT_STATUS_FILTERS, filterProjectsByStatus, type ProjectStatusFilter } from "@/lib/project-status";
 
 const STATUS_LABEL: Record<ProjectDTO["status"], string> = {
   idea: "构想",
@@ -35,11 +36,9 @@ const STATUS_TONE: Record<ProjectDTO["status"], string> = {
 export default function ProjectsPage() {
   const { data: projects, isLoading } = useProjects();
   const [showForm, setShowForm] = useState(false);
-  const [filter, setFilter] = useState<"active" | "all" | "done">("active");
+  const [filter, setFilter] = useState<ProjectStatusFilter>(DEFAULT_PROJECT_STATUS_FILTER);
 
-  const filtered = (projects ?? []).filter((p) =>
-    filter === "all" ? true : p.status === filter
-  );
+  const filtered = filterProjectsByStatus(projects ?? [], filter);
 
   return (
     <div className="mx-auto max-w-[1200px] space-y-6 px-8 py-8">
@@ -61,14 +60,14 @@ export default function ProjectsPage() {
       </div>
 
       <div className="flex gap-2">
-        {(["active", "done", "all"] as const).map((f) => (
+        {PROJECT_STATUS_FILTERS.map(({ value: f, label }) => (
           <Button
             key={f}
             size="sm"
             variant={filter === f ? "primary" : "outline"}
             onClick={() => setFilter(f)}
           >
-            {f === "all" ? "全部" : STATUS_LABEL[f]}
+            {label}
           </Button>
         ))}
       </div>
