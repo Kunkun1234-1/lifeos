@@ -255,7 +255,7 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 0;
-  min-height: 540px;
+  min-height: 0;
 }
 
 .cell,
@@ -264,7 +264,7 @@
 .cellToday {
   position: relative;
   display: flex;
-  min-height: 108px;
+  min-height: 96px;
   flex-direction: column;
   gap: 4px;
   padding: 8px 7px 6px;
@@ -335,7 +335,7 @@
 
 .pill {
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) auto;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
   gap: 4px;
   align-items: center;
   min-height: 22px;
@@ -346,9 +346,26 @@
   overflow: hidden;
 }
 
-.pillIcon {
-  font-size: 10px;
-  line-height: 1;
+.monthPill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 17px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+  overflow: hidden;
+}
+
+.eventDot {
+  display: inline-block;
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
 }
 
 .pillTitle {
@@ -790,7 +807,8 @@
   height: 36px;
   place-items: center;
   border-radius: 10px;
-  font-size: 16px;
+  font-size: 15px;
+  font-weight: 800;
 }
 
 .upcomingTitle {
@@ -866,6 +884,19 @@
   .cellSelected,
   .cellToday {
     min-height: 76px;
+    padding: 5px 3px;
+  }
+
+  .monthPill {
+    padding: 2px 3px;
+    gap: 3px;
+    font-size: 10px;
+  }
+
+  .monthPill .eventDot {
+    flex-basis: 5px;
+    width: 5px;
+    height: 5px;
   }
 
   .pillTime {

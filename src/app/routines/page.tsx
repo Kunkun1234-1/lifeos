@@ -23,6 +23,7 @@ import {
   isCalendarSchedule,
   shiftMonth,
 } from "./schedule-model";
+import { createEventColors, shortEventTitle } from "./event-presentation";
 import styles from "./page.module.css";
 
 type CalView = "month" | "week" | "day";
@@ -34,7 +35,6 @@ type CalEvent = {
   startTime: string | null;
   endTime: string | null;
   note: string;
-  icon: string;
   tone: CategoryTone;
   label: string;
   kind: "routine" | "task";
@@ -149,7 +149,6 @@ function buildCalEvents(routines: RoutineDTO[], tasks: TaskDTO[], rangeDates: st
         startTime: entry.meta?.startTime ?? null,
         endTime: entry.meta?.endTime ?? null,
         note: entry.note || entry.routine.notes || "",
-        icon: entry.routine.area?.icon || "📅",
         tone,
         label: entry.routine.area?.name || "日程",
         kind: "routine",
@@ -181,7 +180,6 @@ function buildCalEvents(routines: RoutineDTO[], tasks: TaskDTO[], rangeDates: st
       startTime,
       endTime: null,
       note: task.notes ?? "",
-      icon: task.area?.icon || (task.projectId ? "⚔" : "📜"),
       tone,
       label: task.project?.title || task.area?.name || (task.projectId ? "主线" : "任务"),
       kind: "task",
@@ -208,6 +206,11 @@ export default function RoutinesPage() {
   const { data: tasks = [], isLoading: tasksLoading, isError: tasksError, refetch: refetchTasks } = useTasks();
   const [actionError, setActionError] = useState<string | null>(null);
   const deleteRoutine = useDeleteRoutine();
+
+  const colorForTitle = useMemo(
+    () => createEventColors([...routines.map((r) => r.title), ...tasks.map((t) => t.title)]),
+    [routines, tasks],
+  );
 
   const monthDates = useMemo(() => calendarDatesMonday(cursor), [cursor]);
   const weekStart = mondayWeekStart(view === "week" ? cursor : selectedDate);
@@ -476,11 +479,13 @@ export default function RoutinesPage() {
                       <span className={styles.dayNum}>{Number(date.slice(8))}</span>
                       <div className={styles.pills}>
                         {dayEvents.slice(0, 3).map((ev) => {
-                          const tone = TONE_STYLE[ev.tone];
+                          const tone = colorForTitle(ev.title);
                           return (
                             <span
                               key={ev.id}
-                              className={styles.pill}
+                              className={styles.monthPill}
+                              title={`${ev.title} · ${ev.startTime ?? "全天"}`}
+                              aria-label={`${ev.title} · ${ev.startTime ?? "全天"}`}
                               style={{ background: tone.bg, color: tone.fg }}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -488,9 +493,8 @@ export default function RoutinesPage() {
                                 openEdit(ev);
                               }}
                             >
-                              <span className={styles.pillIcon}>{ev.icon}</span>
-                              <span className={styles.pillTitle}>{ev.title}</span>
-                              <span className={styles.pillTime}>{ev.startTime ?? "全天"}</span>
+                              <span className={styles.eventDot} style={{ background: tone.dot }} />
+                              <span className={styles.pillTitle}>{shortEventTitle(ev.title)}</span>
                             </span>
                           );
                         })}
@@ -527,7 +531,7 @@ export default function RoutinesPage() {
                         <div className={styles.empty}>空闲</div>
                       ) : (
                         dayEvents.map((ev) => {
-                          const tone = TONE_STYLE[ev.tone];
+                          const tone = colorForTitle(ev.title);
                           return (
                             <span
                               key={ev.id}
@@ -538,7 +542,7 @@ export default function RoutinesPage() {
                                 openEdit(ev);
                               }}
                             >
-                              <span className={styles.pillIcon}>{ev.icon}</span>
+                              <span className={styles.eventDot} style={{ background: tone.dot }} />
                               <span className={styles.pillTitle}>{ev.title}</span>
                               <span className={styles.pillTime}>{ev.startTime ?? "全天"}</span>
                             </span>
@@ -565,7 +569,7 @@ export default function RoutinesPage() {
                     <div className={styles.dayHourLabel}>{label}</div>
                     <div className={styles.dayHourTrack}>
                       {hourEvents.map((ev) => {
-                        const tone = TONE_STYLE[ev.tone];
+                        const tone = colorForTitle(ev.title);
                         return (
                           <button
                             key={ev.id}
@@ -574,7 +578,7 @@ export default function RoutinesPage() {
                             style={{ background: tone.bg, color: tone.fg, borderColor: tone.dot }}
                             onClick={() => openEdit(ev)}
                           >
-                            <span>{ev.icon}</span>
+                            <span className={styles.eventDot} style={{ background: tone.dot }} />
                             <strong>{ev.title}</strong>
                             <span style={{ marginLeft: "auto", opacity: 0.75 }}>
                               {ev.startTime ?? "全天"}
@@ -590,7 +594,8 @@ export default function RoutinesPage() {
           ) : null}
 
           <div className={styles.legend}>
-            <div className={styles.legendItems}>
+            <div className={styles.legendItems} aria-label="筛选分类">
+              <span className={styles.legendItem}>筛选分类：</span>
               {LEGEND.map((item) => (
                 <span key={item.tone} className={styles.legendItem}>
                   <span
@@ -601,7 +606,7 @@ export default function RoutinesPage() {
                 </span>
               ))}
             </div>
-            <div className={styles.legendHint}>选择日期后添加日程 · 也可双击日期快速添加</div>
+            <div className={styles.legendHint}>同名日程保持同色 · 点击日期查看详细安排 · 双击日期添加</div>
           </div>
         </section>
 
@@ -619,7 +624,7 @@ export default function RoutinesPage() {
             ) : (
               <ul className={styles.timeline}>
                 {selectedEvents.map((ev) => {
-                  const tone = TONE_STYLE[ev.tone];
+                  const tone = colorForTitle(ev.title);
                   return (
                     <li key={ev.id} className={styles.tlItem}>
                       <span className={styles.tlTime}>{ev.startTime ?? "全天"}</span>
@@ -636,7 +641,7 @@ export default function RoutinesPage() {
                           <span className={styles.tlTitle}>{ev.title}</span>
                           <span
                             className={styles.tlTag}
-                            style={{ background: tone.bg, color: tone.fg }}
+                            style={{ background: TONE_STYLE[ev.tone].bg, color: TONE_STYLE[ev.tone].fg }}
                           >
                             {ev.label}
                           </span>
@@ -737,7 +742,7 @@ export default function RoutinesPage() {
                 <div className={styles.empty}>近期没有新安排</div>
               ) : (
                 upcoming.map((ev) => {
-                  const tone = TONE_STYLE[ev.tone];
+                  const tone = colorForTitle(ev.title);
                   return (
                     <button
                       key={ev.id}
@@ -751,9 +756,10 @@ export default function RoutinesPage() {
                     >
                       <span
                         className={styles.upcomingIcon}
-                        style={{ background: tone.bg }}
+                        style={{ background: tone.bg, color: tone.fg }}
+                        aria-hidden="true"
                       >
-                        {ev.icon}
+                        {Array.from(ev.title.trim())[0] || "·"}
                       </span>
                       <span>
                         <div className={styles.upcomingTitle}>{ev.title}</div>
