@@ -1,30 +1,23 @@
 import type { CSSProperties } from "react";
 import { addDaysYMD, dayOfWeek } from "@/lib/date";
 import type { RoutineDTO, TaskDTO } from "@/lib/types";
+import { decodeNotes, routineMatchesDate, type ScheduleMeta } from "@/lib/routine-schedule";
+
+export {
+  SCHEDULE_META_KEY, decodeNotes, encodeNotes, parseRoutineDays, routineMatchesDate,
+  isScheduleDate, validScheduleRange,
+  type ScheduleKind, type ScheduleMeta, type DecodedNotes,
+} from "@/lib/routine-schedule";
 
 export const DAY_LABELS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 export const DAY_SHORT = ["日", "一", "二", "三", "四", "五", "六"];
-export const SCHEDULE_META_KEY = "__lifeosSchedule";
 export const TIME_START = 6 * 60;
 export const TIME_END = 24 * 60;
 export const HOUR_HEIGHT = 112;
 export const TIMELINE_TOP_PADDING = 16;
 export const GRID_HEIGHT = ((TIME_END - TIME_START) / 60) * HOUR_HEIGHT + TIMELINE_TOP_PADDING + 8;
 
-export type ScheduleKind = "recurring" | "single";
 export type ScheduleView = "timeline" | "ideal" | "actual";
-
-export type ScheduleMeta = {
-  [SCHEDULE_META_KEY]: true;
-  purpose?: "calendar";
-  kind: ScheduleKind;
-  startTime: string;
-  endTime: string;
-  date?: string;
-  note?: string;
-};
-
-export type DecodedNotes = { meta: ScheduleMeta | null; note: string };
 
 export type ScheduleEntry = {
   routine: RoutineDTO;
@@ -57,54 +50,6 @@ export const IDEAL_BLOCKS = [
 export const TIME_OPTIONS = Array.from({ length: ((24 - 6) * 2) + 1 }, (_, index) =>
   formatTime(6 * 60 + index * 30),
 );
-
-export function decodeNotes(raw: string | null | undefined): DecodedNotes {
-  if (!raw) return { meta: null, note: "" };
-  try {
-    const parsed = JSON.parse(raw) as Partial<ScheduleMeta>;
-    if (
-      parsed &&
-      parsed[SCHEDULE_META_KEY] === true &&
-      (parsed.kind === "recurring" || parsed.kind === "single") &&
-      typeof parsed.startTime === "string" &&
-      typeof parsed.endTime === "string"
-    ) {
-      return {
-        meta: {
-          [SCHEDULE_META_KEY]: true,
-          ...(parsed.purpose === "calendar" ? { purpose: "calendar" as const } : {}),
-          kind: parsed.kind,
-          startTime: parsed.startTime,
-          endTime: parsed.endTime,
-          ...(typeof parsed.date === "string" ? { date: parsed.date } : {}),
-          ...(typeof parsed.note === "string" ? { note: parsed.note } : {}),
-        },
-        note: typeof parsed.note === "string" ? parsed.note : "",
-      };
-    }
-  } catch {}
-  return { meta: null, note: raw };
-}
-
-export function encodeNotes(meta: ScheduleMeta) {
-  return JSON.stringify(meta);
-}
-
-export function parseRoutineDays(raw?: string) {
-  try {
-    const parsed = JSON.parse(raw ?? "");
-    if (Array.isArray(parsed) && parsed.every((day) => Number.isInteger(day) && day >= 0 && day <= 6)) {
-      return parsed as number[];
-    }
-  } catch {}
-  return [0, 1, 2, 3, 4, 5, 6];
-}
-
-export function routineMatchesDate(routine: RoutineDTO, selectedDate: string) {
-  const decoded = decodeNotes(routine.notes);
-  if (decoded.meta?.kind === "single") return decoded.meta.date === selectedDate;
-  return parseRoutineDays(routine.daysOfWeek).includes(dayOfWeek(selectedDate));
-}
 
 export function buildEntries(routines: RoutineDTO[], selectedDate: string): ScheduleEntry[] {
   return routines

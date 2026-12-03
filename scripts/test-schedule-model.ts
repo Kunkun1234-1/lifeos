@@ -8,6 +8,10 @@ import {
   completionSummary,
   conflictIds,
   decodeNotes,
+  encodeNotes,
+  routineMatchesDate,
+  isScheduleDate,
+  validScheduleRange,
   isCalendarSchedule,
   rangesOverlap,
   tasksForDate,
@@ -114,3 +118,37 @@ const colors = createEventColors(titles);
 const reversed = createEventColors([...titles].reverse());
 assert.equal(new Set(titles.map((title) => colors(title).dot)).size, titles.length);
 for (const title of titles) assert.equal(colors(title), reversed(title));
+
+const recurringMeta = {
+  [SCHEDULE_META_KEY]: true as const,
+  purpose: "calendar" as const,
+  kind: "recurring" as const,
+  startTime: "09:00",
+  endTime: "10:00",
+  startDate: "2026-12-03",
+  endDate: "2026-12-10",
+  note: "课程",
+};
+const recurring = { ...baseRoutine, daysOfWeek: "[4]", notes: encodeNotes(recurringMeta) }; // Thursdays
+assert.deepEqual(decodeNotes(recurring.notes).meta, recurringMeta);
+assert.equal(routineMatchesDate(recurring, "2026-11-26"), false);
+assert.equal(routineMatchesDate(recurring, "2026-12-03"), true);
+assert.equal(routineMatchesDate(recurring, "2026-12-04"), false);
+assert.equal(routineMatchesDate(recurring, "2026-12-10"), true);
+assert.equal(routineMatchesDate(recurring, "2026-12-17"), false);
+assert.equal(buildEntries([recurring], "2026-12-10").length, 1);
+assert.equal(buildEntries([recurring], "2026-12-17").length, 0);
+const legacy = { ...recurring, notes: encodeNotes({ ...recurringMeta, startDate: undefined, endDate: undefined }) };
+assert.equal(routineMatchesDate(legacy, "2026-11-26"), true);
+assert.equal(routineMatchesDate(legacy, "2027-01-07"), true);
+assert.equal(routineMatchesDate({ ...legacy, notes: encodeNotes({ ...recurringMeta, startDate: undefined }) }, "2026-11-26"), true);
+assert.equal(routineMatchesDate({ ...legacy, notes: encodeNotes({ ...recurringMeta, endDate: undefined }) }, "2027-01-07"), true);
+assert.equal(routineMatchesDate(baseRoutine, "2026-07-18"), false);
+assert.equal(routineMatchesDate({ daysOfWeek: "[4]", notes: "普通习惯" }, "2026-12-10"), true);
+assert.equal(isScheduleDate("2028-02-29"), true);
+assert.equal(isScheduleDate("2027-02-29"), false);
+assert.equal(isScheduleDate("2026-13-01"), false);
+assert.equal(validScheduleRange("2026-12-10", "2026-12-03"), false);
+assert.equal(validScheduleRange("2026-12-03", "2026-12-03"), true);
+assert.equal(validScheduleRange("2026-12-03", ""), true);
+console.log("recurring schedule dates: inclusive boundaries, weekdays, legacy, optional end, validation passed");
