@@ -6,6 +6,7 @@ import { ArrowUpRight, ChevronDown, ChevronRight, GripVertical, Plus } from "luc
 import { useAreas, useMoveProjectTask, useProjects, useTasks } from "@/hooks/queries";
 import { AREA_META, type AreaName } from "@/lib/area-meta";
 import type { ProjectDTO, TaskDTO } from "@/lib/types";
+import { DEFAULT_PROJECT_STATUS_FILTER, PROJECT_STATUS_FILTERS, filterProjectsByStatus, type ProjectStatusFilter } from "@/lib/project-status";
 import { moveTaskOnProjectBoard, prepareProjectTasks, type TaskBoardStatus } from "./project-board-model";
 import styles from "./project-board.module.css";
 
@@ -23,6 +24,7 @@ export function ProjectBoard({ onEditTask, onCreateTask }: { onEditTask?: (task:
   const move = useMoveProjectTask();
   const [tasks, setTasks] = useState<TaskDTO[]>([]);
   const [areaFilter, setAreaFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<ProjectStatusFilter>(DEFAULT_PROJECT_STATUS_FILTER);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const initialized = useRef(false);
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -37,7 +39,10 @@ export function ProjectBoard({ onEditTask, onCreateTask }: { onEditTask?: (task:
     initialized.current = true;
   }, [projectData]);
 
-  const projects = useMemo(() => projectData.filter((p) => areaFilter === "all" ? true : areaFilter === "none" ? !p.areaId : p.areaId === areaFilter), [areaFilter, projectData]);
+  const projects = useMemo(
+    () => filterProjectsByStatus(projectData, statusFilter).filter((p) => areaFilter === "all" ? true : areaFilter === "none" ? !p.areaId : p.areaId === areaFilter),
+    [areaFilter, projectData, statusFilter],
+  );
   const activeAreas = areas.filter((area) => !area.archived);
 
   const persist = async (target: DropTarget, explicitId?: string) => {
@@ -66,7 +71,10 @@ export function ProjectBoard({ onEditTask, onCreateTask }: { onEditTask?: (task:
   return <section className={styles.boardSection} aria-label="项目任务看板">
     <div className={styles.toolbar}>
       <div><h2>项目任务</h2><p>每个项目内可跨阶段拖动与自由排序</p></div>
-      <label><span>人生领域</span><select value={areaFilter} onChange={(e) => setAreaFilter(e.target.value)}><option value="all">全部领域</option>{activeAreas.map((area) => <option key={area.id} value={area.id}>{area.icon} {areaName(area.name)}</option>)}<option value="none">未指定领域</option></select></label>
+      <div className={styles.filters}>
+        <label><span>项目状态</span><select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as ProjectStatusFilter)}>{PROJECT_STATUS_FILTERS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label><span>人生领域</span><select value={areaFilter} onChange={(e) => setAreaFilter(e.target.value)}><option value="all">全部领域</option>{activeAreas.map((area) => <option key={area.id} value={area.id}>{area.icon} {areaName(area.name)}</option>)}<option value="none">未指定领域</option></select></label>
+      </div>
     </div>
     {saveError ? <div className={styles.error} role="alert">保存失败，已恢复原位置：{saveError}</div> : null}
     <div className={styles.projectList}>{projects.map((project) => {
@@ -94,7 +102,7 @@ export function ProjectBoard({ onEditTask, onCreateTask }: { onEditTask?: (task:
         })}</div> : null}
       </section>;
     })}</div>
-    {projects.length === 0 ? <div className={styles.state}>这个领域还没有项目。</div> : null}
+    {projects.length === 0 ? <div className={styles.state}>当前筛选条件下没有项目。</div> : null}
     <p className={styles.saving} aria-live="polite">{move.isPending ? "正在保存任务位置…" : ""}</p>
   </section>;
 }
