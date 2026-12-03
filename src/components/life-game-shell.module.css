@@ -716,3 +716,23 @@
     padding-bottom: 82px;
   }
 }
+
+/* Home-screen app: keep the phone's system gesture area clear. */
+@media (max-width: 1050px) and (display-mode: standalone) {
+  .mobileNav {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+  }
+  .main {
+    min-height: 100dvh;
+    padding-bottom: calc(72px + max(10px, env(safe-area-inset-bottom)));
+  }
+  .mobileNav a, .mobileNav button {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .morePanel {
+    max-height: min(78dvh, 660px);
+  }
+}

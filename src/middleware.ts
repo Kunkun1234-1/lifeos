@@ -29,7 +29,8 @@ export default auth((req) => {
     isLegacyArtPath(path) ||
     path.startsWith("/gacha/audio") ||
     path.startsWith("/uploads") ||
-    path === "/favicon.ico";
+    path === "/favicon.ico" ||
+    ["/manifest.webmanifest", "/sw.js", "/pwa/offline.html", "/pwa/icon-180.png", "/pwa/icon-192.png", "/pwa/icon-512.png"].includes(path);
 
   if (isPublic) return NextResponse.next();
 
