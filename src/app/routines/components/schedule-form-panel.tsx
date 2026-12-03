@@ -7,7 +7,7 @@ import { AreaSelect } from "@/components/area-select";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { useCreateRoutine, useUpdateRoutine } from "@/hooks/queries";
-import { dayOfWeek } from "@/lib/date";
+import { dayOfWeek, todayYMD } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import type { RoutineDTO } from "@/lib/types";
 import {
@@ -17,6 +17,8 @@ import {
   decodeNotes,
   encodeNotes,
   parseRoutineDays,
+  isScheduleDate,
+  validScheduleRange,
   timeToMinutes,
   type ScheduleKind,
   type ScheduleMeta,
@@ -84,6 +86,11 @@ function ScheduleForm({
   const [title, setTitle] = useState(initial?.title ?? "");
   const [note, setNote] = useState(decoded.note);
   const [date, setDate] = useState(initialMeta?.date ?? selectedDate);
+  // Legacy recurring schedules without a start date stay unbounded until
+  // the user explicitly sets one. New repeated schedules start today.
+  const [defaultStartDate] = useState(() => initialMeta?.kind === "recurring" ? initialMeta.startDate ?? "" : todayYMD());
+  const [startDate, setStartDate] = useState(defaultStartDate);
+  const [endDate, setEndDate] = useState(initialMeta?.endDate ?? "");
   const [days, setDays] = useState<number[]>(parseRoutineDays(initial?.daysOfWeek));
   const [startTime, setStartTime] = useState(initialMeta?.startTime ?? "09:00");
   const [endTime, setEndTime] = useState(initialMeta?.endTime ?? "10:00");
@@ -99,12 +106,16 @@ function ScheduleForm({
   const endMinutes = timeToMinutes(endTime);
   const validTime = startMinutes !== null && endMinutes !== null && endMinutes > startMinutes;
   const validDays = kind === "single" || days.length > 0;
-  const validDate = kind !== "single" || /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const validDate = kind !== "single" || isScheduleDate(date);
+  const legacyUnbounded = initialMeta?.kind === "recurring" && !initialMeta.startDate;
+  const validRange = kind !== "recurring" || ((legacyUnbounded || Boolean(startDate)) && validScheduleRange(startDate, endDate));
   const pending = create.isPending || update.isPending;
   const dirty = kind !== (initialMeta?.kind ?? "single")
     || title !== (initial?.title ?? "")
     || note !== decoded.note
     || date !== (initialMeta?.date ?? selectedDate)
+    || startDate !== defaultStartDate
+    || endDate !== (initialMeta?.endDate ?? "")
     || days.join(",") !== parseRoutineDays(initial?.daysOfWeek).join(",")
     || startTime !== (initialMeta?.startTime ?? "09:00")
     || endTime !== (initialMeta?.endTime ?? "10:00")
@@ -128,7 +139,7 @@ function ScheduleForm({
   };
 
   const submit = async () => {
-    if (!title.trim() || !validTime || !validDays || !validDate || pending) return;
+    if (!title.trim() || !validTime || !validDays || !validDate || !validRange || pending) return;
     setError(null);
     const meta: ScheduleMeta = {
       [SCHEDULE_META_KEY]: true,
@@ -136,7 +147,10 @@ function ScheduleForm({
       kind,
       startTime,
       endTime,
-      ...(kind === "single" ? { date } : {}),
+      ...(kind === "single" ? { date } : {
+        ...(startDate ? { startDate } : {}),
+        ...(endDate ? { endDate } : {}),
+      }),
       ...(note.trim() ? { note: note.trim() } : {}),
     };
     const payload = {
@@ -206,6 +220,18 @@ function ScheduleForm({
             <Input aria-label="日程日期" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
           </Field>
         ) : (
+          <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="开始日期">
+              <Input aria-label="重复开始日期" type="date" value={startDate} max={endDate || undefined} onChange={(event) => setStartDate(event.target.value)} />
+            </Field>
+            <Field label="结束日期（可选）">
+              <Input aria-label="重复结束日期" type="date" value={endDate} min={startDate || undefined} onChange={(event) => setEndDate(event.target.value)} />
+            </Field>
+          </div>
+          <p className="-mt-3 text-xs leading-5 text-[var(--fg-muted)]">
+            {legacyUnbounded && !startDate ? "旧日程的开始日期不限。 " : ""}不填结束日期则一直重复，结束日期当天仍有效。
+          </p>
           <Field label="重复星期">
             <div className="grid grid-cols-7 gap-1">
               {DAY_SHORT.map((label, index) => (
@@ -226,6 +252,7 @@ function ScheduleForm({
               ))}
             </div>
           </Field>
+          </>
         )}
 
         <div className="grid grid-cols-2 gap-3">
@@ -243,6 +270,7 @@ function ScheduleForm({
         {!validTime && <p className="text-xs text-[var(--danger)]">结束时间必须晚于开始时间。</p>}
         {!validDays && <p className="text-xs text-[var(--danger)]">请选择至少一个重复星期。</p>}
         {!validDate && <p className="text-xs text-[var(--danger)]">请选择日程日期。</p>}
+        {!validRange && <p className="text-xs text-[var(--danger)]">请选择有效开始日期，结束日期不能早于开始日期。</p>}
 
         <details className="rounded-lg border border-[var(--border)] p-3" open={moreOpen} onToggle={(event) => setMoreOpen(event.currentTarget.open)}>
           <summary className="cursor-pointer text-sm font-semibold text-[var(--fg-strong)]">更多设置 · 备注、领域与奖励</summary>
@@ -266,7 +294,7 @@ function ScheduleForm({
             </Button>
           ) : null}
           <Button variant="outline" className="ml-auto" onClick={onCancel} disabled={pending || deletePending}>取消</Button>
-          <Button className="flex-[1.4]" onClick={submit} disabled={pending || deletePending || !title.trim() || !validTime || !validDays || !validDate}>
+          <Button className="flex-[1.4]" onClick={submit} disabled={pending || deletePending || !title.trim() || !validTime || !validDays || !validDate || !validRange}>
             {pending ? "保存中..." : editing ? "保存修改" : "创建日程"}
           </Button>
         </div>

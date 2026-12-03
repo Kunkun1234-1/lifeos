@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { todayYMD, dayOfWeek } from "./date";
+import { decodeNotes, routineMatchesDate } from "./routine-schedule";
 
 export type CommissionItem = {
   id: string;                                      // stable id within the day's commission
@@ -53,6 +54,9 @@ async function pickTodayItems(userId: string, date: string): Promise<CommissionI
   });
   const availableRoutines = routines
     .filter((r) => {
+      // Calendar events must respect single dates and recurring bounds.
+      // Ordinary routine selection keeps its existing weekday behavior.
+      if (decodeNotes(r.notes).meta?.purpose === "calendar") return routineMatchesDate(r, date);
       try {
         const days = JSON.parse(r.daysOfWeek) as number[];
         return Array.isArray(days) && days.includes(dow);
