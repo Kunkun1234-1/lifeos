@@ -30,12 +30,13 @@ function cleanTimer(input) {
   if (input.status === 'running' && (!Number.isFinite(input.deadline) || input.deadline > Date.now() + total + 1000)) return null;
   return { phase: input.phase, status: input.status, remaining: input.remaining, deadline: input.status === 'running' ? input.deadline : null, durations: { work: durations.work, rest: durations.rest } };
 }
+const toInt = n => (Math.round(Number(n) || 0) | 0);
 function fitBounds(bounds, workArea, size = DEFAULTS.size) {
-  const width = Math.min(size, workArea.width);
-  const height = Math.min(Math.round(width * .78), workArea.height);
+  const width = Math.min(size, workArea.width) | 0;
+  const height = Math.min(Math.round(width * .78), workArea.height) | 0;
   return {
-    x: Math.round(Math.max(workArea.x, Math.min(workArea.x + workArea.width - width, Number.isFinite(bounds?.x) ? bounds.x : workArea.x + workArea.width - width - 24))),
-    y: Math.round(Math.max(workArea.y, Math.min(workArea.y + workArea.height - height, Number.isFinite(bounds?.y) ? bounds.y : workArea.y + workArea.height - height - 24))),
+    x: toInt(Math.max(workArea.x, Math.min(workArea.x + workArea.width - width, Number.isFinite(bounds?.x) ? bounds.x : workArea.x + workArea.width - width - 24))),
+    y: toInt(Math.max(workArea.y, Math.min(workArea.y + workArea.height - height, Number.isFinite(bounds?.y) ? bounds.y : workArea.y + workArea.height - height - 24))),
     width, height,
   };
 }
@@ -51,8 +52,10 @@ function settingsBounds(pet, area, dimensions = { width: 380, height: 670 }) {
     { x: pet.x, y: pet.y - height - gap },
     { x: pet.x, y: pet.y + pet.height + gap },
   ].map(point => ({
-    x: Math.max(area.x, Math.min(area.x + area.width - width, point.x)),
-    y: Math.max(area.y, Math.min(area.y + area.height - height, point.y)), width, height,
+    x: toInt(Math.max(area.x, Math.min(area.x + area.width - width, point.x))),
+    y: toInt(Math.max(area.y, Math.min(area.y + area.height - height, point.y))),
+    width: toInt(width),
+    height: toInt(height),
   }));
   const overlap = b => Math.max(0, Math.min(b.x + b.width, pet.x + pet.width) - Math.max(b.x, pet.x)) * Math.max(0, Math.min(b.y + b.height, pet.y + pet.height) - Math.max(b.y, pet.y));
   return candidates.reduce((best, candidate) => overlap(candidate) < overlap(best) ? candidate : best);
@@ -61,21 +64,18 @@ module.exports.settingsBounds = settingsBounds;
 
 // Anchor the compact speech bubble directly above the pet's head, keeping it inside the active display.
 function bubbleBounds(pet, area, width = 340, height = 140) {
-  const w = Math.min(width, area.width - 16);
-  const h = Math.min(Math.max(68, Math.round(height)), Math.min(420, area.height - 24));
-  // Pet's boy sits slightly left of center (~42% across the widget); anchor bubble centered over him.
+  const w = toInt(Math.min(width, area.width - 16));
+  const h = toInt(Math.min(Math.max(68, Math.round(height)), Math.min(420, area.height - 24)));
   const petCenterX = pet.x + Math.round(pet.width * 0.48);
-  const x = Math.round(Math.max(area.x + 8, Math.min(area.x + area.width - w - 8, petCenterX - w / 2)));
-  // Place directly above the pet's head (top ~12% of the transparent pet canvas is empty headroom).
+  const x = toInt(Math.max(area.x + 8, Math.min(area.x + area.width - w - 8, petCenterX - w / 2)));
   const anchorBottom = pet.y + Math.round(pet.height * 0.14);
   let y = anchorBottom - h;
   let placement = 'above';
   if (y < area.y + 8) {
-    // Near top of screen: float beside or below the pet instead of clipping off-screen.
     y = Math.min(area.y + area.height - h - 8, pet.y + pet.height - 16);
     placement = 'below';
   }
-  return { x, y: Math.round(Math.max(area.y + 8, y)), width: w, height: h, placement };
+  return { x, y: toInt(Math.max(area.y + 8, y)), width: w, height: h, placement };
 }
 module.exports.bubbleBounds = bubbleBounds;
 
