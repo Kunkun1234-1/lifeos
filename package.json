@@ -50,7 +50,11 @@
     "smoke:planning": "node scripts/smoke-planning.mjs",
     "smoke:planning-mcp": "node scripts/smoke-planning-mcp.mjs",
     "test:periodic-tasks": "tsx scripts/test-periodic-tasks.ts",
-    "smoke:periodic-tasks": "node scripts/smoke-periodic-tasks.mjs"
+    "smoke:periodic-tasks": "node scripts/smoke-periodic-tasks.mjs",
+    "test:password-auth": "tsx scripts/test-password-auth.ts",
+    "test:native-auth-callback": "tsx scripts/test-native-auth-callback.ts",
+    "ios:sync": "npm run sync -w @lifeos/mobile",
+    "ios:open": "npm run open -w @lifeos/mobile"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -60,6 +64,7 @@
     "@blocknote/core": "^0.54.0",
     "@blocknote/mantine": "^0.54.0",
     "@blocknote/react": "^0.54.0",
+    "@capacitor/core": "8.6.3",
     "@dagrejs/dagre": "^3.1.1",
     "@mantine/core": "^8.3.11",
     "@mantine/hooks": "^8.3.11",

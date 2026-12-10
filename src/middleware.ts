@@ -16,11 +16,17 @@ export function isLegacyArtPath(path: string) {
  *   - /_next/*              — Next.js assets
  *   - /favicon.ico, /art-packs/*, legacy art paths, /uploads/*, /gacha/audio/* — static
  */
-export default auth((req) => {
+// NextAuth is configured lazily (the Apple client secret is generated async),
+// so auth(handler) returns a Promise of the middleware rather than the handler
+// itself. Await it per request.
+const authMiddleware = auth((req) => {
   const path = req.nextUrl.pathname;
   const isPublic =
     path === "/login" ||
     path.startsWith("/api/auth") ||
+    path.startsWith("/api/native-auth") ||
+    path === "/.well-known/apple-app-site-association" ||
+    path === "/native-auth/callback" ||
     path === "/.well-known/oauth-authorization-server" ||
     path === "/oauth/register" ||
     path === "/oauth/token" ||
@@ -50,6 +56,14 @@ export default auth((req) => {
 
   return NextResponse.next();
 });
+
+export default async function middleware(
+  req: Parameters<typeof authMiddleware>[0],
+  ev: Parameters<typeof authMiddleware>[1],
+) {
+  const handler = await authMiddleware;
+  return handler(req, ev);
+}
 
 // Skip middleware on truly static paths to keep the rendering pipeline fast.
 export const config = {
