@@ -108,6 +108,7 @@ export function PageEditor({
     const host = container;
     let destroyed = false;
     let removeImgListener: (() => void) | null = null;
+    let removeBlockListener: (() => void) | null = null;
     let frame: HTMLDivElement | null = null;
     let badge: HTMLSpanElement | null = null;
     let frameImg: HTMLImageElement | null = null;
@@ -115,6 +116,10 @@ export function PageEditor({
     let justDragged = false;
     let hideTimer: number | undefined;
     let imgObserver: MutationObserver | null = null;
+    let blockHandle: HTMLButtonElement | null = null;
+    let blockSelectionBox: HTMLDivElement | null = null;
+    let blockDropLine: HTMLDivElement | null = null;
+    let blockHideTimer: number | undefined;
     readyRef.current = false;
     lastBody.current = body;
     lastImageRef.current = null;
@@ -425,6 +430,395 @@ export function PageEditor({
             wysiwygElement.removeEventListener("pointerout", onOut);
             wysiwygElement.removeEventListener("keydown", onKey);
           };
+
+          // --- Notion-style left 6-dot block drag handle & keyboard Delete/Backspace ---
+          let hoveredBlock: HTMLElement | null = null;
+          let selectedBlock: HTMLElement | null = null;
+          let pointerOnHandle = false;
+          let draggingBlock: HTMLElement | null = null;
+          let isBlockDragging = false;
+          let dropBeforeNode: HTMLElement | null | undefined = undefined;
+
+          blockHandle = document.createElement("button");
+          blockHandle.type = "button";
+          blockHandle.className = styles.blockHandle;
+          blockHandle.setAttribute("aria-label", "拖动排序或选中删除块");
+          blockHandle.title = "拖动排序 · 点击选中后按 Delete / Backspace 删除";
+          blockHandle.innerHTML =
+            '<svg width="14" height="16" viewBox="0 0 14 16" fill="currentColor" aria-hidden="true">' +
+            '<circle cx="4.5" cy="3.5" r="1.35"/><circle cx="9.5" cy="3.5" r="1.35"/>' +
+            '<circle cx="4.5" cy="8" r="1.35"/><circle cx="9.5" cy="8" r="1.35"/>' +
+            '<circle cx="4.5" cy="12.5" r="1.35"/><circle cx="9.5" cy="12.5" r="1.35"/>' +
+            "</svg>";
+
+          blockSelectionBox = document.createElement("div");
+          blockSelectionBox.className = styles.blockSelectionBox;
+          blockDropLine = document.createElement("div");
+          blockDropLine.className = styles.blockDropLine;
+
+          host.appendChild(blockSelectionBox);
+          host.appendChild(blockDropLine);
+          host.appendChild(blockHandle);
+
+          const getTopLevelBlocks = (): HTMLElement[] =>
+            Array.from(wysiwygElement.children).filter(
+              (child): child is HTMLElement => child instanceof HTMLElement,
+            );
+
+          const syncMarkdownFromDom = () => {
+            try {
+              const popover = vditor.vditor?.wysiwyg?.popover;
+              if (popover) popover.style.display = "none";
+              const nextValue = vditor.getValue();
+              lastBody.current = nextValue;
+              onBodyChangeRef.current(nextValue);
+              applyImageSizes();
+              vditor.vditor?.outline?.render?.(vditor.vditor);
+              vditor.vditor?.undo?.addToUndoStack?.(vditor.vditor);
+            } catch {
+              // Editor may be tearing down.
+            }
+          };
+
+          const getContentHorizontalBounds = () => {
+            const wRect = wysiwygElement.getBoundingClientRect();
+            const cs = getComputedStyle(wysiwygElement);
+            const padL = parseFloat(cs.paddingLeft || "0") || 0;
+            const padR = parseFloat(cs.paddingRight || "0") || 0;
+            return {
+              left: wRect.left + padL,
+              right: wRect.right - padR,
+              width: Math.max(120, wRect.width - padL - padR),
+              bottom: wRect.bottom,
+            };
+          };
+
+          const positionHandleForBlock = (block: HTMLElement | null) => {
+            if (!blockHandle) return;
+            if (!block || !block.isConnected || readOnlyRef.current) {
+              blockHandle.style.display = "none";
+              return;
+            }
+            const hostRect = host.getBoundingClientRect();
+            const rect = block.getBoundingClientRect();
+            if (rect.width === 0 && rect.height === 0) {
+              blockHandle.style.display = "none";
+              return;
+            }
+            const handleLeft = Math.max(2, rect.left - hostRect.left - 28);
+            const firstLineOffset =
+              rect.height <= 36 ? Math.max(0, (rect.height - 26) / 2) : 3;
+            blockHandle.style.display = "flex";
+            blockHandle.style.left = `${handleLeft}px`;
+            blockHandle.style.top = `${rect.top - hostRect.top + firstLineOffset}px`;
+            blockHandle.classList.toggle(
+              styles.blockHandleSelected,
+              selectedBlock === block,
+            );
+          };
+
+          const positionSelectionBox = () => {
+            if (!blockSelectionBox) return;
+            if (!selectedBlock || !selectedBlock.isConnected || readOnlyRef.current) {
+              blockSelectionBox.style.display = "none";
+              if (selectedBlock && !selectedBlock.isConnected) {
+                selectedBlock = null;
+              }
+              return;
+            }
+            const hostRect = host.getBoundingClientRect();
+            const rect = selectedBlock.getBoundingClientRect();
+            blockSelectionBox.style.display = "block";
+            blockSelectionBox.style.left = `${rect.left - hostRect.left - 6}px`;
+            blockSelectionBox.style.top = `${rect.top - hostRect.top - 3}px`;
+            blockSelectionBox.style.width = `${rect.width + 12}px`;
+            blockSelectionBox.style.height = `${rect.height + 6}px`;
+          };
+
+          const clearBlockSelection = () => {
+            selectedBlock = null;
+            if (blockSelectionBox) blockSelectionBox.style.display = "none";
+            blockHandle?.classList.remove(styles.blockHandleSelected);
+          };
+
+          const selectBlock = (block: HTMLElement | null) => {
+            selectedBlock = block;
+            hoveredBlock = block;
+            positionSelectionBox();
+            positionHandleForBlock(block);
+            if (block && blockHandle) {
+              wysiwygElement.blur();
+              blockHandle.focus({ preventScroll: true });
+            }
+          };
+
+          const deleteBlockElement = (block: HTMLElement) => {
+            if (!block.isConnected || !wysiwygElement.contains(block)) return;
+            const parent = block.parentElement;
+            if (!parent) return;
+            block.remove();
+            if (wysiwygElement.children.length === 0) {
+              const emptyP = document.createElement("p");
+              emptyP.appendChild(document.createElement("br"));
+              wysiwygElement.appendChild(emptyP);
+            }
+            hoveredBlock = null;
+            clearBlockSelection();
+            if (blockHandle) blockHandle.style.display = "none";
+            syncMarkdownFromDom();
+          };
+
+          const findBlockAtPoint = (
+            clientX: number,
+            clientY: number,
+          ): HTMLElement | null => {
+            const bounds = getContentHorizontalBounds();
+            if (clientX < bounds.left - 48 || clientX > bounds.right + 16) {
+              return null;
+            }
+            const blocks = getTopLevelBlocks();
+            for (const block of blocks) {
+              const r = block.getBoundingClientRect();
+              if (clientY >= r.top - 5 && clientY <= r.bottom + 5) {
+                return block;
+              }
+            }
+            return null;
+          };
+
+          const scheduleBlockHide = () => {
+            window.clearTimeout(blockHideTimer);
+            blockHideTimer = window.setTimeout(() => {
+              if (isBlockDragging || pointerOnHandle || selectedBlock) return;
+              hoveredBlock = null;
+              if (blockHandle) blockHandle.style.display = "none";
+            }, 180);
+          };
+
+          const onHostPointerMove = (event: PointerEvent) => {
+            if (readOnlyRef.current || isBlockDragging || dragging) return;
+            if (blockHandle && blockHandle.contains(event.target as Node)) return;
+            const block = findBlockAtPoint(event.clientX, event.clientY);
+            if (block) {
+              window.clearTimeout(blockHideTimer);
+              hoveredBlock = block;
+              positionHandleForBlock(block);
+            } else {
+              scheduleBlockHide();
+            }
+          };
+
+          const onHostPointerLeave = () => {
+            if (!isBlockDragging && !selectedBlock) scheduleBlockHide();
+          };
+
+          const onHandleEnter = () => {
+            pointerOnHandle = true;
+            window.clearTimeout(blockHideTimer);
+          };
+
+          const onHandleLeave = () => {
+            pointerOnHandle = false;
+            if (!isBlockDragging && !selectedBlock) scheduleBlockHide();
+          };
+
+          const onHandlePointerDown = (event: PointerEvent) => {
+            if (event.button !== 0 || readOnlyRef.current) return;
+            const targetBlock = hoveredBlock ?? selectedBlock;
+            if (!targetBlock || !targetBlock.isConnected) return;
+            event.preventDefault();
+            event.stopPropagation();
+
+            const startX = event.clientX;
+            const startY = event.clientY;
+            draggingBlock = targetBlock;
+            isBlockDragging = false;
+            dropBeforeNode = undefined;
+            blockHandle?.setPointerCapture(event.pointerId);
+
+            const computeDropTarget = (clientY: number) => {
+              const blocks = getTopLevelBlocks();
+              const hostRect = host.getBoundingClientRect();
+              const bounds = getContentHorizontalBounds();
+              const lineLeft = Math.max(8, bounds.left - hostRect.left);
+              const lineWidth = bounds.width;
+              let chosenBefore: HTMLElement | null = null;
+              let lineY = bounds.bottom - hostRect.top;
+
+              for (const b of blocks) {
+                const r = b.getBoundingClientRect();
+                const mid = r.top + r.height / 2;
+                if (clientY < mid) {
+                  chosenBefore = b;
+                  lineY = r.top - hostRect.top - 2;
+                  break;
+                }
+                lineY = r.bottom - hostRect.top + 2;
+              }
+              dropBeforeNode = chosenBefore;
+              if (blockDropLine) {
+                blockDropLine.style.display = "block";
+                blockDropLine.style.left = `${lineLeft}px`;
+                blockDropLine.style.width = `${lineWidth}px`;
+                blockDropLine.style.top = `${lineY}px`;
+              }
+            };
+
+            const onDragMove = (ev: PointerEvent) => {
+              if (!draggingBlock) return;
+              const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
+              if (!isBlockDragging && dist < 4) return;
+              if (!isBlockDragging) {
+                isBlockDragging = true;
+                clearBlockSelection();
+                draggingBlock.style.opacity = "0.4";
+                blockHandle?.classList.add(styles.blockHandleDragging);
+                document.body.style.userSelect = "none";
+                document.body.style.cursor = "grabbing";
+              }
+              if (scrollEl) {
+                const sr = scrollEl.getBoundingClientRect();
+                if (ev.clientY < sr.top + 56) scrollEl.scrollTop -= 14;
+                else if (ev.clientY > sr.bottom - 56) scrollEl.scrollTop += 14;
+              }
+              computeDropTarget(ev.clientY);
+            };
+
+            const onDragEnd = (ev: PointerEvent) => {
+              blockHandle?.removeEventListener("pointermove", onDragMove);
+              blockHandle?.removeEventListener("pointerup", onDragEnd);
+              blockHandle?.removeEventListener("pointercancel", onDragEnd);
+              if (blockHandle?.hasPointerCapture(ev.pointerId)) {
+                blockHandle.releasePointerCapture(ev.pointerId);
+              }
+              if (blockDropLine) blockDropLine.style.display = "none";
+              blockHandle?.classList.remove(styles.blockHandleDragging);
+              document.body.style.userSelect = "";
+              document.body.style.cursor = "";
+
+              const movedBlock = draggingBlock;
+              const wasDragging = isBlockDragging;
+              const targetBefore = dropBeforeNode;
+              draggingBlock = null;
+              isBlockDragging = false;
+              dropBeforeNode = undefined;
+
+              if (!movedBlock || !movedBlock.isConnected) return;
+              movedBlock.style.opacity = "";
+
+              if (wasDragging) {
+                const nextSib = movedBlock.nextElementSibling;
+                const noOp =
+                  targetBefore === undefined ||
+                  targetBefore === movedBlock ||
+                  targetBefore === nextSib;
+                if (!noOp) {
+                  if (targetBefore === null) {
+                    wysiwygElement.appendChild(movedBlock);
+                  } else {
+                    wysiwygElement.insertBefore(movedBlock, targetBefore);
+                  }
+                  syncMarkdownFromDom();
+                }
+                hoveredBlock = movedBlock;
+                positionHandleForBlock(movedBlock);
+              } else {
+                // Simple click on 6-dot handle -> toggle block selection for keyboard Delete/Backspace
+                if (selectedBlock === movedBlock) {
+                  clearBlockSelection();
+                } else {
+                  selectBlock(movedBlock);
+                }
+              }
+            };
+
+            blockHandle?.addEventListener("pointermove", onDragMove);
+            blockHandle?.addEventListener("pointerup", onDragEnd);
+            blockHandle?.addEventListener("pointercancel", onDragEnd);
+          };
+
+          const onDocumentPointerDown = (event: PointerEvent) => {
+            if (!selectedBlock) return;
+            const t = event.target as Node | null;
+            if (t && blockHandle?.contains(t)) return;
+            clearBlockSelection();
+          };
+
+          const onDocumentKeyDown = (event: KeyboardEvent) => {
+            if (readOnlyRef.current) return;
+            const active = document.activeElement as HTMLElement | null;
+            const editingText =
+              active &&
+              (active.tagName === "INPUT" ||
+                active.tagName === "TEXTAREA" ||
+                wysiwygElement.contains(active));
+
+            if (event.key === "Escape" && selectedBlock) {
+              event.preventDefault();
+              clearBlockSelection();
+              return;
+            }
+
+            if (selectedBlock && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+              event.preventDefault();
+              const blocks = getTopLevelBlocks();
+              const idx = blocks.indexOf(selectedBlock);
+              if (idx >= 0) {
+                const nextIdx =
+                  event.key === "ArrowUp"
+                    ? Math.max(0, idx - 1)
+                    : Math.min(blocks.length - 1, idx + 1);
+                selectBlock(blocks[nextIdx] ?? selectedBlock);
+              }
+              return;
+            }
+
+            if (event.key === "Backspace" || event.key === "Delete") {
+              if (selectedBlock && selectedBlock.isConnected) {
+                event.preventDefault();
+                event.stopPropagation();
+                deleteBlockElement(selectedBlock);
+                return;
+              }
+              if (
+                pointerOnHandle &&
+                hoveredBlock &&
+                hoveredBlock.isConnected &&
+                !editingText
+              ) {
+                event.preventDefault();
+                event.stopPropagation();
+                deleteBlockElement(hoveredBlock);
+              }
+            }
+          };
+
+          const onRepositionBlocks = () => {
+            positionHandleForBlock(selectedBlock ?? hoveredBlock);
+            positionSelectionBox();
+          };
+
+          host.addEventListener("pointermove", onHostPointerMove);
+          host.addEventListener("pointerleave", onHostPointerLeave);
+          blockHandle.addEventListener("pointerenter", onHandleEnter);
+          blockHandle.addEventListener("pointerleave", onHandleLeave);
+          blockHandle.addEventListener("pointerdown", onHandlePointerDown);
+          document.addEventListener("pointerdown", onDocumentPointerDown, true);
+          document.addEventListener("keydown", onDocumentKeyDown, true);
+          scrollEl?.addEventListener("scroll", onRepositionBlocks, { passive: true });
+          window.addEventListener("resize", onRepositionBlocks);
+
+          removeBlockListener = () => {
+            host.removeEventListener("pointermove", onHostPointerMove);
+            host.removeEventListener("pointerleave", onHostPointerLeave);
+            blockHandle?.removeEventListener("pointerenter", onHandleEnter);
+            blockHandle?.removeEventListener("pointerleave", onHandleLeave);
+            blockHandle?.removeEventListener("pointerdown", onHandlePointerDown);
+            document.removeEventListener("pointerdown", onDocumentPointerDown, true);
+            document.removeEventListener("keydown", onDocumentKeyDown, true);
+            scrollEl?.removeEventListener("scroll", onRepositionBlocks);
+            window.removeEventListener("resize", onRepositionBlocks);
+          };
         }
       },
       input: (value) => {
@@ -473,15 +867,24 @@ export function PageEditor({
     return () => {
       destroyed = true;
       removeImgListener?.();
+      removeBlockListener?.();
       imgObserver?.disconnect();
       imgRO.disconnect();
       window.clearTimeout(hideTimer);
+      window.clearTimeout(blockHideTimer);
       scrollEl?.removeEventListener("scroll", repositionFrame);
       window.removeEventListener("resize", repositionFrame);
       frame?.remove();
       frame = null;
       frameImg = null;
+      blockHandle?.remove();
+      blockHandle = null;
+      blockSelectionBox?.remove();
+      blockSelectionBox = null;
+      blockDropLine?.remove();
+      blockDropLine = null;
       document.body.style.userSelect = "";
+      document.body.style.cursor = "";
       vditorRef.current = null;
       readyRef.current = false;
       // Vditor init is async (i18n script load); mark destroyed so a pending

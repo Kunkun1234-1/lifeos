@@ -1921,6 +1921,96 @@ button.outgoingItem { cursor: pointer; }
   background: var(--workspace-paper);
 }
 
+/* Replace Vditor's legacy [^ v 🗑] block bar with Notion-style left 6-dot drag handle */
+.editor :global(.vditor-panel button[data-type="up"]),
+.editor :global(.vditor-panel button[data-type="down"]),
+.editor :global(.vditor-panel button[data-type="remove"]) {
+  display: none;
+}
+
+.editor :global(.vditor-panel:not(:has(button:not([data-type="up"]):not([data-type="down"]):not([data-type="remove"]), input, select))) {
+  display: none !important;
+}
+
+.blockHandle {
+  position: absolute;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--workspace-subtle);
+  cursor: grab;
+  z-index: 32;
+  touch-action: none;
+  user-select: none;
+  transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+
+.blockHandle:hover {
+  background: var(--workspace-raised);
+  color: var(--workspace-ink);
+}
+
+.blockHandle:focus-visible {
+  outline: 2px solid var(--workspace-emerald);
+  outline-offset: 1px;
+}
+
+.blockHandleDragging {
+  cursor: grabbing;
+  background: var(--workspace-raised);
+  color: var(--workspace-emerald-deep);
+}
+
+.blockHandleSelected {
+  background: color-mix(in srgb, var(--workspace-emerald) 16%, var(--workspace-paper));
+  color: var(--workspace-emerald-deep);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--workspace-emerald) 38%, transparent);
+}
+
+.blockSelectionBox {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  z-index: 28;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--workspace-emerald) 9%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--workspace-emerald) 42%, transparent);
+}
+
+.blockDropLine {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  z-index: 35;
+  height: 2.5px;
+  border-radius: 99px;
+  background: var(--workspace-emerald);
+}
+
+.blockDropLine::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--workspace-emerald);
+  transform: translateY(-50%);
+}
+
+@media (hover: none) {
+  .blockHandle {
+    display: none !important;
+  }
+}
+
 .imgSizeGroup {
   display: inline-flex;
   align-items: center;
