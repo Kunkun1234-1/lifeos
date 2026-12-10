@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LargeTitleActions } from "@/components/ios/large-title-actions";
 import { Input, Textarea, Label, Select } from "@/components/ui/input";
 import { AreaSelect } from "@/components/area-select";
 import {
@@ -19,6 +20,7 @@ import {
   useCreateGoal,
   useUser,
 } from "@/hooks/queries";
+import { useThemePortrait } from "@/stores/theme";
 import type { GoalDTO, GoalType } from "@/lib/types";
 import styles from "./page.module.css";
 
@@ -61,6 +63,7 @@ const TIMEFRAME_PRESETS = (() => {
 export default function GoalsPage() {
   const { data: goals, isLoading, error } = useGoals();
   const { data: user } = useUser();
+  const portrait = useThemePortrait();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [action, setAction] = useState<PanelAction>(null);
@@ -103,12 +106,23 @@ export default function GoalsPage() {
   }
 
   const openCreate = (mode: Exclude<PanelAction, null>) => {
+
     setAction((current) => (current === mode ? null : mode));
   };
 
   return (
     <div className={styles.page}>
-      <header className={styles.pageHead}>
+      <header className={`${styles.pageHead} wallpaper-chip ios-hide-mobile`}>
+      <LargeTitleActions>
+        <button
+          type="button"
+          className="ios-add-btn"
+          aria-label="新建目标"
+          onClick={() => setAction("create")}
+        >
+          <Plus size={18} />
+        </button>
+      </LargeTitleActions>
         <h1 className={styles.pageTitle}>人生目标</h1>
         <p className={styles.pageDesc}>Objective · Key Results · 把愿景拆成可推进的里程碑</p>
       </header>
@@ -118,7 +132,8 @@ export default function GoalsPage() {
           <div className={styles.profileArtWrap}>
             <Image
               className={styles.profileArt}
-              src="/art-packs/legacy-lifeos/life-game/profile-panel-v2.png"
+              src={portrait.src}
+              style={{ objectPosition: portrait.objectPosition }}
               alt="角色立绘"
               fill
               sizes="260px"
@@ -201,7 +216,7 @@ export default function GoalsPage() {
                       cy="22"
                       r="17"
                       fill="none"
-                      stroke="#249d6d"
+                      stroke="var(--accent)"
                       strokeWidth="5"
                       strokeLinecap="round"
                       strokeDasharray={`${(stats.completionRate / 100) * 106.76} 106.76`}
@@ -583,7 +598,7 @@ function PageMessage({
 }) {
   return (
     <div className={styles.message}>
-      <Target size={28} className={danger ? "mx-auto text-[var(--danger)]" : "mx-auto text-[#096149]"} />
+      <Target size={28} className={danger ? "mx-auto text-[var(--danger)]" : "mx-auto text-[var(--accent-strong)]"} />
       <h1>{title}</h1>
       <p>{detail}</p>
     </div>

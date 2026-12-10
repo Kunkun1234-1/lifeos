@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN" style="--widget-size: 560px;"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LifeOS 桌宠</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="stylesheet" href="widget.css">
+</head>
+<body>
+  <main id="widget" aria-label="透明桌宠与倒计时">
+   <div id="stage">
+    <canvas id="pet" tabindex="0" role="img" aria-label="男孩与小狗桌宠。点击人物招手，点击小狗互动，拖动可移动位置。" width="560" height="437"></canvas>
+    <section id="clock" aria-label="休息倒计时 05:00 待开始" data-phase="rest" data-status="idle">
+      <div class="clock-shell"><img id="clock-art" alt="" draggable="false" src="assets/timer-shell.png"></div>
+      <div class="clock-face">
+        <button id="clock-phase" title="休息 · 待开始，点击切换工作/休息"><span id="timer-label">休息</span></button>
+        <output id="countdown" role="timer" aria-live="off">05:00</output>
+        <div class="clock-track"><span id="timer-progress"></span></div>
+      </div>
+      <span class="clock-led" aria-hidden="true"></span>
+      <button id="clock-start" class="physical-button start-button" aria-label="开始计时" title="开始计时"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play-icon" d="M7 4L20 12L7 20Z"></path><path class="pause-icon" d="M6 4h4v16H6zM14 4h4v16h-4z"></path></svg></button>
+      <button id="clock-reset" class="physical-button reset-button" aria-label="重置计时" title="重置计时"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 7a8 8 0 1 0 2 5M18 3v5h-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+    </section>
+    <button id="settings-open" class="settings-toggle" aria-label="打开陪伴设置" title="陪伴设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M9 15v6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path></svg></button>
+    <button id="ai-open" class="settings-toggle ai-toggle" aria-label="打开翻译与问答" title="翻译与问答"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 9h10M7 13h6" stroke="currentColor" stroke-width="2"/></svg></button>
+    <p id="clock-announcement" role="status" aria-live="polite"></p>
+   </div>
+    <p id="status" class="sr-only" role="status">透明分层素材 · 10 种陪伴状态 · 可离线打开</p>
+  </main>
+  <dialog id="settings" aria-labelledby="settings-heading">
+    <header><h1 id="settings-heading">陪伴设置</h1><button id="settings-close" aria-label="关闭设置">×</button></header>
+    <section class="timer-settings" aria-label="倒计时设置">
+      <div class="phase-switch"><button data-phase="work" aria-pressed="false">工作</button><button data-phase="rest" aria-pressed="true">休息</button></div>
+      <label class="duration">时长 <input id="timer-minutes" aria-label="倒计时分钟数" type="number" min="1" max="180" step="1" required="" value="25"> 分钟</label>
+      <div class="timer-buttons"><button id="timer-start">开始计时</button><button id="timer-reset">重置</button></div>
+      <p id="timer-message" role="status">设置好时间，我们一起慢慢来。</p>
+    </section>
+    <section class="motion-settings" aria-label="动作设置"><h2 id="title">安静陪伴</h2><p id="detail">慢呼吸，偶尔眨眨眼。</p><div id="actions"></div></section>
+    <section class="preferences" aria-label="显示设置">
+      <label>桌宠大小<input id="widget-size" aria-label="桌宠大小" type="range" min="320" max="800" step="20" value="560"><output id="size-label">560</output></label>
+      <label>动作幅度<input id="strength" aria-label="动作幅度" type="range" min="0.3" max="1.5" step="0.1" value="1"></label>
+      <label class="autoplay"><input id="auto" type="checkbox">轮播动作</label>
+    </section>
+    <section class="preferences" aria-label="桌面窗口设置"><label class="autoplay"><input id="always-on-top" type="checkbox">始终置顶</label><label class="autoplay"><input id="all-workspaces" type="checkbox">显示在所有桌面</label><label class="autoplay"><input id="click-through" type="checkbox">透明区域允许点击下方窗口</label><label class="autoplay"><input id="launch-at-login" type="checkbox">登录电脑后自动启动</label><button id="reset-position">移到屏幕右下角</button><button id="open-project">返回 LifeOS</button><p id="native-message" role="status"></p></section><footer><button id="pause">暂停动作</button><button id="save">导出透明画面</button></footer>
+    <p class="host-note">拖动人物即可移动桌宠。右键或菜单栏可找回、隐藏和退出。</p>
+  </dialog>
+  <dialog id="export-dialog" aria-label="透明画面"><button id="export-close" aria-label="关闭导出">×</button><img id="export-image" alt="桌宠透明画面"><a id="export-download" download="desktop-companion.png">下载 PNG</a></dialog>
+  
+  
+
+
+<script src="bootstrap.js"></script></body></html>

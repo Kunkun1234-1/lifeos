@@ -19,10 +19,10 @@ function SectionHeader({ cn, en, more }: { cn: string; en: string; more?: string
     <div className="flex items-baseline justify-between border-b border-[var(--gold)]/40 pb-2">
       <div className="section-label">
         <span className="cn text-sm">{cn}</span>
-        <span className="en text-[9px]">{en}</span>
+        <span className="en text-[max(var(--min-font,0px),9px)]">{en}</span>
       </div>
       {more && (
-        <Link href={more} className="font-display-en text-[9px] tracking-[0.2em] text-[var(--gold-deep)] hover:text-[var(--gold)]">
+        <Link href={more} className="font-display-en text-[max(var(--min-font,0px),9px)] tracking-[0.2em] text-[var(--gold-deep)] hover:text-[var(--gold)]">
           查看更多 →
         </Link>
       )}
@@ -97,7 +97,7 @@ export function ScheduleCard() {
                 {it.done ? <Check size={14} /> : it.icon}
               </button>
               <div className={`flex-1 ${it.done ? "opacity-55" : ""}`}>
-                <div className="font-mono text-[10px] text-[var(--fg-muted)]">{it.time}</div>
+                <div className="font-mono text-[max(var(--min-font,0px),10px)] text-[var(--fg-muted)]">{it.time}</div>
                 <div className={`font-display text-[12px] text-[var(--fg-strong)] ${it.done ? "line-through" : ""}`}>
                   {it.title}
                 </div>
@@ -108,7 +108,7 @@ export function ScheduleCard() {
                 )}
               </div>
               <span
-                className="font-display-en text-[10px] font-bold"
+                className="font-display-en text-[max(var(--min-font,0px),10px)] font-bold"
                 style={{ color: it.tagColor }}
               >
                 {it.tag}
@@ -143,12 +143,12 @@ export function TasksCard() {
                   {t.title}
                 </div>
                 {t.area && (
-                  <div className="font-display-en text-[9px] tracking-[0.2em] text-[var(--gold-deep)]">
+                  <div className="font-display-en text-[max(var(--min-font,0px),9px)] tracking-[0.2em] text-[var(--gold-deep)]">
                     {t.area.name}
                   </div>
                 )}
               </div>
-              <span className="shrink-0 font-display-en text-[10px] text-[var(--fg-muted)]">
+              <span className="shrink-0 font-display-en text-[max(var(--min-font,0px),10px)] text-[var(--fg-muted)]">
                 {t.priority === 1 ? "HIGH" : t.priority === 2 ? "进行中" : "LOW"}
               </span>
               <Check size={14} className="text-[var(--gold-deep)]/70 shrink-0" />
@@ -226,7 +226,7 @@ export function AssetsCard() {
             <div key={item.label} className="min-w-0">
               <div className="flex items-center gap-1 text-[var(--fg-subtle)]">
                 <Icon size={13} className={item.color} />
-                <span className="font-display-en text-[9px] tracking-[0.16em]">{item.label}</span>
+                <span className="font-display-en text-[max(var(--min-font,0px),9px)] tracking-[0.16em]">{item.label}</span>
               </div>
               <div className={`mt-1 truncate font-mono text-sm font-bold ${item.color}`}>
                 {item.value}

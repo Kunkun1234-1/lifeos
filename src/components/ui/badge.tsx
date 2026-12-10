@@ -6,11 +6,11 @@ interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const TONE: Record<NonNullable<BadgeProps["tone"]>, string> = {
-  default: "bg-[var(--bg-elevated)] text-[var(--fg-muted)] shadow-[inset_0_0_0_1px_var(--border)]",
-  accent:  "bg-[var(--accent-strong)]/20 text-[var(--accent-glow)] shadow-[inset_0_0_0_1px_var(--accent)]",
-  success: "bg-[var(--success)]/15 text-[var(--success)] shadow-[inset_0_0_0_1px_var(--success)]",
-  warning: "bg-[var(--warning)]/15 text-[var(--warning)] shadow-[inset_0_0_0_1px_var(--warning)]",
-  danger:  "bg-[var(--danger)]/15 text-[var(--danger)] shadow-[inset_0_0_0_1px_var(--danger)]",
+  default: "bg-[var(--bg-sunken)] text-[var(--fg-muted)] shadow-[inset_0_0_0_1px_var(--border)]",
+  accent:  "bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-[var(--accent-strong)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_35%,transparent)]",
+  success: "bg-[color-mix(in_srgb,var(--success)_14%,transparent)] text-[var(--accent-strong)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--success)_35%,transparent)]",
+  warning: "bg-[color-mix(in_srgb,var(--warning)_14%,transparent)] text-[var(--warning)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warning)_35%,transparent)]",
+  danger:  "bg-[color-mix(in_srgb,var(--danger)_14%,transparent)] text-[var(--danger)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--danger)_35%,transparent)]",
 };
 
 export function Badge({ tone = "default", className, ...rest }: BadgeProps) {

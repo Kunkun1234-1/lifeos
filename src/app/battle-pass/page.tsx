@@ -16,7 +16,7 @@ export default function BattlePassPage() {
 
   if (!bp) {
     return (
-      <div className="mx-auto max-w-[1280px] px-8 py-8 text-sm text-[var(--fg-muted)]">
+      <div className="mx-auto max-w-[1280px] px-4 py-5 sm:px-8 sm:py-8 text-sm text-[var(--fg-muted)]">
         Loading…
       </div>
     );
@@ -25,9 +25,9 @@ export default function BattlePassPage() {
   const weekDisplay = `${formatDate(bp.weekStart)} – ${formatDate(bp.weekEnd)}`;
 
   return (
-    <div className="mx-auto max-w-[1280px] space-y-6 px-8 py-8">
+    <div className="ios-flat-card mx-auto max-w-[1280px] space-y-6 px-4 py-5 sm:px-8 sm:py-8">
       {/* Header */}
-      <div className="flex items-end justify-between">
+      <div className="ios-page-head flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="section-label">
             <span className="cn text-2xl">本周战令</span>
@@ -50,7 +50,7 @@ export default function BattlePassPage() {
           <span className="diamond-gold" />
           <span className="section-label">
             <span className="cn text-base">本周任务</span>
-            <span className="en text-[10px]">Weekly Missions</span>
+            <span className="en text-[max(var(--min-font,0px),10px)]">Weekly Missions</span>
           </span>
           <span className="ml-auto chip-gold">
             {bp.missions.filter((m) => m.done).length} / {bp.missions.length}
@@ -69,9 +69,9 @@ export default function BattlePassPage() {
           <span className="diamond-gold" />
           <span className="section-label">
             <span className="cn text-base">奖励进度</span>
-            <span className="en text-[10px]">Reward Track</span>
+            <span className="en text-[max(var(--min-font,0px),10px)]">Reward Track</span>
           </span>
-          <span className="ml-auto text-[10px] text-[var(--fg-muted)]">
+          <span className="ml-auto text-[max(var(--min-font,0px),10px)] text-[var(--fg-muted)]">
             已领取 {bp.claimedLevels.length} / {bp.rewards.length}
           </span>
         </div>
@@ -115,18 +115,18 @@ function BPHero({ bp }: { bp: ReturnType<typeof useBattlePass>["data"] & {} }) {
                 <linearGradient id="bp-grad" x1="0" y1="0" x2="1" y2="1">
                   <stop offset="0%" stopColor="#fff4c2" />
                   <stop offset="50%" stopColor="#f4d876" />
-                  <stop offset="100%" stopColor="#d4a94d" />
+                  <stop offset="100%" stopColor="var(--gold-bright)" />
                 </linearGradient>
               </defs>
             </svg>
             <div className="text-center">
-              <div className="font-display-en text-[9px] uppercase tracking-[0.3em] text-[var(--gold-deep)]">
+              <div className="font-display-en text-[max(var(--min-font,0px),9px)] uppercase tracking-[0.3em] text-[var(--gold-deep)]">
                 BP Lv.
               </div>
               <div className="hero-title text-5xl font-bold leading-none">
                 {bp.level}
               </div>
-              <div className="font-display-en text-[8px] tracking-[0.25em] text-[var(--fg-subtle)]">
+              <div className="font-display-en text-[max(var(--min-font,0px),8px)] tracking-[0.25em] text-[var(--fg-subtle)]">
                 / 20
               </div>
             </div>
@@ -193,7 +193,7 @@ function MissionCard({ m }: { m: BPMissionDTO }) {
           <div className={`font-display text-[14px] font-bold ${m.done ? "line-through text-[var(--fg-muted)]" : "text-[var(--fg-strong)]"}`}>
             {m.title}
           </div>
-          <div className="mt-0.5 flex items-baseline justify-between text-[10px]">
+          <div className="mt-0.5 flex items-baseline justify-between text-[max(var(--min-font,0px),10px)]">
             <span className="font-display-en uppercase tracking-[0.18em] text-[var(--fg-muted)]">
               {m.metric.replace(/_/g, " ")}
             </span>
@@ -214,10 +214,10 @@ function MissionCard({ m }: { m: BPMissionDTO }) {
           </div>
         </div>
       </div>
-      <div className="mt-2 flex items-center justify-between text-[10px]">
+      <div className="mt-2 flex items-center justify-between text-[max(var(--min-font,0px),10px)]">
         <span className="font-mono text-[var(--accent-glow)]">+{m.xp} XP</span>
         {m.done && (
-          <span className="font-display-en text-[9px] uppercase tracking-[0.2em] text-[var(--success)]">
+          <span className="font-display-en text-[max(var(--min-font,0px),9px)] uppercase tracking-[0.2em] text-[var(--success)]">
             ✓ Complete
           </span>
         )}
@@ -275,7 +275,7 @@ function RewardTile({
           : "border-[var(--border)] bg-[var(--bg-page)] opacity-70"
       } ${major && state !== "claimed" ? "ring-1 ring-[var(--gold-bright)]" : ""}`}
     >
-      <div className="font-display-en text-[9px] tracking-[0.2em] text-[var(--fg-subtle)]">
+      <div className="font-display-en text-[max(var(--min-font,0px),9px)] tracking-[0.2em] text-[var(--fg-subtle)]">
         Lv.{reward.level}
       </div>
 
@@ -291,7 +291,7 @@ function RewardTile({
         )}
       </div>
 
-      <div className="flex flex-col items-center gap-0.5 text-[10px] font-mono">
+      <div className="flex flex-col items-center gap-0.5 text-[max(var(--min-font,0px),10px)] font-mono">
         {reward.gold > 0 && (
           <span className="flex items-center gap-0.5 text-[var(--attr-gold)]">
             <Coins size={9} /> {reward.gold}
@@ -310,7 +310,7 @@ function RewardTile({
       </div>
 
       {state === "ready" && (
-        <span className="font-display-en text-[8px] uppercase tracking-[0.2em] text-[var(--gold-deep)]">
+        <span className="font-display-en text-[max(var(--min-font,0px),8px)] uppercase tracking-[0.2em] text-[var(--gold-deep)]">
           Claim
         </span>
       )}

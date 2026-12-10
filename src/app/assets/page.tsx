@@ -37,6 +37,7 @@ import {
   useUser,
   useWalletTransactions,
 } from "@/hooks/queries";
+import { useThemePortrait } from "@/stores/theme";
 import { todayYMD } from "@/lib/date";
 import type {
   AssetsSnapshotDTO,
@@ -99,6 +100,7 @@ type FinanceGoal = {
 export default function AssetsPage() {
   const { data, isLoading, error } = useAssets();
   const { data: user } = useUser();
+  const portrait = useThemePortrait();
   const { data: goals } = useGoals();
   const [action, setAction] = useState<WalletAction>(null);
   const [editingTransaction, setEditingTransaction] = useState<WalletTransactionDTO | null>(null);
@@ -245,7 +247,7 @@ export default function AssetsPage() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.pageHead}>
+      <header className={`${styles.pageHead} wallpaper-chip`}>
         <h1 className={styles.pageTitle}>钱包</h1>
         <p className={styles.pageDesc}>三池分流 · 记账升级 · 看见结余如何变成目标</p>
       </header>
@@ -255,7 +257,8 @@ export default function AssetsPage() {
           <div className={styles.profileArtWrap}>
             <Image
               className={styles.profileArt}
-              src="/art-packs/legacy-lifeos/life-game/profile-panel-v2.png"
+              src={portrait.src}
+              style={{ objectPosition: portrait.objectPosition }}
               alt="角色立绘"
               fill
               sizes="260px"
@@ -363,7 +366,7 @@ export default function AssetsPage() {
                       cy="22"
                       r="17"
                       fill="none"
-                      stroke="#249d6d"
+                      stroke="var(--accent)"
                       strokeWidth="5"
                       strokeLinecap="round"
                       strokeDasharray={`${(balanceRate / 100) * 106.76} 106.76`}
@@ -706,15 +709,31 @@ function TransactionList({
   const remove = useDeleteWalletTransaction();
   const refund = useRefundWalletTransaction();
   const error = remove.error?.message ?? refund.error?.message;
+  const [narrowList, setNarrowList] = useState(false);
+  const [expandedList, setExpandedList] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 720px)");
+    const sync = () => setNarrowList(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   if (transactions.length === 0) {
     return <div className={styles.empty}>暂无符合条件的流水</div>;
   }
 
+  const collapseLimit = 15;
+  const showCollapse = narrowList && transactions.length > collapseLimit;
+  const visibleTransactions =
+    showCollapse && !expandedList
+      ? transactions.slice(0, collapseLimit)
+      : transactions;
+
   return (
     <div className={styles.txList}>
       {error ? <FormError message={error} /> : null}
-      {transactions.map((transaction) => {
+      {visibleTransactions.map((transaction) => {
         const poolType = primaryPoolType(transaction);
         const amountTone =
           transaction.type === "income" || transaction.type === "refund"
@@ -789,6 +808,15 @@ function TransactionList({
           </article>
         );
       })}
+      {showCollapse && !expandedList ? (
+        <button
+          type="button"
+          className={styles.txMore}
+          onClick={() => setExpandedList(true)}
+        >
+          查看更多（还有 {transactions.length - collapseLimit} 条）
+        </button>
+      ) : null}
       <div className="sr-only">当前钱包月份 {data.plan.month}</div>
     </div>
   );
@@ -1518,7 +1546,7 @@ function SegmentButton({ active, onClick, children }: { active: boolean; onClick
       className={`h-9 border px-3 text-sm transition-colors ${
         active
           ? "border-[var(--gold)] bg-[var(--gold-tint)] text-[var(--gold-deep)]"
-          : "border-[var(--border)] bg-white text-[var(--fg-muted)] hover:border-[var(--gold)]"
+          : "border-[var(--border)] bg-[var(--bg-card)] text-[var(--fg-muted)] hover:border-[var(--gold)]"
       }`}
     >
       {children}
@@ -1751,7 +1779,7 @@ function buildExpenseDistribution(transactions: WalletTransactionDTO[], mode: Di
         key: type,
         label: POOL_META[type].label,
         cents: buckets[type],
-        color: type === "savings" ? "#249d6d" : type === "flexible" ? "#c9a227" : "#5b9ec9",
+        color: type === "savings" ? "var(--accent)" : type === "flexible" ? "#c9a227" : "#5b9ec9",
       }));
   }
 

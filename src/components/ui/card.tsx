@@ -9,14 +9,14 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
   ({ className, variant = "cream", ...props }, ref) => {
     const base =
       variant === "cream-ornate"
-        ? "panel-cream ornate rounded-sm"
+        ? "panel-cream ornate"
         : variant === "cream-framed"
-        ? "panel-cream framed rounded-sm"
+        ? "panel-cream framed"
         : variant === "ink"
-        ? "panel-ink rounded-sm"
+        ? "panel-ink"
         : variant === "plain"
-        ? "rounded-sm border border-[var(--border)] bg-[var(--bg-card)]"
-        : "panel-cream rounded-sm";
+        ? "rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)]"
+        : "panel-cream";
     return <div ref={ref} className={cn(base, className)} {...props} />;
   }
 );
@@ -34,7 +34,7 @@ export const CardTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttribut
     <h3
       ref={ref}
       className={cn(
-        "font-display text-lg font-bold tracking-wide text-[var(--fg-strong)]",
+        "font-display text-base font-bold text-[var(--fg-strong)]",
         className
       )}
       {...props}

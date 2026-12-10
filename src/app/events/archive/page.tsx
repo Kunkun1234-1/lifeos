@@ -1,5 +1,6 @@
 "use client";
 
+import styles from "./page.module.css";
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
@@ -34,19 +35,19 @@ export default function EventsPage() {
   }, [events]);
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-8 px-4 py-6 md:px-8 md:py-8">
+    <div className="ios-archive mx-auto max-w-[1200px] space-y-8 px-4 py-6 md:px-8 md:py-8">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <div className="section-label">
+          <div className="section-label ios-hide-mobile">
             <span className="cn text-2xl">限时活动</span>
             <span className="en text-[11px]">Events · Genshin 5-layer rhythm</span>
           </div>
-          <div className="mt-2 h-px bg-gradient-to-r from-[var(--gold)] via-[var(--gold)]/40 to-transparent" />
-          <p className="mt-3 max-w-2xl text-sm text-[var(--fg-muted)]">
+          <div className="ios-hide-mobile mt-2 h-px bg-gradient-to-r from-[var(--gold)] via-[var(--gold)]/40 to-transparent" />
+          <p className="ios-footnote mt-3 max-w-2xl text-sm text-[var(--fg-muted)]">
             每个活动有 4-5 个任务 + 一个最终大奖（XP/Gems/Fate 包，可能附赠限定相框）。错过会过期。
           </p>
         </div>
-        <Button onClick={() => setShowForm((v) => !v)}>
+        <Button className="ios-btn-tinted" onClick={() => setShowForm((v) => !v)}>
           <Plus size={16} />
           {showForm ? "Close" : "新建活动"}
         </Button>
@@ -78,12 +79,12 @@ export default function EventsPage() {
               <h3 className="font-display text-lg font-bold text-[var(--fg-strong)]">
                 {STATUS_LABEL[status]}
               </h3>
-              <span className="font-display-en text-[10px] uppercase tracking-[0.22em] text-[var(--gold-deep)]">
+              <span className="ios-hide-mobile font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.22em] text-[var(--gold-deep)]">
                 · {status} · {grouped[status].length}
               </span>
-              <div className="h-px flex-1 bg-gradient-to-r from-[var(--gold)]/30 to-transparent" />
+              <div className="ios-hide-mobile h-px flex-1 bg-gradient-to-r from-[var(--gold)]/30 to-transparent" />
             </div>
-            <div className="grid gap-5">
+            <div className="ios-archive-group grid gap-5">
               {grouped[status].map((e) => (
                 <EventCard key={e.id} event={e} />
               ))}
@@ -129,14 +130,14 @@ function EventCard({ event }: { event: EventSnapshotDTO }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <div
-              className="font-display-en text-[10px] uppercase tracking-[0.25em]"
+              className="ios-hide-mobile font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.25em]"
               style={{ color: event.themeColor }}
             >
               EVENT · {STATUS_LABEL[event.status]}
             </div>
             {event.isCustom && (
               <>
-                <span className="rounded-sm border border-[var(--gold)]/50 px-1 text-[8px] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
+                <span className="ios-hide-mobile rounded-sm border border-[var(--gold)]/50 px-1 text-[max(var(--min-font,0px),8px)] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
                   Custom
                 </span>
                 <button
@@ -184,20 +185,20 @@ function EventCard({ event }: { event: EventSnapshotDTO }) {
       {/* Missions track */}
       <div className="border-t border-[var(--border)] bg-[var(--bg-page)]/40 p-5">
         <div className="mb-3 flex items-baseline justify-between">
-          <div className="font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
-            Missions · {claimedCount}/{event.missions.length}
+          <div className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
+            <span className="ios-hide-mobile">Missions · </span>{claimedCount}/{event.missions.length}
           </div>
           {isUpcoming && (
             <span className="text-[11px] text-[var(--fg-muted)]">活动开始后自动计数</span>
           )}
         </div>
-        <ul className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="ios-archive-missions grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
           {event.missions.map((m) => (
             <li
               key={m.key}
               className={`rounded-sm border p-3 ${
                 m.claimed
-                  ? "border-[var(--success,#3a7d56)]/40 bg-[var(--success,#3a7d56)]/8"
+                  ? "border-[var(--success,#397d55)]/40 bg-[var(--success,#397d55)]/8"
                   : m.done
                   ? "border-[var(--gold)] bg-[var(--gold-tint)]/40 shadow-[0_0_0_1px_var(--gold)]"
                   : "border-[var(--border)] bg-[var(--bg-card)]/70"
@@ -223,7 +224,7 @@ function EventCard({ event }: { event: EventSnapshotDTO }) {
                   }}
                 />
               </div>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px]">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[max(var(--min-font,0px),10px)]">
                 <span className="text-[var(--fg-muted)]">
                   {m.xpReward > 0 && <span>+{m.xpReward} XP </span>}
                   {m.goldReward > 0 && <span>+{m.goldReward}⭐ </span>}
@@ -231,7 +232,7 @@ function EventCard({ event }: { event: EventSnapshotDTO }) {
                   {m.fateReward > 0 && <span>+{m.fateReward}🎫</span>}
                 </span>
                 {m.claimed ? (
-                  <span className="font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--success,#3a7d56)]">
+                  <span className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--success,#397d55)]">
                     ✓ 已领取
                   </span>
                 ) : m.done && !isEnded ? (
@@ -244,7 +245,7 @@ function EventCard({ event }: { event: EventSnapshotDTO }) {
                     领取
                   </Button>
                 ) : isEnded && m.done ? (
-                  <span className="text-[10px] text-[var(--fg-subtle)]">活动已结束</span>
+                  <span className="text-[max(var(--min-font,0px),10px)] text-[var(--fg-subtle)]">活动已结束</span>
                 ) : null}
               </div>
             </li>
@@ -267,7 +268,7 @@ function BonusPill({
   const hasFrame = !!event.bonus.equipmentKey;
   return (
     <div className="panel-ink ornate min-w-[220px] rounded-sm p-4">
-      <div className="font-display-en text-[10px] uppercase tracking-[0.22em] text-[var(--gold-pale)]">
+      <div className="ios-hide-mobile font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.22em] text-[var(--gold-pale)]">
         Bonus Reward
       </div>
       <div className="mt-1 flex items-center gap-2 text-[var(--fg-on-ink)]">
@@ -304,7 +305,7 @@ function BonusPill({
       {hasFrame && (
         <Link
           href="/equipment"
-          className="mt-2 block text-center text-[10px] text-[var(--gold-pale)]/80 hover:underline"
+          className="mt-2 block text-center text-[max(var(--min-font,0px),10px)] text-[var(--gold-pale)]/80 hover:underline"
         >
           查看相框 →
         </Link>
@@ -363,7 +364,7 @@ function CustomEventForm({ onDone }: { onDone: () => void }) {
   const [description, setDescription] = useState("");
   const [emoji, setEmoji] = useState("🎉");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [themeColor, setThemeColor] = useState("#b68838");
+  const [themeColor, setThemeColor] = useState("#b9ca31");
   const [startsAt, setStartsAt] = useState(() => new Date().toISOString().slice(0, 10));
   const [endsAt, setEndsAt] = useState(() => {
     const d = new Date();
@@ -466,7 +467,7 @@ function CustomEventForm({ onDone }: { onDone: () => void }) {
               value={themeColor}
               onChange={(e) => setThemeColor(e.target.value)}
               maxLength={20}
-              placeholder="#b68838"
+              placeholder="#b9ca31"
             />
           </div>
         </div>
@@ -538,19 +539,19 @@ function CustomEventForm({ onDone }: { onDone: () => void }) {
           <Label>完成全部任务的奖励 · Bonus</Label>
           <div className="grid grid-cols-4 gap-2">
             <div className="grid gap-1">
-              <Label className="text-[10px]">XP</Label>
+              <Label className="text-[max(var(--min-font,0px),10px)]">XP</Label>
               <Input type="number" min={0} value={bonusXp} onChange={(e) => setBonusXp(Number(e.target.value))} />
             </div>
             <div className="grid gap-1">
-              <Label className="text-[10px]">⭐ Mora</Label>
+              <Label className="text-[max(var(--min-font,0px),10px)]">⭐ Mora</Label>
               <Input type="number" min={0} value={bonusGold} onChange={(e) => setBonusGold(Number(e.target.value))} />
             </div>
             <div className="grid gap-1">
-              <Label className="text-[10px]">💎 Gems</Label>
+              <Label className="text-[max(var(--min-font,0px),10px)]">💎 Gems</Label>
               <Input type="number" min={0} value={bonusGems} onChange={(e) => setBonusGems(Number(e.target.value))} />
             </div>
             <div className="grid gap-1">
-              <Label className="text-[10px]">🎫 Fate</Label>
+              <Label className="text-[max(var(--min-font,0px),10px)]">🎫 Fate</Label>
               <Input type="number" min={0} value={bonusFate} onChange={(e) => setBonusFate(Number(e.target.value))} />
             </div>
           </div>

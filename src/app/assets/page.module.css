@@ -1,23 +1,23 @@
 .page {
-  --wallet-green: #249d6d;
-  --wallet-green-deep: #096149;
+  --wallet-green: var(--accent);
+  --wallet-green-deep: var(--accent-strong);
   --wallet-gold: #c9a227;
   --wallet-gold-soft: #e8c547;
   --wallet-amber: #d4a017;
   --wallet-blue: #5b9ec9;
   --wallet-blue-deep: #3a7aa8;
   --wallet-red: #c5554a;
-  --wallet-cream: #f7f7ed;
-  --wallet-card: #fffef8;
-  --wallet-ink: #063b2f;
+  --wallet-cream: var(--bg-page);
+  --wallet-card: var(--bg-card);
+  --wallet-ink: var(--bg-panel-ink);
   --wallet-border: #d9dcc3;
   --wallet-radius: 14px;
   min-height: calc(100vh - var(--app-header-height, 56px));
   padding: 18px 18px 28px;
   color: #18231f;
   background:
-    radial-gradient(circle at 82% 8%, rgba(185, 202, 49, 0.12), transparent 18rem),
-    linear-gradient(160deg, rgba(36, 157, 109, 0.04), transparent 40%),
+    radial-gradient(circle at 82% 8%, color-mix(in srgb, var(--gold) 12%, transparent), transparent 18rem),
+    linear-gradient(160deg, color-mix(in srgb, var(--accent) 4%, transparent), transparent 40%),
     var(--wallet-cream);
 }
 
@@ -58,10 +58,16 @@
   overflow: hidden;
   border: 1px solid #c8d48a;
   border-radius: 16px;
-  background: #eef3df;
+  background: var(--bg-sunken);
   box-shadow: 0 12px 28px rgba(41, 62, 52, 0.06);
   min-height: 0;
   align-self: start;
+}
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .profile {
+    border: 1px solid hsl(from var(--gold-pale) calc(h + 6) calc(s - 35) calc(l - 6));
+  }
 }
 
 .profileArtWrap {
@@ -69,6 +75,13 @@
   height: 150px;
   overflow: hidden;
   background: linear-gradient(180deg, #dfe9c8, #c5d9a8);
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .profileArtWrap {
+    background: linear-gradient(180deg, hsl(from var(--gold-pale) calc(h + 15) calc(s - 38) calc(l + 10)), hsl(from var(--gold-pale) calc(h + 21) calc(s - 42) calc(l + 1)));
+  }
 }
 
 .profileArt {
@@ -93,9 +106,17 @@
   border-radius: 12px;
   color: #f3f5d8;
   background:
-    linear-gradient(165deg, rgba(6, 59, 47, 0.94), rgba(4, 40, 32, 0.96)),
+    linear-gradient(165deg, color-mix(in srgb, var(--bg-panel-ink) 94%, transparent), rgba(4, 40, 32, 0.96)),
     var(--wallet-ink);
   box-shadow: 0 14px 28px rgba(3, 38, 30, 0.18);
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .profileCard {
+    background: linear-gradient(165deg, color-mix(in srgb, var(--bg-panel-ink) 94%, transparent), hsl(from var(--bg-panel-ink) h s calc(l - 4) / 0.96)),
+    var(--wallet-ink);
+  }
 }
 
 .profileName {
@@ -111,6 +132,13 @@
   font-size: 12px;
   font-weight: 600;
   color: rgba(243, 245, 216, 0.82);
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .profileTitle {
+    color: hsl(from var(--gold-pale) calc(h + 1) calc(s - 22) calc(l + 15) / 0.82);
+  }
 }
 
 .levelBlock {
@@ -130,32 +158,53 @@
   color: rgba(243, 245, 216, 0.75);
 }
 
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .levelLabel {
+    color: hsl(from var(--gold-pale) calc(h + 1) calc(s - 22) calc(l + 15) / 0.75);
+  }
+}
+
 .levelValue {
   font-family: var(--font-geist-mono), monospace;
   font-weight: 800;
-  color: #dce93d;
+  color: var(--gold-bright);
 }
 
 .xpTrack {
   height: 8px;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--bg-card) 12%, transparent);
 }
 
 .xpFill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #1f9d68, #b9ca31 70%, #dce93d);
+  background: linear-gradient(90deg, #1f9d68, var(--gold) 70%, var(--gold-bright));
   transition: width 320ms ease;
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .xpFill {
+    background: linear-gradient(90deg, hsl(from var(--accent-strong) calc(h - 9) calc(s - 16) calc(l + 16)), var(--gold) 70%, var(--gold-bright));
+  }
 }
 
 .xpMeta {
   margin-top: 5px;
   font-family: var(--font-geist-mono), monospace;
-  font-size: 10px;
+  font-size: max(var(--min-font, 0px), 10px);
   color: rgba(243, 245, 216, 0.55);
   text-align: right;
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .xpMeta {
+    color: hsl(from var(--gold-pale) calc(h + 1) calc(s - 22) calc(l + 15) / 0.55);
+  }
 }
 
 .statList {
@@ -176,8 +225,22 @@
   font-size: 12px;
 }
 
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .statRow {
+    background: linear-gradient(90deg, hsl(from var(--gold-pale) calc(h + 16) calc(s - 19) calc(l + 13) / 0.14), hsl(from var(--gold-pale) calc(h + 16) calc(s - 19) calc(l + 13) / 0.03));
+  }
+}
+
 .statLabel {
   color: rgba(243, 245, 216, 0.72);
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .statLabel {
+    color: hsl(from var(--gold-pale) calc(h + 1) calc(s - 22) calc(l + 15) / 0.72);
+  }
 }
 
 .statValue {
@@ -189,10 +252,17 @@
 .styleBlock {
   margin-top: 4px;
   padding: 12px 14px;
-  border: 1px solid rgba(185, 202, 49, 0.28);
+  border: 1px solid color-mix(in srgb, var(--gold) 28%, transparent);
   border-radius: 12px;
-  background: rgba(6, 59, 47, 0.88);
+  background: color-mix(in srgb, var(--bg-panel-ink) 88%, transparent);
   color: #f3f5d8;
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .styleBlock {
+    color: hsl(from var(--gold-pale) calc(h + 1) calc(s - 22) calc(l + 15));
+  }
 }
 
 .styleBadge {
@@ -201,11 +271,11 @@
   gap: 6px;
   padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(185, 202, 49, 0.22);
-  border: 1px solid rgba(220, 233, 61, 0.45);
+  background: color-mix(in srgb, var(--gold) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold-bright) 45%, transparent);
   font-size: 12px;
   font-weight: 800;
-  color: #eef38b;
+  color: var(--gold-pale);
 }
 
 .styleDesc {
@@ -213,6 +283,13 @@
   font-size: 11px;
   line-height: 1.55;
   color: rgba(243, 245, 216, 0.7);
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .styleDesc {
+    color: hsl(from var(--gold-pale) calc(h + 1) calc(s - 22) calc(l + 15) / 0.7);
+  }
 }
 
 .profileFoot {
@@ -261,11 +338,11 @@
 }
 
 .metricCard[data-tone="green"]::before {
-  background: linear-gradient(90deg, #249d6d, #b9ca31);
+  background: linear-gradient(90deg, var(--accent), var(--gold));
 }
 
 .metricCard[data-tone="income"]::before {
-  background: #249d6d;
+  background: var(--accent);
 }
 
 .metricCard[data-tone="expense"]::before {
@@ -273,7 +350,7 @@
 }
 
 .metricCard[data-tone="balance"]::before {
-  background: linear-gradient(90deg, #5b9ec9, #249d6d);
+  background: linear-gradient(90deg, #5b9ec9, var(--accent));
 }
 
 .metricLabel {
@@ -337,7 +414,7 @@
   display: grid;
   place-items: center;
   font-family: var(--font-geist-mono), monospace;
-  font-size: 9px;
+  font-size: max(var(--min-font, 0px), 9px);
   font-weight: 800;
   color: var(--wallet-green-deep);
 }
@@ -369,9 +446,9 @@
 }
 
 .poolCard[data-pool="savings"] {
-  border-color: rgba(36, 157, 109, 0.35);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   background:
-    linear-gradient(165deg, rgba(36, 157, 109, 0.08), transparent 55%),
+    linear-gradient(165deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent 55%),
     var(--wallet-card);
 }
 
@@ -419,7 +496,7 @@
 
 .poolCard[data-pool="savings"] .poolIcon {
   color: var(--wallet-green);
-  background: rgba(36, 157, 109, 0.12);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .poolCard[data-pool="flexible"] .poolIcon {
@@ -456,7 +533,14 @@
 }
 
 .poolCard[data-pool="savings"] .poolFill {
-  background: linear-gradient(90deg, #1f8f62, #249d6d);
+  background: linear-gradient(90deg, #1f8f62, var(--accent));
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .poolCard[data-pool="savings"] .poolFill {
+    background: linear-gradient(90deg, hsl(from var(--accent-strong) calc(h - 8) calc(s - 19) calc(l + 13)), var(--accent));
+  }
 }
 
 .poolCard[data-pool="flexible"] .poolFill {
@@ -517,8 +601,11 @@
   transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
 }
 
-.actionBtn:hover {
+@media (hover: hover) and (pointer: fine) {
+
+  .actionBtn:hover {
   transform: translateY(-1px);
+  }
 }
 
 .actionBtn[data-kind="expense"] {
@@ -529,8 +616,15 @@
 
 .actionBtn[data-kind="income"] {
   color: #fff;
-  background: linear-gradient(180deg, #2aad78, #249d6d);
-  box-shadow: 0 8px 18px rgba(36, 157, 109, 0.22);
+  background: linear-gradient(180deg, #2aad78, var(--accent));
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .actionBtn[data-kind="income"] {
+    background: linear-gradient(180deg, hsl(from var(--accent-strong) calc(h - 8) calc(s - 22) calc(l + 21)), var(--accent));
+  }
 }
 
 .actionBtn[data-kind="transfer"] {
@@ -573,13 +667,19 @@
   backdrop-filter: blur(4px);
 }
 
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .modalBackdrop {
+    background: hsl(from var(--bg-panel-ink) calc(h - 1) calc(s - 24) calc(l - 7) / 0.72);
+  }
+}
+
 .modal {
-  --wallet-card: #fffef8;
+  --wallet-card: var(--bg-card);
   --wallet-border: #d0d4b8;
-  --wallet-cream: #f7f7ed;
-  --bg-card: #fffef8;
+  --wallet-cream: var(--bg-page);
   --bg-raised: #f7f7ed;
-  --bg-elevated: #ffffff;
+  --bg-elevated: var(--bg-card);
   --fg: #2a3831;
   --fg-strong: #15231c;
   --fg-muted: #4f6357;
@@ -591,19 +691,27 @@
   --gold-tint: #f3e8b8;
   --danger: #c5554a;
   --warning: #d4a017;
-  --success: #249d6d;
+  --success: var(--accent);
   position: relative;
   isolation: isolate;
   width: min(760px, 100%);
   margin: auto;
   border: 1px solid #c5cba8;
   border-radius: 18px;
-  background: #fffef8;
+  background: var(--bg-card);
   color: #15231c;
   opacity: 1;
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.65) inset,
     0 28px 64px rgba(10, 28, 22, 0.45);
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .modal {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.65) inset,
+    0 28px 64px hsl(from var(--bg-panel-ink) calc(h - 6) calc(s - 34) calc(l - 5) / 0.45);
+  }
 }
 
 .modalClose {
@@ -617,22 +725,35 @@
   place-items: center;
   border: 1px solid #c5cba8;
   border-radius: 999px;
-  background: #ffffff;
+  background: var(--bg-card);
   color: #31433a;
   cursor: pointer;
   transition: background 140ms ease, border-color 140ms ease;
 }
 
-.modalClose:hover {
+@media (hover: hover) and (pointer: fine) {
+
+  .modalClose:hover {
   border-color: #8faf6a;
   background: #e7efd4;
+  }
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  @media (hover: hover) and (pointer: fine) {
+
+    .modalClose:hover {
+    background: hsl(from var(--gold-pale) calc(h + 14) calc(s - 35) calc(l + 14));
+    }
+  }
 }
 
 .modalBody {
   max-height: min(86vh, 820px);
   overflow-y: auto;
   padding: 20px 22px 18px;
-  background: #fffef8;
+  background: var(--bg-card);
   border-radius: inherit;
   color: #15231c;
 }
@@ -640,7 +761,7 @@
 .modalBody input,
 .modalBody textarea,
 .modalBody select {
-  background: #ffffff !important;
+  background: var(--bg-card) !important;
   color: #15231c !important;
   border-color: #c5cba8 !important;
   opacity: 1 !important;
@@ -704,7 +825,7 @@
   padding: 0 8px;
   border: 1px solid var(--wallet-border);
   border-radius: 8px;
-  background: #fbfbf1;
+  background: var(--bg-raised);
   font-size: 11px;
   color: #34423b;
 }
@@ -737,7 +858,7 @@
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: #eef3df;
+  background: var(--bg-sunken);
   color: var(--wallet-green-deep);
 }
 
@@ -769,13 +890,13 @@
   align-items: center;
   padding: 1px 8px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: max(var(--min-font, 0px), 10px);
   font-weight: 800;
 }
 
 .poolPill[data-pool="savings"] {
-  color: #096149;
-  background: rgba(36, 157, 109, 0.14);
+  color: var(--accent-strong);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .poolPill[data-pool="flexible"] {
@@ -812,7 +933,7 @@
 
 .txTime {
   margin-top: 3px;
-  font-size: 10px;
+  font-size: max(var(--min-font, 0px), 10px);
   color: #89948e;
 }
 
@@ -825,9 +946,15 @@
   transition: opacity 120ms ease;
 }
 
-.txRow:hover .txActions,
 .txRow:focus-within .txActions {
   opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+  .txRow:hover .txActions {
+  opacity: 1;
+  }
 }
 
 .iconBtn {
@@ -842,9 +969,12 @@
   cursor: pointer;
 }
 
-.iconBtn:hover {
-  background: #eef3df;
+@media (hover: hover) and (pointer: fine) {
+
+  .iconBtn:hover {
+  background: var(--bg-sunken);
   color: #15231c;
+  }
 }
 
 .empty {
@@ -916,46 +1046,55 @@
   cursor: pointer;
 }
 
-.goalEdit:hover {
+@media (hover: hover) and (pointer: fine) {
+
+  .goalEdit:hover {
   color: var(--wallet-green-deep);
-  border-color: rgba(36, 157, 109, 0.35);
-  background: rgba(36, 157, 109, 0.08);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
 }
 
-.goalDelete:hover {
+@media (hover: hover) and (pointer: fine) {
+
+  .goalDelete:hover {
   color: #c5554a;
   border-color: rgba(197, 85, 74, 0.35);
   background: rgba(197, 85, 74, 0.08);
+  }
 }
 
 .goalTrack {
   height: 7px;
   overflow: hidden;
   border-radius: 999px;
-  background: #e8ead8;
+  background: var(--bg-sunken);
 }
 
 .goalFill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #249d6d, #b9ca31);
+  background: linear-gradient(90deg, var(--accent), var(--gold));
 }
 
 .addGoal {
   margin-top: 4px;
   width: 100%;
   min-height: 34px;
-  border: 1px dashed rgba(36, 157, 109, 0.45);
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
   border-radius: 10px;
-  background: rgba(36, 157, 109, 0.05);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
   color: var(--wallet-green-deep);
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
 }
 
-.addGoal:hover {
-  background: rgba(36, 157, 109, 0.1);
+@media (hover: hover) and (pointer: fine) {
+
+  .addGoal:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
 }
 
 .addGoal:disabled {
@@ -984,7 +1123,7 @@
   padding: 0 9px;
   border: 1px solid var(--wallet-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--bg-card);
   color: #34423b;
   font: inherit;
 }
@@ -1000,7 +1139,7 @@
   min-height: 32px;
   border: 1px solid var(--wallet-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--bg-card);
   color: #34423b;
   cursor: pointer;
 }
@@ -1053,7 +1192,7 @@
 }
 
 .donutCenter span {
-  font-size: 10px;
+  font-size: max(var(--min-font, 0px), 10px);
   color: #65736c;
 }
 
@@ -1094,7 +1233,7 @@
   display: inline-flex;
   padding: 2px;
   border-radius: 8px;
-  background: #eef3df;
+  background: var(--bg-sunken);
 }
 
 .segBtn {
@@ -1110,7 +1249,7 @@
 }
 
 .segBtn[data-active="true"] {
-  background: #fff;
+  background: var(--bg-card);
   color: var(--wallet-green-deep);
   box-shadow: 0 1px 4px rgba(41, 62, 52, 0.08);
 }
@@ -1147,7 +1286,7 @@
   height: 8px;
   overflow: hidden;
   border-radius: 999px;
-  background: #e8ead8;
+  background: var(--bg-sunken);
 }
 
 .usageFill {
@@ -1156,7 +1295,7 @@
 }
 
 .usageFill[data-pool="savings"] {
-  background: #249d6d;
+  background: var(--accent);
 }
 
 .usageFill[data-pool="flexible"] {
@@ -1265,5 +1404,443 @@
 
   .distBody {
     grid-template-columns: 1fr;
+  }
+}
+
+:global(html[data-wallpaper="on"]) .page {
+  background: transparent;
+}
+:global(html[data-wallpaper="on"]) :where(.metricCard, .poolCard, .panel, .actionPanel, .modal) {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+/* ------------------------------------------------------------------ */
+/* Mobile assets (<=720px): phone finance app layout                    */
+/* ------------------------------------------------------------------ */
+
+@media (max-width: 720px) {
+
+  /* Profile hero -> slim card (hide banner art + duplicated stats) */
+  .profile {
+    overflow: hidden;
+  }
+  .profileArtWrap,
+  .profileFoot {
+    display: none;
+  }
+  .profileBody {
+    padding: 8px 12px;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+  }
+  .profileCard {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    border-radius: 0;
+    min-width: 0;
+  }
+  .profileName {
+    font-size: 15px;
+    color: #15231c;
+  }
+  .profileTitle {
+    margin-top: 0;
+    font-size: 11px;
+    color: #5b6a62;
+  }
+  .levelBlock,
+  .statList,
+  .styleDesc {
+    display: none;
+  }
+  .styleBlock {
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    flex-shrink: 0;
+  }
+  .styleBadge {
+    font-size: max(var(--min-font, 0px), 10px);
+    padding: 3px 8px;
+    color: #3d4c43;
+    background: rgba(255, 255, 255, 0.5);
+    border-color: rgba(18, 31, 23, 0.14);
+  }
+
+  /* Center column order: metrics -> actions -> rollover -> pools -> list */
+  .center {
+    display: flex;
+    flex-direction: column;
+  }
+  .metrics {
+    order: 0;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .actions {
+    order: 1;
+  }
+  .rollover {
+    order: 2;
+  }
+  .pools {
+    order: 3;
+  }
+  .center > .panel {
+    order: 4;
+  }
+
+  /* Metric tiles 2x2, compact */
+  .metricCard {
+    padding: 10px 12px;
+    border-radius: 12px;
+    gap: 3px;
+  }
+  .metricLabel {
+    font-size: 11px;
+  }
+  .metricValue {
+    font-size: 19px;
+  }
+  .metricDelta {
+    font-size: 11px;
+  }
+  .ringWrap {
+    display: none;
+  }
+
+  /* Quick actions -> one row of icon tiles */
+  .actions {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .actionBtn {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 60px;
+    padding: 6px 4px;
+    font-size: 11px;
+    text-align: center;
+    border-radius: 12px;
+  }
+  .actionBtn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Pools -> compact rows */
+  .pools {
+    gap: 8px;
+  }
+  .poolCard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "head amount"
+      "track track"
+      "meta foot";
+    align-items: center;
+    gap: 4px 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+  }
+  .poolHead {
+    grid-area: head;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    min-width: 0;
+  }
+  .poolHead > div {
+    min-width: 0;
+  }
+  .poolTitle {
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .poolShare {
+    font-size: max(var(--min-font, 0px), 10px);
+  }
+  .poolIcon {
+    order: -1;
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    border-radius: 8px;
+  }
+  .poolAmount {
+    grid-area: amount;
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .poolTrack {
+    grid-area: track;
+  }
+  .poolMeta {
+    grid-area: meta;
+    font-size: 11px;
+    min-width: 0;
+  }
+  .poolFoot {
+    grid-area: foot;
+    font-size: 11px;
+    text-align: right;
+    padding: 0;
+    border-top: 0;
+    min-width: 0;
+    max-width: 45%;
+    justify-self: end;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Transactions -> page scroll, visible touch actions */
+  .txList {
+    max-height: none;
+    overflow: visible;
+  }
+  .txRow {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-areas: "icon main right";
+    column-gap: 10px;
+    padding: 8px 8px;
+    align-items: center;
+  }
+  .txIcon {
+    grid-area: icon;
+  }
+  .txMain {
+    grid-area: main;
+    min-width: 0;
+  }
+  .txRight {
+    grid-area: right;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0 6px;
+    max-width: 200px;
+  }
+  .txAmount {
+    flex: 0 0 100%;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .txTime {
+    margin-top: 0;
+    white-space: nowrap;
+  }
+  .txActions {
+    justify-content: flex-end;
+    gap: 4px;
+    margin-top: 0;
+    opacity: 1;
+  }
+  .txActions .iconBtn {
+    width: 36px;
+    height: 36px;
+  }
+  .txMore {
+    width: 100%;
+    min-height: 40px;
+    margin-top: 4px;
+    border: 1px dashed rgba(18, 31, 23, 0.18);
+    border-radius: 10px;
+    background: transparent;
+    font-size: 12px;
+    color: #4a5a52;
+    cursor: pointer;
+  }
+
+  /* Filters side by side, 36px */
+  .filters {
+    display: flex;
+    gap: 6px;
+    flex: 1 1 auto;
+  }
+  .filterSelect {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 36px;
+  }
+
+  /* Right rail: bigger targets */
+  .goalEdit,
+  .goalDelete {
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .segBtn {
+    min-height: 36px;
+    padding: 6px 12px;
+  }
+}
+
+/* Touch devices: transaction actions always visible (no hover). */
+@media (hover: none) {
+  .txActions {
+    opacity: 1;
+  }
+  .txActions .iconBtn {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* ===== iOS mobile (≤720px) ===== */
+@media (max-width: 720px) {
+  .pageHead {
+    display: none;
+  }
+
+  .metricCard,
+  .poolCard,
+  .panel,
+  .actionPanel,
+  .profile {
+    border: 0;
+    border-radius: 18px;
+    background: var(--bg-card);
+    box-shadow: none;
+  }
+
+  .metricLabel {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--fg-muted);
+  }
+
+  .panelHead {
+    padding: 12px 16px 4px;
+  }
+
+  .panelTitle {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--fg-muted);
+  }
+
+  .txRow {
+    padding: 11px 16px;
+    min-height: 44px;
+  }
+
+  .txName {
+    font-size: 17px;
+  }
+
+  .txMeta {
+    font-size: 13px;
+    color: var(--fg-muted);
+  }
+
+  .segToggle {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 9px;
+    background: rgba(118, 118, 128, 0.12);
+    isolation: isolate;
+  }
+
+  .segBtn {
+    position: relative;
+    min-height: 36px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .segBtn[data-active="true"] {
+    background: var(--bg-card);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04);
+  }
+
+  .addGoal {
+    min-height: 44px;
+    border: 0;
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .actionBtn {
+    min-height: 64px;
+    border: 0;
+    border-radius: 18px;
+    background: var(--bg-card);
+    color: var(--fg);
+    box-shadow: none;
+  }
+
+  .actionBtn[data-active="true"] {
+    color: var(--accent);
+  }
+
+  /* Wallet modal -> iOS bottom sheet */
+  .modalBackdrop {
+    align-items: flex-end;
+    justify-items: stretch;
+    padding: 0;
+    background: rgba(0, 0, 0, 0.25);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .modal {
+    width: 100%;
+    max-width: none;
+    max-height: 92dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    box-shadow: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .modal::before {
+    content: "";
+    display: block;
+    width: 36px;
+    height: 5px;
+    margin: 2px auto 10px;
+    border-radius: 3px;
+    background: rgba(60, 60, 67, 0.3);
+  }
+
+  .modalClose {
+    width: 44px;
+    height: 44px;
+  }
+
+  html[data-wallpaper="on"] :where(.metricCard, .poolCard, .panel, .actionPanel, .profile, .actionBtn) {
+    background: color-mix(in srgb, var(--bg-card) 82%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
 }

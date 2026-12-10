@@ -4,7 +4,19 @@ import { getCurrentUser } from "@/lib/user";
 import { getUserXpSnapshot } from "@/lib/rewards";
 import { deriveLevel } from "@/lib/gamification";
 import { UserUpdateSchema } from "@/lib/validators";
+import { ThemeConfigSchema } from "@/lib/theme";
+import { CompanionConfigSchema } from "@/lib/companion";
 import { parseFrameStyle as parseFrameStyleLocal } from "@/lib/equipment";
+
+function parsePrefs(raw: string | null): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    const x = JSON.parse(raw);
+    return x && typeof x === "object" && !Array.isArray(x) ? x : {};
+  } catch {
+    return {};
+  }
+}
 
 function parseList(raw: string | null): string[] {
   if (!raw) return [];
@@ -77,6 +89,7 @@ export async function GET() {
     currency: user.currency ?? { gold: 0, gems: 0, fate: 0 },
     equippedTitle,
     equippedFrame,
+    preferences: parsePrefs(user.preferences),
   });
 }
 
@@ -84,6 +97,18 @@ export async function PATCH(req: Request) {
   const user = await getCurrentUser();
   const body = await req.json();
   const data = UserUpdateSchema.parse(body);
+
+  let preferencesJson: string | undefined;
+  if (data.preferences !== undefined) {
+    const merged = parsePrefs(user.preferences);
+    if (data.preferences.theme !== undefined) {
+      merged.theme = ThemeConfigSchema.parse(data.preferences.theme);
+    }
+    if (data.preferences.companion !== undefined) {
+      merged.companion = CompanionConfigSchema.parse(data.preferences.companion);
+    }
+    preferencesJson = JSON.stringify(merged);
+  }
 
   const updated = await prisma.user.update({
     where: { id: user.id },
@@ -106,6 +131,7 @@ export async function PATCH(req: Request) {
       region: data.region === undefined ? undefined : data.region,
       motto: data.motto === undefined ? undefined : data.motto,
       onboardedAt: data.onboarded ? new Date() : undefined,
+      preferences: preferencesJson,
     },
   });
 

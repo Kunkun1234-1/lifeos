@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
+import { PixelHeart } from "@/components/life-game-shell";
 import LoginPanel from "./login-panel";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -26,17 +27,57 @@ export default async function LoginPage({
 
   return (
     <div className="relative z-10 grid min-h-[100dvh] place-items-center px-4">
-      <div className="w-full max-w-sm space-y-6 rounded-sm border border-[var(--border)] bg-[var(--bg-card)] p-8 shadow-lg">
-        <div className="flex flex-col items-center gap-2">
-          <div className="text-[var(--gold-deep)]">
-            <CompassStar size={56} />
+      {/* Full-bleed castle wallpaper with bottom-weighted dark-green vignette */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 bg-cover bg-top bg-no-repeat"
+        style={{
+          backgroundImage:
+            "url('/art-packs/legacy-lifeos/lifeos/background-wallpaper.png')",
+        }}
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0"
+        style={{
+          backgroundImage:
+            "linear-gradient(180deg, rgba(6, 30, 24, 0.10) 0%, rgba(6, 30, 24, 0.18) 45%, rgba(4, 24, 19, 0.78) 100%)",
+        }}
+      />
+
+      <div
+        className="w-full max-w-[400px] rounded-[20px] border p-9"
+        style={{
+          width: "min(400px, calc(100vw - 32px))",
+          background: "rgba(255, 255, 250, 0.92)",
+          backdropFilter: "blur(16px)",
+          WebkitBackdropFilter: "blur(16px)",
+          borderColor: "rgba(255, 255, 255, 0.6)",
+          boxShadow: "var(--shadow-lg)",
+        }}
+      >
+        <div className="flex flex-col items-center gap-3">
+          <div
+            className="grid h-14 w-14 place-items-center rounded-2xl text-[var(--gold-bright)]"
+            style={{
+              background:
+                "linear-gradient(160deg, #0b4a3a, var(--bg-panel-ink))",
+              boxShadow: "var(--shadow-md)",
+            }}
+          >
+            <PixelHeart />
           </div>
-          <div className="font-display text-2xl font-bold tracking-[0.08em] text-[var(--fg-strong)]">
-            Game Life
+          <div className="text-center">
+            <div className="font-display text-[26px] font-extrabold leading-tight text-[var(--fg-strong)]">
+              Game Life
+            </div>
+            <div className="mt-1 text-xs font-semibold tracking-[0.2em] text-[var(--fg-subtle)]">
+              人生游戏
+            </div>
           </div>
         </div>
 
-        <p className="text-center text-sm text-[var(--fg-muted)]">
+        <p className="mt-5 text-center text-sm leading-relaxed text-[var(--fg-muted)]">
           登录后开始你的人生进度。所有数据按账号隔离。
         </p>
 
@@ -48,20 +89,5 @@ export default async function LoginPage({
         />
       </div>
     </div>
-  );
-}
-
-function CompassStar({ size = 40 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none">
-      <circle cx="24" cy="24" r="22" stroke="currentColor" strokeWidth="1" opacity="0.6" />
-      <circle cx="24" cy="24" r="17" stroke="currentColor" strokeWidth="0.8" opacity="0.5" />
-      <path
-        d="M24 3 L26.5 21.5 L45 24 L26.5 26.5 L24 45 L21.5 26.5 L3 24 L21.5 21.5 Z"
-        fill="currentColor"
-        opacity="0.9"
-      />
-      <circle cx="24" cy="24" r="2.2" fill="currentColor" />
-    </svg>
   );
 }

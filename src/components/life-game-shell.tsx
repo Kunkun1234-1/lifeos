@@ -9,10 +9,13 @@ import {
 } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
+import { Sheet, SheetContent, SheetHeader } from "@/components/ui/sheet";
+import { navigate } from "@/lib/view-transition";
 import {
   Backpack,
+  Banknote,
   Bell,
   BookOpen,
   CalendarDays,
@@ -24,20 +27,30 @@ import {
   Home,
   LayoutGrid,
   Library,
-  Mail,
   Hammer,
   MoreHorizontal,
   Settings,
   Sparkles,
+  Timer,
+  Wallet,
+  X,
   Zap,
 } from "lucide-react";
-import { useResin, useUpdateUser, useUser } from "@/hooks/queries";
 import {
-  applyThemeAccent,
-  loadSettingsPrefs,
-} from "@/lib/settings-prefs";
+  type ResinSnapshot,
+  useAssets,
+  useResin,
+  useUpdateUser,
+  useUser,
+} from "@/hooks/queries";
+import type { AssetsSnapshotDTO, UserSnapshot } from "@/lib/types";
+import { ThemeBackdrop } from "@/components/theme-backdrop";
+import { useThemeSync } from "@/stores/theme";
+import { useCompanionSync, useCompanionStore } from "@/stores/companion";
+import { CompanionBubble } from "@/components/companion/companion-bubble";
 import { MusicPlayer } from "@/components/music-player";
 import styles from "./life-game-shell.module.css";
+import { DesktopPetLauncher } from "@/components/desktop-pet/desktop-pet-launcher";
 
 const NAV_ITEMS = [
   { href: "/", label: "总览", icon: Home },
@@ -56,6 +69,19 @@ const NAV_ITEMS = [
 const MOBILE_NAV_ITEMS = NAV_ITEMS.filter(({ href }) =>
   href === "/" || href === "/tasks" || href === "/routines" || href === "/notes",
 );
+
+// Routes that render an iOS-style large title at the top of <main> on mobile.
+// Routes that keep their own mobile heading treatment — no shell large title.
+const NO_LARGE_TITLE_PREFIXES = ["/notes", "/gacha"];
+
+// Detail routes: iOS-style back row replaces the avatar in the compact bar.
+const DETAIL_PARENTS: Record<string, { href: string; label: string }> = {
+  "/goals": { href: "/goals", label: "目标" },
+  "/projects": { href: "/projects", label: "项目" },
+  "/areas": { href: "/strategy", label: "战略" },
+  "/events": { href: "/events", label: "周期任务" },
+  "/notes": { href: "/notes", label: "知识库" },
+};
 
 const ROUTE_META = [
   { prefix: "/tasks", title: "任务计划", description: "整理今日任务，把每一步转化为成长进度。" },
@@ -84,7 +110,7 @@ const ROUTE_META = [
   { prefix: "/areas", title: "成长领域", description: "深入查看不同生活领域的成长状态。" },
 ] as const;
 
-const STANDALONE_ROUTES = ["/login", "/onboarding"];
+const STANDALONE_ROUTES = ["/login", "/onboarding", "/desktop-pet"];
 const SYSTEM_CHILD_ROUTES = [
   "/habits",
   "/achievements",
@@ -106,8 +132,15 @@ const USER_MOTTO_KEY = "life-game-user-motto";
 const LEGACY_GREETING_MOTTO_KEY = "life-game-greeting-motto";
 const DEFAULT_USER_MOTTO = "今天也要为了更好的未来而努力哦！";
 
+function compactYuan(yuan: number) {
+  if (Math.abs(yuan) >= 10000) return `${(yuan / 10000).toFixed(1)}万`;
+  return Math.round(yuan).toLocaleString("en-US");
+}
+
 function isNavItemActive(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
+  if (href === "/") {
+    return pathname === "/";
+  }
   if (href === "/system") {
     return (
       pathname.startsWith("/system") ||
@@ -189,19 +222,94 @@ export function LifeGameShell({ children }: { children: ReactNode }) {
     return <>{children}</>;
   }
 
-  return <AppShell pathname={pathname}>{children}</AppShell>;
+  return <LiveAppShell pathname={pathname}>{children}</LiveAppShell>;
 }
 
-function AppShell({ children, pathname }: { children: ReactNode; pathname: string }) {
+function LiveAppShell({
+  children,
+  pathname,
+}: {
+  children: ReactNode;
+  pathname: string;
+}) {
   const { data: user } = useUser();
   const { data: resin } = useResin();
+  const { data: assets } = useAssets({ staleTime: 60_000 });
   const updateUser = useUpdateUser();
+
+  return (
+    <AppShellFrame
+      pathname={pathname}
+      user={user}
+      resin={resin}
+      assets={assets}
+      onPersistMotto={(next) => {
+        void updateUser.mutateAsync({ motto: next }).catch(() => {
+          // keep local motto; API failure is non-blocking for UX
+        });
+      }}
+    >
+      {children}
+    </AppShellFrame>
+  );
+}
+
+function AppShellFrame({
+  children,
+  pathname,
+  user,
+  resin,
+  assets,
+  onPersistMotto,
+}: {
+  children: ReactNode;
+  pathname: string;
+  user?: UserSnapshot;
+  resin?: ResinSnapshot;
+  assets?: AssetsSnapshotDTO;
+  onPersistMotto: (motto: string) => void;
+}) {
   const routeMeta = ROUTE_META.find(({ prefix }) => pathname.startsWith(prefix));
   const isOverview = pathname === "/";
   const avatarSrc = user?.avatarUrl || "/art-packs/legacy-lifeos/lifeos/profile_avatar.png";
+  const livingPool = assets?.pools.find((pool) => pool.type === "living");
+  const livingChip = (() => {
+    if (!assets) return { text: "—", max: "", negative: false, full: "本月生活费" };
+    if (assets.plan.initialized === false) {
+      return { text: "未设置", max: "", negative: false, full: "本月生活费 未设置" };
+    }
+    const balance = livingPool?.balanceCents ?? 0;
+    const budget = assets.plan.livingTargetCents;
+    return {
+      text: compactYuan(balance / 100),
+      max: compactYuan(budget / 100),
+      negative: balance < 0,
+      full: `本月生活费 剩余 ¥${(balance / 100).toFixed(2)} / 预算 ¥${(budget / 100).toFixed(2)}`,
+    };
+  })();
 
+  const router = useRouter();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [ltVisible, setLtVisible] = useState(false);
+  const ltRef = useRef<HTMLDivElement>(null);
+  const [pageTitle, setPageTitle] = useState<string | null>(null);
+  const navStack = useRef<string[]>([]);
+  const segments = pathname.split("/").filter(Boolean);
+  const isDetail = segments.length > 1;
+  const detailParent = isDetail
+    ? DETAIL_PARENTS[
+        pathname === "/events/archive"
+          ? "/events"
+          : `/${segments[0]}`
+      ]
+    : undefined;
+  const showLargeTitle =
+    !isOverview &&
+    !isDetail &&
+    !NO_LARGE_TITLE_PREFIXES.some((r) => pathname === r || pathname.startsWith(`${r}/`));
   const [userMotto, setUserMotto] = useState(DEFAULT_USER_MOTTO);
   const [editingMottoSource, setEditingMottoSource] = useState<"side" | null>(null);
   const [mottoDraft, setMottoDraft] = useState(DEFAULT_USER_MOTTO);
@@ -215,9 +323,8 @@ function AppShell({ children, pathname }: { children: ReactNode; pathname: strin
     setUserMotto(readStoredMotto());
   }, []);
 
-  useEffect(() => {
-    applyThemeAccent(loadSettingsPrefs().appearance.color, shellRef.current);
-  }, []);
+  useThemeSync();
+  useCompanionSync();
 
   useEffect(() => {
     setMobileMoreOpen(false);
@@ -244,6 +351,77 @@ function AppShell({ children, pathname }: { children: ReactNode; pathname: strin
     }
     setUserMotto(readStoredMotto());
   }, [user?.motto, editingMottoSource]);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const el = ltRef.current;
+    if (!el) {
+      setLtVisible(false);
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => setLtVisible(entry.isIntersecting),
+      { rootMargin: "-70px 0px 0px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [showLargeTitle, pathname]);
+
+  // Track in-app navigation so detail back buttons can use router.back()
+  // when the parent route is actually the previous history entry.
+  useEffect(() => {
+    const stack = navStack.current;
+    if (stack[stack.length - 1] !== pathname) stack.push(pathname);
+    if (stack.length > 30) stack.splice(0, stack.length - 30);
+  }, [pathname]);
+
+  // Detail routes may expose an entity title via [data-page-title].
+  useEffect(() => {
+    if (!isDetail) {
+      setPageTitle(null);
+      return;
+    }
+    const read = () =>
+      setPageTitle(
+        document.querySelector("[data-page-title]")?.getAttribute("data-page-title") || null,
+      );
+    read();
+    const mo = new MutationObserver(read);
+    mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-page-title"], childList: true });
+    return () => mo.disconnect();
+  }, [isDetail, pathname]);
+
+  const goBack = () => {
+    const stack = navStack.current;
+    if (detailParent && stack.length >= 2 && stack[stack.length - 2] === detailParent.href) {
+      stack.pop();
+      router.back();
+      return;
+    }
+    if (detailParent) navigate(router, detailParent.href, { kind: "back" });
+  };
+
+  // iOS-style view transitions for in-app navigation on phones.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as HTMLElement).closest?.("a[href]");
+      if (!(a instanceof HTMLAnchorElement)) return;
+      const href = a.getAttribute("href") || "";
+      if (!href.startsWith("/") || a.target === "_blank" || a.hasAttribute("download")) return;
+      if (href === pathname || href.startsWith("/api") || href.startsWith("/login")) return;
+      e.preventDefault();
+      navigate(router, href);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [router, pathname]);
 
   useEffect(() => {
     if (editingMottoSource === "side") {
@@ -279,9 +457,7 @@ function AppShell({ children, pathname }: { children: ReactNode; pathname: strin
     writeStoredMotto(next);
     setMottoDraft(next);
     setEditingMottoSource(null);
-    void updateUser.mutateAsync({ motto: next }).catch(() => {
-      // keep local motto; API failure is non-blocking for UX
-    });
+    onPersistMotto(next);
   }
 
   function cancelMottoEdit() {
@@ -304,6 +480,7 @@ function AppShell({ children, pathname }: { children: ReactNode; pathname: strin
       data-life-game-shell
       data-sidebar-collapsed={sidebarCollapsed ? "true" : "false"}
     >
+      {!isOverview ? <ThemeBackdrop /> : null}
       <aside className={styles.sidebar}>
         <Link href="/" className={styles.brand} aria-label="Game Life 首页">
           <span className={styles.brandMark}>
@@ -384,6 +561,8 @@ function AppShell({ children, pathname }: { children: ReactNode; pathname: strin
           )}
         </div>
 
+        <div className={styles.sidebarDock} aria-hidden="true" />
+
         <button
           type="button"
           className={styles.sidebarToggle}
@@ -396,10 +575,34 @@ function AppShell({ children, pathname }: { children: ReactNode; pathname: strin
         </button>
       </aside>
 
-      <header className={styles.topbar}>
-        <div className={styles.greeting}>
-          <h1 title={isOverview ? "总览" : routeMeta?.title || "人生冒险"}>
-            {isOverview ? "总览" : routeMeta?.title || "人生冒险"}
+      <header
+        className={styles.topbar}
+        data-scrolled={scrolled ? "true" : undefined}
+        data-lt-visible={ltVisible ? "true" : undefined}
+      >
+        {detailParent ? (
+          <button
+            type="button"
+            className={styles.mobileBack}
+            onClick={goBack}
+            aria-label={`返回${detailParent.label}`}
+          >
+            <ChevronLeft size={22} strokeWidth={2.4} aria-hidden />
+            <span>{detailParent.label}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={styles.mobileAvatar}
+            aria-label={`账户 · ${user?.name ?? "个人资料"}`}
+            onClick={() => setAccountOpen(true)}
+          >
+            <Image src={avatarSrc} alt="" width={32} height={32} unoptimized />
+          </button>
+        )}
+        <div className={styles.greeting} data-overview={isOverview || undefined}>
+          <h1 title={isOverview ? "总览" : pageTitle || routeMeta?.title || "人生冒险"}>
+            {isOverview ? "总览" : pageTitle || routeMeta?.title || "人生冒险"}
           </h1>
         </div>
 
@@ -411,6 +614,19 @@ function AppShell({ children, pathname }: { children: ReactNode; pathname: strin
               <Zap size={17} fill="#f2c728" color="#615819" aria-hidden="true" />
               <span>{resin?.current ?? "—"}<span className={styles.statusMaximum}> / {resin?.max ?? 100}</span></span>
             </div>
+            <Link
+              href="/assets"
+              className={styles.statusCompact}
+              data-testid="header-living"
+              aria-label={livingChip.full}
+              title={livingChip.full}
+            >
+              <Banknote size={17} color="#3d8a5f" aria-hidden="true" />
+              <span>
+                <span className={livingChip.negative ? styles.statusNegative : undefined}>{livingChip.text}</span>
+                {livingChip.max ? <span className={styles.statusMaximum}> / {livingChip.max}</span> : null}
+              </span>
+            </Link>
             <div className={styles.statusCompact} role="group" data-testid="header-xp"
               aria-label={`经验值 ${user?.xpIntoLevel ?? 0} / ${user?.xpForNext ?? 1000}，等级 ${user?.level ?? 1}`}
               title={`经验值 ${user?.xpIntoLevel ?? 0} / ${user?.xpForNext ?? 1000} · Lv.${user?.level ?? 1}`}>
@@ -421,18 +637,29 @@ function AppShell({ children, pathname }: { children: ReactNode; pathname: strin
           </div>
 
           <div className={styles.utility}>
+            <span className={styles.petLauncher}>
+              <DesktopPetLauncher />
+            </span>
             <Link href="/routines" className={styles.utilityLink} aria-label="日程" title="日程">
               <CalendarDays size={21} />
             </Link>
             <Link href="/events" className={styles.utilityLink} aria-label="周期任务" title="周期任务">
               <Bell size={21} />
             </Link>
-            <Link href="/notes" className={styles.utilityLink} aria-label="笔记" title="笔记">
-              <Mail size={21} />
+            <Link href="/assets" className={styles.utilityLink} aria-label="财务" title="财务">
+              <Wallet size={21} />
             </Link>
-            <Link href="/settings" className={styles.avatarLink} aria-label="账户设置" title={user?.name || "账户设置"}>
-              <span className={styles.avatar}>
-                <Image src={avatarSrc} alt="" width={30} height={30} unoptimized />
+            <Link
+              href="/settings"
+              className={styles.avatarLink}
+              aria-label={`账户设置 · 等级 ${user?.level ?? 1}`}
+              title={user?.name || "账户设置"}
+            >
+              <span className={styles.avatarWrap}>
+                <span className={styles.avatar}>
+                  <Image src={avatarSrc} alt="" width={30} height={30} unoptimized />
+                </span>
+                <span className={styles.avatarLevel}>Lv.{user?.level ?? 1}</span>
               </span>
             </Link>
           </div>
@@ -443,8 +670,69 @@ function AppShell({ children, pathname }: { children: ReactNode; pathname: strin
         className={styles.main}
         data-route={routeMeta?.prefix.replace("/", "") || "overview"}
       >
+        {showLargeTitle ? (
+          <div className={styles.largeTitle} ref={ltRef}>
+            <h1>{routeMeta?.title}</h1>
+            <div id="lifeos-large-title-actions" className={styles.largeTitleActions} />
+          </div>
+        ) : null}
         {children}
       </main>
+
+      <Sheet open={accountOpen} onOpenChange={setAccountOpen}>
+        <SheetContent
+          className={styles.accountDialog}
+          header={<SheetHeader title="账户" />}
+        >
+          <div className={styles.acctHeader}>
+            <span className={styles.acctAvatar}>
+              <Image src={avatarSrc} alt="" width={56} height={56} unoptimized />
+            </span>
+            <span className={styles.acctMeta}>
+              <strong>{user?.name ?? "旅人"}</strong>
+              <span className={styles.acctLevel}>Lv.{user?.level ?? 1}</span>
+              <span className={styles.acctXpBar}>
+                <span
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.round(
+                        ((user?.xpIntoLevel ?? 0) / Math.max(1, user?.xpForNext ?? 1000)) * 100,
+                      ),
+                    )}%`,
+                  }}
+                />
+              </span>
+              <span className={styles.acctXpText}>
+                经验 {user?.xpIntoLevel ?? 0} / {user?.xpForNext ?? 1000}
+              </span>
+            </span>
+          </div>
+          <div className={styles.acctGroup}>
+            <Link href="/assets" onClick={() => setAccountOpen(false)}>
+              <span className={styles.acctIcon}><Banknote size={16} /></span>
+              <span className={styles.acctLabel}>资金</span>
+              <span className={styles.acctValue}>{livingChip.text}</span>
+              <ChevronRight size={16} className={styles.acctChevron} />
+            </Link>
+            <Link href="/events" onClick={() => setAccountOpen(false)}>
+              <span className={styles.acctIcon}><Bell size={16} /></span>
+              <span className={styles.acctLabel}>周期任务</span>
+              <ChevronRight size={16} className={styles.acctChevron} />
+            </Link>
+            <Link href="/routines" onClick={() => setAccountOpen(false)}>
+              <span className={styles.acctIcon}><CalendarDays size={16} /></span>
+              <span className={styles.acctLabel}>日程</span>
+              <ChevronRight size={16} className={styles.acctChevron} />
+            </Link>
+            <Link href="/settings" onClick={() => setAccountOpen(false)}>
+              <span className={styles.acctIcon}><Settings size={16} /></span>
+              <span className={styles.acctLabel}>系统设置</span>
+              <ChevronRight size={16} className={styles.acctChevron} />
+            </Link>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <Dialog.Root open={mobileMoreOpen} onOpenChange={setMobileMoreOpen}>
       <nav className={styles.mobileNav} aria-label="移动端主要导航">
@@ -466,32 +754,45 @@ function AppShell({ children, pathname }: { children: ReactNode; pathname: strin
         </Dialog.Trigger>
       </nav>
 
-      <Dialog.Portal>
-        <Dialog.Overlay className={styles.moreBackdrop} />
-          <Dialog.Content className={styles.morePanel} aria-describedby={undefined}>
+        <SheetContent
+          className={styles.morePanel}
+          onOpenChange={(open) => { if (!open) setMobileMoreOpen(false); }}
+          header={
             <div className={styles.moreHeader}>
               <Dialog.Title>全部功能</Dialog.Title>
-              <Dialog.Close type="button" aria-label="关闭全部功能">关闭</Dialog.Close>
+              <Dialog.Close type="button" aria-label="关闭全部功能"><X size={16} /></Dialog.Close>
             </div>
+          }
+        >
             <div className={styles.moreLinks}>
               {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
                 <Link key={href} href={href} onClick={() => setMobileMoreOpen(false)}>
-                  <Icon size={20} />
+                  <span className={styles.moreIconTile}><Icon size={20} /></span>
                   <span>{label}</span>
                 </Link>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMoreOpen(false);
+                  useCompanionStore.getState().setSheetOpen(true);
+                }}
+              >
+                <span className={styles.moreIconTile}><Timer size={20} /></span>
+                <span>陪伴计时</span>
+              </button>
             </div>
             <Link className={styles.moreAllLink} href="/system" onClick={() => setMobileMoreOpen(false)}>打开全部模块 →</Link>
-          </Dialog.Content>
-      </Dialog.Portal>
+        </SheetContent>
       </Dialog.Root>
 
+      <CompanionBubble />
       <MusicPlayer />
     </div>
   );
 }
 
-function PixelHeart() {
+export function PixelHeart() {
   return (
     <svg viewBox="0 0 48 48" width="39" height="39" aria-hidden>
       <path
@@ -502,7 +803,7 @@ function PixelHeart() {
         strokeLinejoin="miter"
       />
       <path d="M17 16h4v4h-4zm10 0h4v4h-4zm-7 9h8v4h-8z" fill="currentColor" />
-      <path d="M3 39h9l5-10 7 6 5-14 4 8h12" fill="none" stroke="#dbee35" strokeWidth="3" />
+      <path d="M3 39h9l5-10 7 6 5-14 4 8h12" fill="none" stroke="var(--gold-bright)" strokeWidth="3" />
     </svg>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { LargeTitleActions } from "@/components/ios/large-title-actions";
 import {
   Check,
   ChevronLeft,
@@ -47,7 +48,24 @@ export default function HabitsPage() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.pageHead}>
+      <header className={`${styles.pageHead} wallpaper-chip ios-hide-mobile`}>
+      <LargeTitleActions>
+        <button
+          type="button"
+          className="ios-plain-btn"
+          onClick={() => setWeekAnchor(todayYMD())}
+        >
+          回到本周
+        </button>
+        <button
+          type="button"
+          className="ios-add-btn"
+          aria-label={showForm ? "收起" : "新建习惯"}
+          onClick={() => setShowForm((v) => !v)}
+        >
+          <Plus size={20} />
+        </button>
+      </LargeTitleActions>
         <div>
           <h1 className={styles.pageTitle}>习惯养成</h1>
           <p className={styles.pageDesc}>

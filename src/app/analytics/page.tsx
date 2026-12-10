@@ -26,8 +26,8 @@ export default function AnalyticsPage() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-[1280px] space-y-6 px-8 py-8">
-      <div>
+    <div className="ios-flat-card mx-auto max-w-[1280px] space-y-6 px-4 py-5 sm:px-8 sm:py-8">
+      <div className="ios-page-head">
         <div className="section-label">
           <span className="cn text-2xl">数据洞察</span>
           <span className="en text-[11px]">Analytics</span>
@@ -89,10 +89,10 @@ function Heatmap({ data }: { data: Record<string, number> }) {
 
   return (
     <div className="panel-cream framed rounded-sm p-5">
-      <div className="mb-3 flex items-baseline justify-between">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-y-1">
         <div className="section-label">
           <span className="cn text-base">90 天活力</span>
-          <span className="en text-[10px]">Activity Heatmap · XP per day</span>
+          <span className="en text-[max(var(--min-font,0px),10px)]">Activity Heatmap · XP per day</span>
         </div>
         <div className="text-[11px] text-[var(--fg-muted)]">
           活跃 <b className="font-mono text-[var(--gold-deep)]">{activeDays}</b> 天 · 累计 <b className="font-mono text-[var(--gold-deep)]">{total.toLocaleString()}</b> XP
@@ -119,7 +119,7 @@ function Heatmap({ data }: { data: Record<string, number> }) {
           ))}
         </div>
       </div>
-      <div className="mt-3 flex items-center gap-2 text-[10px] text-[var(--fg-subtle)]">
+      <div className="mt-3 flex items-center gap-2 text-[max(var(--min-font,0px),10px)] text-[var(--fg-subtle)]">
         <span>少</span>
         {[0, 0.2, 0.4, 0.6, 0.8, 1].map((i) => (
           <div
@@ -149,7 +149,7 @@ const ATTR_COLOR: Record<string, string> = {
   CHA: "#c76d95",
   WIS: "#4c8a74",
   CRE: "#9b6bc1",
-  GOLD: "#b68838",
+  GOLD: "var(--gold)",
 };
 
 function AreaXpChart({
@@ -164,7 +164,7 @@ function AreaXpChart({
     <div className="panel-cream framed rounded-sm p-5">
       <div className="mb-3 section-label">
         <span className="cn text-base">90 天属性 XP</span>
-        <span className="en text-[10px]">XP by Attribute</span>
+        <span className="en text-[max(var(--min-font,0px),10px)]">XP by Attribute</span>
       </div>
       <ul className="space-y-2.5">
         {areas.map((a) => {
@@ -175,7 +175,7 @@ function AreaXpChart({
             <li key={a.attributeKey} className="grid grid-cols-[80px_1fr_60px] items-center gap-2 text-[12px]">
               <span className="flex items-center gap-1.5">
                 <span>{a.icon}</span>
-                <span className="font-display-en text-[10px] tracking-[0.18em] text-[var(--fg-muted)]">
+                <span className="font-display-en text-[max(var(--min-font,0px),10px)] tracking-[0.18em] text-[var(--fg-muted)]">
                   {a.attributeKey}
                 </span>
               </span>
@@ -201,10 +201,10 @@ function TaskByAreaChart({ byArea }: { byArea: Record<string, number> }) {
   const total = entries.reduce((s, [, v]) => s + v, 0);
   return (
     <div className="panel-cream framed rounded-sm p-5">
-      <div className="mb-3 flex items-baseline justify-between">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-y-1">
         <div className="section-label">
           <span className="cn text-base">30 天任务分布</span>
-          <span className="en text-[10px]">Tasks by Area</span>
+          <span className="en text-[max(var(--min-font,0px),10px)]">Tasks by Area</span>
         </div>
         <span className="font-mono text-[11px] text-[var(--gold-deep)]">{total} 个</span>
       </div>
@@ -243,7 +243,7 @@ function TaskByAreaChart({ byArea }: { byArea: Record<string, number> }) {
   );
 }
 
-const PALETTE = ["#b68838", "#3a6b8e", "#4c8a74", "#c76d95", "#9b6bc1", "#c5554a", "#6b6458"];
+const PALETTE = ["var(--gold)", "#3a6b8e", "#4c8a74", "#c76d95", "#9b6bc1", "#c5554a", "#8a958f"];
 
 /* ---------- Mood / Energy / Focus trend (SVG sparkline) ---------- */
 
@@ -253,7 +253,7 @@ function MoodTrend({ trend }: { trend: AnalyticsData["moodTrend"] }) {
       <div className="panel-cream framed rounded-sm p-5">
         <div className="section-label mb-2">
           <span className="cn text-base">心情 · 精力 · 专注</span>
-          <span className="en text-[10px]">30-Day Trend</span>
+          <span className="en text-[max(var(--min-font,0px),10px)]">30-Day Trend</span>
         </div>
         <p className="text-sm text-[var(--fg-muted)]">最近 30 天还没填过每日复盘。</p>
       </div>
@@ -279,16 +279,16 @@ function MoodTrend({ trend }: { trend: AnalyticsData["moodTrend"] }) {
 
   const series: { key: "mood" | "energy" | "focus"; label: string; color: string; cn: string }[] = [
     { key: "mood",   label: "Mood",   color: "#c76d95", cn: "心情" },
-    { key: "energy", label: "Energy", color: "#b68838", cn: "精力" },
+    { key: "energy", label: "Energy", color: "var(--gold)", cn: "精力" },
     { key: "focus",  label: "Focus",  color: "#3a6b8e", cn: "专注" },
   ];
 
   return (
     <div className="panel-cream framed rounded-sm p-5">
-      <div className="mb-3 flex items-baseline justify-between">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-y-1">
         <div className="section-label">
           <span className="cn text-base">心情 · 精力 · 专注</span>
-          <span className="en text-[10px]">30-Day Trend (1-10)</span>
+          <span className="en text-[max(var(--min-font,0px),10px)]">30-Day Trend (1-10)</span>
         </div>
         <div className="flex gap-3 text-[11px]">
           {series.map((s) => (
@@ -351,10 +351,10 @@ function RatingDistribution({ dist, total }: { dist: number[]; total: number }) 
   const max = Math.max(1, ...dist);
   return (
     <div className="panel-cream framed rounded-sm p-5">
-      <div className="mb-3 flex items-baseline justify-between">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-y-1">
         <div className="section-label">
           <span className="cn text-base">决策评分分布</span>
-          <span className="en text-[10px]">Reviewed Decisions · Process Quality</span>
+          <span className="en text-[max(var(--min-font,0px),10px)]">Reviewed Decisions · Process Quality</span>
         </div>
         <span className="font-mono text-[11px] text-[var(--gold-deep)]">{total} 已复盘</span>
       </div>
@@ -380,12 +380,12 @@ function RatingDistribution({ dist, total }: { dist: number[]; total: number }) 
                         rating >= 8 ? "#4c8a74" : rating >= 5 ? "var(--gold)" : "#c5554a",
                     }}
                   />
-                  <span className="font-mono text-[10px] text-[var(--fg-muted)]">{rating}</span>
+                  <span className="font-mono text-[max(var(--min-font,0px),10px)] text-[var(--fg-muted)]">{rating}</span>
                 </div>
               );
             })}
           </div>
-          <p className="mt-2 text-[10px] text-[var(--fg-subtle)] text-center">
+          <p className="mt-2 text-[max(var(--min-font,0px),10px)] text-[var(--fg-subtle)] text-center">
             Dalio: 好结果 ≠ 好决策。低分代表后悔，高分代表 process 经得起复盘。
           </p>
         </>

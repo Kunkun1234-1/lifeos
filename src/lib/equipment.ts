@@ -15,7 +15,7 @@ export type FrameStyle = {
 };
 
 export const DEFAULT_FRAME_STYLE: FrameStyle = {
-  gradient: ["#b68838", "#d4a94d"],
+  gradient: ["#668b27", "#dce93d"],
   strokeWidth: 2,
 };
 

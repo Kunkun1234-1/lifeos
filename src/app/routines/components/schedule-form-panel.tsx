@@ -2,6 +2,8 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { Sheet, SheetContent, SheetHeader } from "@/components/ui/sheet";
+import sheetStyles from "@/components/ui/sheet.module.css";
 import { CalendarDays, Repeat, Trash2, X } from "lucide-react";
 import { AreaSelect } from "@/components/area-select";
 import { Button } from "@/components/ui/button";
@@ -44,10 +46,20 @@ export function ScheduleFormPanel({ open, initial, selectedDate, onOpenChange, o
     onOpenChange(false);
   };
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => next ? onOpenChange(true) : requestClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-[#071426]/48 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-50 w-full max-w-[480px] overflow-y-auto border-l border-[var(--gold)]/55 bg-[rgba(250,243,226,0.98)] p-5 shadow-[-24px_0_70px_-36px_rgba(4,12,24,0.9)] focus:outline-none sm:p-6">
+    <Sheet open={open} onOpenChange={(next) => next ? onOpenChange(true) : requestClose()}>
+      <SheetContent
+        className="ios-sheet-plain fixed inset-y-0 right-0 z-50 w-full max-w-[480px] overflow-y-auto border-l border-[var(--gold)]/55 bg-[rgba(250,243,226,0.98)] p-5 shadow-[-24px_0_70px_-36px_rgba(4,12,24,0.9)] focus:outline-none sm:p-6"
+        header={
+          <SheetHeader
+            title={initial ? "编辑日程" : "添加日程"}
+            left={
+              <button type="button" className={sheetStyles.action} onClick={requestClose}>
+                取消
+              </button>
+            }
+          />
+        }
+      >
           <ScheduleForm
             key={initial?.id ?? `new-${selectedDate}`}
             initial={initial}
@@ -59,9 +71,8 @@ export function ScheduleFormPanel({ open, initial, selectedDate, onOpenChange, o
             onDelete={onDelete}
             deletePending={deletePending}
           />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -183,7 +194,7 @@ function ScheduleForm({
 
   return (
     <div>
-      <div className="mb-6 flex items-start justify-between gap-4 border-b border-[var(--border)] pb-4">
+      <div className="ios-hide-mobile mb-6 flex items-start justify-between gap-4 border-b border-[var(--border)] pb-4">
         <div>
           <Dialog.Title className="font-display text-xl font-bold text-[var(--fg-strong)]">
             {editing ? "编辑日程" : "添加日程"}
@@ -244,7 +255,7 @@ function ScheduleForm({
                     "h-9 rounded-sm border text-xs transition-colors",
                     days.includes(index)
                       ? "border-[var(--accent)] bg-[var(--accent-strong)] text-white"
-                      : "border-[var(--border)] bg-white/60 text-[var(--fg-muted)] hover:border-[var(--gold)]",
+                      : "border-[var(--border)] bg-[color-mix(in_srgb,var(--bg-card)_60%,transparent)] text-[var(--fg-muted)] hover:border-[var(--gold)]",
                   )}
                 >
                   {label}
@@ -312,6 +323,6 @@ function kindButtonClass(active: boolean) {
     "inline-flex h-10 items-center justify-center gap-2 rounded-sm border text-sm transition-colors",
     active
       ? "border-[var(--accent)] bg-[var(--accent-strong)] text-white"
-      : "border-[var(--border)] bg-white/60 text-[var(--fg-muted)] hover:border-[var(--gold)]",
+      : "border-[var(--border)] bg-[color-mix(in_srgb,var(--bg-card)_60%,transparent)] text-[var(--fg-muted)] hover:border-[var(--gold)]",
   );
 }

@@ -28,7 +28,7 @@ function formatTime(seconds: number) {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-export function MusicPlayer() {
+export function MusicPlayer({ hideLauncher = false }: { hideLauncher?: boolean } = {}) {
   const pathname = usePathname();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -222,7 +222,7 @@ export function MusicPlayer() {
               onChange={(e) => onSeek(Number(e.target.value))}
               aria-label="播放进度"
               style={{
-                background: `linear-gradient(90deg, #249d6d ${(ratio * 100).toFixed(1)}%, #e4e8d4 ${(ratio * 100).toFixed(1)}%)`,
+                background: `linear-gradient(90deg, var(--accent) ${(ratio * 100).toFixed(1)}%, #e4e8d4 ${(ratio * 100).toFixed(1)}%)`,
               }}
             />
             <span className={styles.time}>{formatTime(duration)}</span>
@@ -328,7 +328,7 @@ export function MusicPlayer() {
         </div>
       ) : null}
 
-      <button
+      {!hideLauncher && <button
         type="button"
         className={styles.fab}
         data-playing={playing}
@@ -347,7 +347,7 @@ export function MusicPlayer() {
       >
         {playing ? <span className={styles.fabRing} aria-hidden /> : null}
         {playing ? <Pause size={18} /> : <Music2 size={18} />}
-      </button>
+      </button>}
     </div>
   );
 }

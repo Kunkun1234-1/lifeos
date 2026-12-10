@@ -5,6 +5,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -36,7 +37,7 @@ import {
 } from "@/lib/art-assets";
 import { normalizeGachaImageUrl } from "@/lib/gacha-assets";
 import { cn } from "@/lib/utils";
-import { ItemDetailHero, ItemTile, rewardGalleryRarity } from "@/components/item-gallery";
+import { ItemDetailHero, ItemTile, rewardGalleryRarity, useItemSheet } from "@/components/item-gallery";
 import gallery from "@/components/item-gallery.module.css";
 import styles from "./page.module.css";
 
@@ -420,6 +421,8 @@ export default function InventoryPage() {
   const [hotbarReady, setHotbarReady] = useState(false);
   const [activeSlot, setActiveSlot] = useState(0);
   const [editHotbar, setEditHotbar] = useState(false);
+  const sheet = useItemSheet();
+  const sheetOpen = sheet.narrow && sheet.open;
   const [pendingAction, setPendingAction] = useState<{
     reward: InventoryRewardInstanceDTO;
     action: "fulfill" | "use" | "discard";
@@ -656,6 +659,7 @@ export default function InventoryPage() {
                       }
                       onClick={() => {
                         setSelectedId(item.id);
+                        sheet.show();
                         if (editHotbar) assignToHotbar(item.id);
                       }}
                     />
@@ -664,6 +668,37 @@ export default function InventoryPage() {
               </div>
             </section>
 
+            {sheetOpen ? (
+              createPortal(
+                <>
+                  <button
+                    type="button"
+                    className={gallery.sheetBackdrop}
+                    aria-label="关闭详情"
+                    onClick={sheet.hide}
+                  />
+                  <DetailPanel
+                    detailClassName={gallery.detailSheet}
+                    onCloseSheet={sheet.hide}
+                    item={selected}
+                    locked={locked}
+                    inHotbar={selected ? hotbarItemIds.has(selected.id) : false}
+                    onToggleLock={() => setLocked((value) => !value)}
+                    onSort={sortGridHint}
+                    onRewardAction={(reward, action) =>
+                      setPendingAction({ reward, action })
+                    }
+                    onAssignHotbar={() => {
+                      if (selected) assignToHotbar(selected.id);
+                    }}
+                    onRemoveHotbar={() => {
+                      if (selected) removeFromHotbar(selected.id);
+                    }}
+                  />
+                </>,
+                document.body,
+              )
+            ) : null}
             <DetailPanel
               item={selected}
               locked={locked}
@@ -749,6 +784,7 @@ export default function InventoryPage() {
                           clearHotbarSlot(index);
                         } else if (item) {
                           setSelectedId(item.id);
+                          sheet.show();
                         }
                       }}
                     >
@@ -858,10 +894,14 @@ function DetailPanel({
   onRewardAction,
   onAssignHotbar,
   onRemoveHotbar,
+  detailClassName,
+  onCloseSheet,
 }: {
   item: InventoryItem | null;
   locked: boolean;
   inHotbar: boolean;
+  detailClassName?: string;
+  onCloseSheet?: () => void;
   onToggleLock: () => void;
   onSort: () => void;
   onRewardAction: (
@@ -876,7 +916,7 @@ function DetailPanel({
 
   if (!item) {
     return (
-      <aside className={gallery.detail} aria-label="物品详情">
+      <aside className={cn(gallery.detail, detailClassName)} aria-label="物品详情">
         <div className={styles.detailEmpty}>选择一个物品查看详情。</div>
       </aside>
     );
@@ -926,21 +966,34 @@ function DetailPanel({
       : "放入快捷栏";
 
   return (
-    <aside className={gallery.detail} aria-label="物品详情">
+    <aside className={cn(gallery.detail, detailClassName)} aria-label="物品详情">
       <ItemDetailHero
         title={item.name}
         subtitle={`${item.typeLabel} · ${rarity.label}${item.reward ? ` · ${REWARD_STATUS_LABEL[item.reward.status]}` : ""}`}
         rarity={item.reward ? rewardGalleryRarity(item.reward.reward.tier) : item.rarity}
         action={
-          <button
-            type="button"
-            className={styles.detailLock}
-            title={locked ? "解锁操作" : "锁定操作"}
-            aria-label={locked ? "解锁操作" : "锁定操作"}
-            onClick={onToggleLock}
-          >
-            <Lock size={14} />
-          </button>
+          <>
+            <button
+              type="button"
+              className={styles.detailLock}
+              title={locked ? "解锁操作" : "锁定操作"}
+              aria-label={locked ? "解锁操作" : "锁定操作"}
+              onClick={onToggleLock}
+            >
+              <Lock size={14} />
+            </button>
+            {onCloseSheet ? (
+              <button
+                type="button"
+                className={styles.detailLock}
+                title="关闭详情"
+                aria-label="关闭详情"
+                onClick={onCloseSheet}
+              >
+                <X size={14} />
+              </button>
+            ) : null}
+          </>
         }
       >
         <ItemVisual item={item} size={160} />

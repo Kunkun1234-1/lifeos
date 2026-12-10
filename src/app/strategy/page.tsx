@@ -21,6 +21,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useAreas, useGoals, useProjects, useTasks, useUser } from "@/hooks/queries";
+import { useThemePortrait } from "@/stores/theme";
 import type { AreaDTO, GoalDTO, ProjectDTO, TaskDTO } from "@/lib/types";
 import styles from "./page.module.css";
 
@@ -41,6 +42,7 @@ const STATUS_PROJECT: Record<ProjectDTO["status"], string> = {
 
 export default function StrategyPage() {
   const { data: user } = useUser();
+  const portrait = useThemePortrait();
   const { data: areas = [] } = useAreas();
   const { data: goals = [] } = useGoals();
   const { data: projects = [] } = useProjects();
@@ -94,7 +96,7 @@ export default function StrategyPage() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.pageHead}>
+      <header className={`${styles.pageHead} wallpaper-chip`}>
         <div>
           <h1 className={styles.pageTitle}>战略全景</h1>
           <p className={styles.pageDesc}>
@@ -123,7 +125,8 @@ export default function StrategyPage() {
             <div className={styles.profileArtWrap}>
               <Image
                 className={styles.profileArt}
-                src="/art-packs/legacy-lifeos/life-game/profile-panel-v2.png"
+                src={portrait.src}
+              style={{ objectPosition: portrait.objectPosition }}
                 alt=""
                 fill
                 sizes="260px"
@@ -183,7 +186,7 @@ export default function StrategyPage() {
                             className={styles.healthFill}
                             style={{
                               width: `${Math.min(100, area.healthScore)}%`,
-                              background: area.color || "#249d6d",
+                              background: area.color || "var(--accent)",
                             }}
                           />
                         </div>
@@ -246,7 +249,7 @@ export default function StrategyPage() {
 
         <div className={styles.main}>
           <div className={styles.statsRow}>
-            <StatCard icon={Layers} label="人生领域" value={overview.areas} tone="#249d6d" />
+            <StatCard icon={Layers} label="人生领域" value={overview.areas} tone="var(--accent)" />
             <StatCard
               icon={Flag}
               label="主线目标"
@@ -467,7 +470,7 @@ function AreaTreeNode({
   return (
     <article
       className={styles.areaCard}
-      style={{ "--area-tone": area.color || "#249d6d" } as CSSProperties}
+      style={{ "--area-tone": area.color || "var(--accent)" } as CSSProperties}
     >
       <button type="button" className={styles.areaToggle} onClick={() => setOpen((v) => !v)}>
         <span className={styles.chev}>
@@ -502,7 +505,7 @@ function AreaTreeNode({
                 className={styles.healthFill}
                 style={{
                   width: `${Math.min(100, area.healthScore)}%`,
-                  background: area.color || "#249d6d",
+                  background: area.color || "var(--accent)",
                 }}
               />
             </div>

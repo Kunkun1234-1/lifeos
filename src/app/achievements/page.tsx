@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import * as Dialog from "@radix-ui/react-dialog";
+import { Sheet, SheetContent, SheetHeader } from "@/components/ui/sheet";
+import { LargeTitleActions } from "@/components/ios/large-title-actions";
+import sheetStyles from "@/components/ui/sheet.module.css";
 import {
   BarChart3,
   CalendarDays,
@@ -36,6 +39,7 @@ import {
   useUser,
 } from "@/hooks/queries";
 import type { AchievementDTO, TitleDTO } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import styles from "./page.module.css";
 
 type UiCategory =
@@ -316,7 +320,16 @@ export default function AchievementsPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.topActions}>
+      <LargeTitleActions>
+        <button
+          type="button"
+          className="ios-plain-btn"
+          onClick={() => setManaging(true)}
+        >
+          管理
+        </button>
+      </LargeTitleActions>
+      <div className={cn(styles.topActions, "ios-hide-mobile")}>
         <button
           type="button"
           className={styles.manageButton}
@@ -482,7 +495,7 @@ export default function AchievementsPage() {
 
         {/* 中列 */}
         <section className={styles.centerCol} id="achievement-board">
-          <div className={styles.centerPanel}>
+          <div className={`${styles.centerPanel} wallpaper-chip`}>
             <div className={styles.categoryTabs} role="tablist" aria-label="成就分类">
               {CATEGORY_TABS.map((tab) => (
                 <button
@@ -887,11 +900,26 @@ function ManageAchievementsDialog({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={styles.manageOverlay} />
-        <Dialog.Content className={styles.managePanel} aria-describedby={undefined}>
-          <div className={styles.manageHeader}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        className={styles.managePanel}
+        header={
+          <SheetHeader
+            title="管理成就"
+            left={
+              <button type="button" className={sheetStyles.action} onClick={() => onOpenChange(false)}>
+                取消
+              </button>
+            }
+            right={
+              <button type="button" className={`${sheetStyles.action} ${sheetStyles.actionStrong}`} onClick={() => onOpenChange(false)}>
+                完成
+              </button>
+            }
+          />
+        }
+      >
+          <div className={`${styles.manageHeader} ios-hide-mobile`}>
             <div>
               <Dialog.Title className={styles.manageTitle}>管理成就</Dialog.Title>
               <p className={styles.manageSubtitle}>
@@ -1038,8 +1066,7 @@ function ManageAchievementsDialog({
               ))
             )}
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </SheetContent>
+    </Sheet>
   );
 }

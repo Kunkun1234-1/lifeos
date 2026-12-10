@@ -3,6 +3,9 @@
 import { useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import * as Dialog from "@radix-ui/react-dialog";
+import { Sheet, SheetContent, SheetHeader } from "@/components/ui/sheet";
+import { LargeTitleActions } from "@/components/ios/large-title-actions";
+import sheetStyles from "@/components/ui/sheet.module.css";
 import {
   CalendarDays,
   CalendarRange,
@@ -89,7 +92,19 @@ export default function EventsPage() {
   return (
     <main className={styles.page}>
       <div className={styles.shell}>
-        <header className={styles.pageHead}>
+        <header className={`${styles.pageHead} wallpaper-chip ios-hide-mobile`}>
+        <LargeTitleActions>
+          <button
+            type="button"
+            className="ios-add-btn"
+            aria-label="新建任务"
+            data-testid="periodic-task-create-mobile"
+            onClick={() => setEditor({ mode: "create" })}
+            disabled={!snapshot || !isCurrent}
+          >
+            <Plus size={20} />
+          </button>
+        </LargeTitleActions>
           <div>
             <h1 className={styles.pageTitle}>周期任务</h1>
             <p className={styles.pageDesc}>按日、周、月安排任务，在本期完成后领取奖励。</p>
@@ -221,7 +236,7 @@ export default function EventsPage() {
           </section>
         </div>
 
-        <Link href="/events/archive" className={styles.archiveLink}>
+        <Link href="/events/archive" className={`${styles.archiveLink} wallpaper-chip`}>
           <History size={14} />
           历史活动
         </Link>
@@ -549,11 +564,23 @@ function TaskEditorDialog({
   };
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={styles.dialogOverlay} />
-        <Dialog.Content className={styles.dialog} data-testid="periodic-task-editor">
-          <div className={styles.dialogHead}>
+    <Sheet open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
+      <SheetContent
+        className={styles.dialog}
+        data-testid="periodic-task-editor"
+        header={
+          <SheetHeader
+            title={task ? "编辑周期任务" : "新建周期任务"}
+            left={
+              <button type="button" className={sheetStyles.action} onClick={onClose} disabled={pending}>取消</button>
+            }
+            right={
+              <button type="submit" form="periodic-task-form" className={`${sheetStyles.action} ${sheetStyles.actionStrong}`} disabled={pending || !title.trim()}>保存</button>
+            }
+          />
+        }
+      >
+          <div className={`${styles.dialogHead} ios-hide-mobile`}>
             <div>
               <Dialog.Title>{task ? "编辑周期任务" : "新建周期任务"}</Dialog.Title>
               <Dialog.Description className={styles.dialogDescription}>
@@ -565,7 +592,7 @@ function TaskEditorDialog({
             </Dialog.Close>
           </div>
 
-          <form className={styles.form} onSubmit={(event) => void submit(event)}>
+          <form id="periodic-task-form" className={styles.form} onSubmit={(event) => void submit(event)}>
             <div className={styles.field}>
               <Label htmlFor="periodic-title">任务名称</Label>
               <Input id="periodic-title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="例如：完成本周复盘" maxLength={200} autoFocus required />
@@ -603,9 +630,8 @@ function TaskEditorDialog({
               </button>
             </div>
           </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -624,11 +650,13 @@ function ArchiveTaskDialog({ task, onClose }: { task: PeriodicTaskDTO; onClose: 
   };
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open && !archive.isPending) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={styles.dialogOverlay} />
-        <Dialog.Content className={`${styles.dialog} ${styles.confirmDialog}`} data-testid="periodic-task-remove-dialog">
-          <Dialog.Title>移除任务</Dialog.Title>
+    <Sheet open onOpenChange={(open) => { if (!open && !archive.isPending) onClose(); }}>
+      <SheetContent
+        className={`${styles.dialog} ${styles.confirmDialog}`}
+        data-testid="periodic-task-remove-dialog"
+        header={<SheetHeader title="移除任务" />}
+      >
+          <Dialog.Title className="ios-hide-mobile">移除任务</Dialog.Title>
           <Dialog.Description className={styles.dialogDescription}>
             确认移除「{task.title}」？已有的历史打卡会继续保留。
           </Dialog.Description>
@@ -640,9 +668,8 @@ function ArchiveTaskDialog({ task, onClose }: { task: PeriodicTaskDTO; onClose: 
               {archive.isPending ? "移除中…" : "移除任务"}
             </button>
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </SheetContent>
+    </Sheet>
   );
 }
 

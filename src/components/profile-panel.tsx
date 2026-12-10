@@ -32,7 +32,7 @@ export function ProfilePanel() {
       <div>
         <div className="section-label">
           <span className="cn text-lg">个人信息</span>
-          <span className="en text-[10px]">Information</span>
+          <span className="en text-[max(var(--min-font,0px),10px)]">Information</span>
         </div>
         <div className="mt-2 h-px bg-gradient-to-r from-[var(--gold)]/80 via-[var(--gold)]/40 to-transparent" />
       </div>
@@ -81,7 +81,7 @@ export function ProfilePanel() {
             {!user?.gender && !birthdayLabel && !user?.region && (
               <a
                 href="/settings"
-                className="text-[10px] italic text-[var(--gold-deep)] underline-offset-2 hover:underline"
+                className="text-[max(var(--min-font,0px),10px)] italic text-[var(--gold-deep)] underline-offset-2 hover:underline"
               >
                 前往设置完善个人信息 →
               </a>
@@ -90,22 +90,22 @@ export function ProfilePanel() {
         </div>
       </div>
 
-      <div className="divider-gold text-[10px] font-display-en tracking-[0.3em]">
+      <div className="divider-gold text-[max(var(--min-font,0px),10px)] font-display-en tracking-[0.3em]">
         <span className="font-display text-[13px] font-bold tracking-[0.08em] text-[var(--fg-strong)]">
           六维属性
         </span>
-        <span className="text-[9px]">ATTRIBUTES</span>
+        <span className="text-[max(var(--min-font,0px),9px)]">ATTRIBUTES</span>
       </div>
 
       <div className="-mt-1">
         <RadarChart xp={xpByArea} />
       </div>
 
-      <div className="divider-gold text-[10px] font-display-en tracking-[0.3em]">
+      <div className="divider-gold text-[max(var(--min-font,0px),10px)] font-display-en tracking-[0.3em]">
         <span className="font-display text-[13px] font-bold tracking-[0.08em] text-[var(--fg-strong)]">
           人生信条
         </span>
-        <span className="text-[9px]">MOTTO</span>
+        <span className="text-[max(var(--min-font,0px),9px)]">MOTTO</span>
       </div>
       <blockquote className="relative pl-3 font-display text-[13px] leading-relaxed text-[var(--fg)]">
         <div className="absolute left-0 top-1 h-full w-0.5 bg-[var(--gold)]" />
@@ -120,7 +120,7 @@ export function ProfilePanel() {
             而在于沿途的选择与风景。&rdquo;
             <a
               href="/settings"
-              className="ml-1 text-[10px] italic text-[var(--gold-deep)] underline-offset-2 hover:underline"
+              className="ml-1 text-[max(var(--min-font,0px),10px)] italic text-[var(--gold-deep)] underline-offset-2 hover:underline"
             >
               （设置 →）
             </a>
@@ -149,7 +149,7 @@ function pad2(n: number): string {
 function MetaRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex gap-2">
-      <span className="font-display-en text-[10px] tracking-[0.15em] text-[var(--fg-subtle)]">
+      <span className="font-display-en text-[max(var(--min-font,0px),10px)] tracking-[0.15em] text-[var(--fg-subtle)]">
         {label}:
       </span>
       <span className="font-mono text-[11px] text-[var(--fg)]">{value}</span>
@@ -267,7 +267,7 @@ function RadarChart({ xp }: { xp: Record<string, number> }) {
               <div className="font-display text-[11px] font-bold text-[var(--fg-strong)]">
                 {a.cn}
               </div>
-              <div className="font-mono text-[10px] text-[var(--fg)]">{formatXp(rawValues[i])}</div>
+              <div className="font-mono text-[max(var(--min-font,0px),10px)] text-[var(--fg)]">{formatXp(rawValues[i])}</div>
             </div>
           );
         })}

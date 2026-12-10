@@ -1,0 +1,91 @@
+/* iOS action sheet: stacked rounded groups — mobile bottom sheet, narrow centered dialog on desktop. */
+
+.group {
+  margin: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--bg-card);
+}
+
+.groupTitle {
+  padding: 12px 16px 8px;
+  color: var(--fg-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.action {
+  position: relative;
+  display: block;
+  min-height: 52px;
+  width: 100%;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 20px;
+  font-weight: 400;
+  text-align: center;
+  cursor: pointer;
+}
+
+.action::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 0.5px;
+  background: rgba(60, 60, 67, 0.18);
+}
+
+.group .action:last-child::after {
+  display: none;
+}
+
+.destructive {
+  color: var(--danger);
+}
+
+.cancel {
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.cancel::after {
+  display: none;
+}
+
+/* Desktop: narrow centered dialog */
+@media (min-width: 721px) {
+  .panel {
+    top: 50%;
+    left: 50%;
+    width: min(340px, 92vw);
+    padding: 0;
+    border: 0;
+    border-radius: 18px;
+    background: transparent;
+    box-shadow: none;
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Mobile: edge-to-edge inside the bottom sheet */
+@media (max-width: 720px) {
+  .panel {
+    padding: 0 10px;
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .group {
+    border-radius: 14px;
+  }
+
+  .cancel {
+    margin: 8px 0 0;
+  }
+}

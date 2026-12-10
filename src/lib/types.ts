@@ -16,6 +16,7 @@ export type UserSnapshot = {
   motto: string | null;
   onboardedAt: string | null;
   createdAt: string;
+  preferences: Record<string, unknown>;
   totalXp: number;
   xpByArea: Record<string, number>;
   level: number;

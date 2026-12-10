@@ -47,6 +47,10 @@ export const THEME_TOKENS: Record<
     goldPale: string;
     borderStrong: string;
     success: string;
+    bgPage: string;
+    bgCard: string;
+    bgRaised: string;
+    bgSunken: string;
   }
 > = {
   green: {
@@ -61,6 +65,10 @@ export const THEME_TOKENS: Record<
     goldPale: "#edf38b",
     borderStrong: "#9eb764",
     success: "#249d6d",
+    bgPage: "#f5f6ee",
+    bgCard: "#fffffa",
+    bgRaised: "#fafbf3",
+    bgSunken: "#eef0e4",
   },
   blue: {
     accent: "#3b82c4",
@@ -74,6 +82,10 @@ export const THEME_TOKENS: Record<
     goldPale: "#dff3fa",
     borderStrong: "#6aa3c9",
     success: "#3b82c4",
+    bgPage: "#f5f6ee",
+    bgCard: "#fffffa",
+    bgRaised: "#fafbf3",
+    bgSunken: "#eef0e4",
   },
   purple: {
     accent: "#8b6bb8",
@@ -87,6 +99,10 @@ export const THEME_TOKENS: Record<
     goldPale: "#f3e9fb",
     borderStrong: "#a88bc9",
     success: "#8b6bb8",
+    bgPage: "#f5f6ee",
+    bgCard: "#fffffa",
+    bgRaised: "#fafbf3",
+    bgSunken: "#eef0e4",
   },
   yellow: {
     accent: "#8faa28",
@@ -100,6 +116,10 @@ export const THEME_TOKENS: Record<
     goldPale: "#edf38b",
     borderStrong: "#9eb764",
     success: "#8faa28",
+    bgPage: "#f5f6ee",
+    bgCard: "#fffffa",
+    bgRaised: "#fafbf3",
+    bgSunken: "#eef0e4",
   },
   pink: {
     accent: "#d4788a",
@@ -113,6 +133,10 @@ export const THEME_TOKENS: Record<
     goldPale: "#fce8ec",
     borderStrong: "#d49aaa",
     success: "#d4788a",
+    bgPage: "#f5f6ee",
+    bgCard: "#fffffa",
+    bgRaised: "#fafbf3",
+    bgSunken: "#eef0e4",
   },
 };
 
@@ -168,9 +192,7 @@ export function defaultTaskPriorityNumber(): number {
 export function applyThemeAccent(color: ThemeColorKey, root?: HTMLElement | null) {
   const el =
     root ??
-    (typeof document !== "undefined"
-      ? document.querySelector<HTMLElement>("[data-life-game-shell]")
-      : null);
+    (typeof document !== "undefined" ? document.documentElement : null);
   if (!el) return;
   const tokens = THEME_TOKENS[color];
   el.style.setProperty("--accent", tokens.accent);
@@ -184,6 +206,12 @@ export function applyThemeAccent(color: ThemeColorKey, root?: HTMLElement | null
   el.style.setProperty("--gold-pale", tokens.goldPale);
   el.style.setProperty("--border-strong", tokens.borderStrong);
   el.style.setProperty("--success", tokens.success);
+  el.style.setProperty("--bg", tokens.bgPage);
+  el.style.setProperty("--bg-page", tokens.bgPage);
+  el.style.setProperty("--bg-card", tokens.bgCard);
+  el.style.setProperty("--bg-raised", tokens.bgRaised);
+  el.style.setProperty("--bg-sunken", tokens.bgSunken);
+  el.style.setProperty("--bg-panel", tokens.bgCard);
   el.dataset.themeColor = color;
 }
 

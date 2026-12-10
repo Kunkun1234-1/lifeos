@@ -1,13 +1,13 @@
 /* Shop filters, purchasing information and dialogs. */
 
 .page {
-  --shop-cream: #f7f7ed;
-  --shop-paper: #fffef6;
-  --shop-raised: #fbfbf1;
-  --shop-green: #249d6d;
-  --shop-green-deep: #096149;
-  --shop-gold: #b9ca31;
-  --shop-gold-deep: #668b27;
+  --shop-cream: var(--bg-page);
+  --shop-paper: var(--bg-card);
+  --shop-raised: var(--bg-raised);
+  --shop-green: var(--accent);
+  --shop-green-deep: var(--accent-strong);
+  --shop-gold: var(--gold);
+  --shop-gold-deep: var(--gold-deep);
   --shop-border: #d9dcc3;
   --shop-fg: #34423b;
   --shop-fg-strong: #15231c;
@@ -47,7 +47,7 @@
   border-radius: 8px;
   color: var(--shop-green-deep);
   background: transparent;
-  font-family: var(--font-display-cn), "Songti SC", "PingFang SC", sans-serif;
+  font-family: var(--font-display-cn);
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -70,7 +70,7 @@
 .tabActive {
   color: #fff;
   background: var(--shop-green);
-  box-shadow: 0 2px 8px rgba(36, 157, 109, 0.28);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 .tabActive::after {
@@ -153,7 +153,7 @@
   padding: 0 10px;
   border: 1px solid var(--shop-border);
   border-radius: 6px;
-  background: #fff;
+  background: var(--bg-card);
   color: var(--shop-fg-strong);
   font-size: 12px;
   font-weight: 700;
@@ -189,11 +189,14 @@
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(36, 157, 109, 0.25);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
-.addBtn:hover {
+@media (hover: hover) and (pointer: fine) {
+
+  .addBtn:hover {
   background: var(--shop-green-deep);
+  }
 }
 
 .empty,
@@ -204,7 +207,7 @@
   border: 1px dashed #c5c9a8;
   border-radius: 10px;
   color: var(--shop-fg-muted);
-  background: rgba(255, 254, 246, 0.7);
+  background: color-mix(in srgb, var(--bg-card) 70%, transparent);
   text-align: center;
   font-size: 14px;
 }
@@ -250,9 +253,12 @@
   cursor: pointer;
 }
 
-.detailEdit:hover {
+@media (hover: hover) and (pointer: fine) {
+
+  .detailEdit:hover {
   color: var(--shop-green-deep);
   border-color: #b7c49a;
+  }
 }
 
 .detailStats {
@@ -347,7 +353,7 @@
 .btnSecondary {
   border: 1px solid var(--shop-border);
   color: var(--shop-fg);
-  background: #fff;
+  background: var(--bg-card);
 }
 
 .bottomRow {
@@ -392,15 +398,25 @@
   padding: 0 16px;
   border-radius: 10px;
   color: #fff;
-  background: linear-gradient(180deg, #2aad78, #249d6d);
+  background: linear-gradient(180deg, #2aad78, var(--accent));
   font-size: 14px;
   font-weight: 800;
   text-decoration: none;
-  box-shadow: 0 8px 18px rgba(36, 157, 109, 0.2);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
-.bagLink:hover {
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .bagLink {
+    background: linear-gradient(180deg, hsl(from var(--accent-strong) calc(h - 8) calc(s - 22) calc(l + 21)), var(--accent));
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+  .bagLink:hover {
   filter: brightness(0.98);
+  }
 }
 
 .dialogBackdrop {
@@ -415,15 +431,29 @@
   backdrop-filter: blur(4px);
 }
 
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .dialogBackdrop {
+    background: hsl(from var(--bg-panel-ink) calc(h - 4) calc(s - 26) calc(l - 6) / 0.55);
+  }
+}
+
 .dialogPanel {
   width: min(420px, 100%);
   margin: auto;
   padding: 18px;
   border: 1px solid var(--shop-border);
   border-radius: 14px;
-  background: #fffef8;
+  background: var(--bg-card);
   color: var(--shop-fg-strong);
   box-shadow: 0 28px 64px rgba(10, 28, 22, 0.35);
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .dialogPanel {
+    box-shadow: 0 28px 64px hsl(from var(--bg-panel-ink) calc(h - 6) calc(s - 34) calc(l - 5) / 0.35);
+  }
 }
 
 .dialogPanelWide {
@@ -452,7 +482,7 @@
   border: 1px solid var(--shop-border);
   border-radius: 999px;
   color: var(--shop-fg-muted);
-  background: #f7f7ed;
+  background: var(--bg-page);
   cursor: pointer;
 }
 
@@ -463,7 +493,7 @@
   padding: 12px;
   border: 1px solid var(--shop-border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--bg-card);
 }
 
 .priceLabel {
@@ -545,6 +575,157 @@
 .field :global(input),
 .field :global(textarea),
 .field :global(select) {
-  background: #fff !important;
+  background: var(--bg-card) !important;
   color: #15231c !important;
+}
+
+@media (max-width: 620px) {
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { white-space: nowrap; }
+}
+
+:global(html[data-wallpaper="on"]) :where(.filterStrip, .dialogPanel, .tips) {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* ===== iOS mobile (≤720px) ===== */
+@media (max-width: 720px) {
+  .tabs {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 0;
+    border-radius: 9px;
+    background: rgba(118, 118, 128, 0.12);
+    isolation: isolate;
+  }
+
+  .tab {
+    position: relative;
+    flex: 1 1 0;
+    height: 44px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .tab::before {
+    content: "";
+    position: absolute;
+    inset: 5px 1px;
+    z-index: -1;
+    border-radius: 7px;
+    background: var(--bg-card);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04);
+    opacity: 0;
+  }
+
+  .tabActive::before {
+    opacity: 1;
+  }
+
+  .tabCount {
+    margin-left: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--fg-muted);
+  }
+
+  .filterStrip {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .checkLabel {
+    min-height: 44px;
+    font-size: 15px;
+  }
+
+  .sortSelect {
+    height: 36px;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(118, 118, 128, 0.12);
+    font-size: 15px;
+  }
+
+  .tips {
+    border: 0;
+    border-radius: 18px;
+    background: var(--bg-card);
+    box-shadow: none;
+    font-size: 13px;
+  }
+
+  .bagLink {
+    min-height: 44px;
+    border: 0;
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent);
+    font-size: 15px;
+    font-weight: 600;
+    box-shadow: none;
+  }
+
+  html[data-wallpaper="on"] .tips {
+    background: color-mix(in srgb, var(--bg-card) 82%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  /* Custom dialogs -> iOS bottom sheet */
+  .dialogBackdrop {
+    place-items: end center;
+    padding: 0;
+    background: rgba(0, 0, 0, 0.25);
+  }
+
+  .dialogPanel,
+  .dialogPanelWide {
+    width: 100%;
+    margin: 0;
+    max-width: none;
+    max-height: 92dvh;
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    box-shadow: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .dialogPanel::before {
+    content: "";
+    display: block;
+    width: 36px;
+    height: 5px;
+    margin: 2px auto 10px;
+    border-radius: 3px;
+    background: rgba(60, 60, 67, 0.3);
+  }
+
+  .dialogTitle {
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  .dialogClose {
+    width: 44px;
+    height: 44px;
+  }
 }

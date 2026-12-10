@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
+  Monitor,
   Award,
   Backpack,
   BookOpen,
@@ -45,6 +46,7 @@ type SystemModule = {
 };
 
 const MAIN_MODULES: SystemModule[] = [
+  { href: "/desktop-pet", cn: "桌面陪伴", en: "Desktop Pet", desc: "透明悬浮桌宠与工作休息倒计时", group: "执行", icon: Monitor, tone: "#c7a16a" },
   {
     href: "/tasks",
     cn: "待办事项",
@@ -162,7 +164,7 @@ const MAIN_MODULES: SystemModule[] = [
     desc: "资源、装备与奖品归档",
     group: "奖励",
     icon: Backpack,
-    tone: "#d4a94d",
+    tone: "var(--gold-bright)",
     art: FEATURE_ART.inventory,
   },
 ];

@@ -13,7 +13,7 @@ export function Progress({ value, className, barClassName, indeterminate, ...res
   const pct = Math.max(0, Math.min(1, value)) * 100;
   return (
     <div
-      className={cn("h-2 w-full overflow-hidden rounded-full bg-[var(--bg-raised)] shadow-[inset_0_0_0_1px_var(--border)]", className)}
+      className={cn("h-2 w-full overflow-hidden rounded-full bg-[var(--bg-sunken)]", className)}
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
@@ -22,7 +22,7 @@ export function Progress({ value, className, barClassName, indeterminate, ...res
     >
       <div
         className={cn(
-          "h-full rounded-full bg-gradient-to-r from-[var(--accent-strong)] to-[var(--accent-glow)] transition-[width] duration-500 ease-out",
+          "h-full rounded-full bg-gradient-to-r from-[var(--accent-strong)] to-[var(--accent)] transition-[width] duration-500 ease-out",
           indeterminate && "animate-pulse",
           barClassName
         )}

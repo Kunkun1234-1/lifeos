@@ -37,6 +37,7 @@ import type {
   RewardItemDTO,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import styles from "./page.module.css";
 
 /** Page ambience (ethereal pad). Videos keep their own embedded audio during pulls. */
 const WISH_AUDIO_SRC = "/gacha/audio/wish-ambience.mp3";
@@ -172,7 +173,7 @@ export default function GachaPage() {
   const poolReady = state?.ready ?? false;
 
   return (
-    <div className="relative min-h-[calc(100vh-82px)] overflow-hidden bg-[#052a22] text-white">
+    <div className={`${styles.page} relative min-h-[calc(100vh-82px)] overflow-hidden bg-[#052a22] text-white`}>
       <Image
         src="/art-packs/legacy-lifeos/gacha/backgrounds/wish-banner-v2.png"
         alt="雪境星海中的祈愿角色"
@@ -193,14 +194,14 @@ export default function GachaPage() {
           </div>
           <div>
             <h1 className="font-display text-lg sm:text-xl">星轨祈愿</h1>
-            <p className="text-[9px] uppercase text-white/40">Astral Wish</p>
+            <p className="text-[max(var(--min-font,0px),9px)] uppercase text-white/40">Astral Wish</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex h-9 min-w-[128px] items-center justify-end gap-2 border border-white/18 bg-black/28 px-3">
             <Coins size={15} className="text-[#e8c977]" />
             <strong className="font-mono text-sm">{gold.toLocaleString()}</strong>
-            <span className="text-[9px] uppercase text-white/38">Gold</span>
+            <span className="text-[max(var(--min-font,0px),9px)] uppercase text-white/38">Gold</span>
           </div>
           <button
             type="button"
@@ -291,9 +292,9 @@ export default function GachaPage() {
 function PityStat({ label, value, detail, bordered = false }: { label: string; value: string; detail: string; bordered?: boolean }) {
   return (
     <div className={cn("min-w-0 pr-4", bordered && "border-l border-white/12 pl-5 pr-0")}>
-      <div className="text-[10px] uppercase text-white/38">{label}</div>
+      <div className="text-[max(var(--min-font,0px),10px)] uppercase text-white/38">{label}</div>
       <div className="mt-1 font-display text-2xl text-[#ffe5a0]">{value}</div>
-      <div className="mt-0.5 truncate text-[10px] text-white/42">{detail}</div>
+      <div className="mt-0.5 truncate text-[max(var(--min-font,0px),10px)] text-white/42">{detail}</div>
     </div>
   );
 }
@@ -333,12 +334,12 @@ function WishButton({
         "relative flex h-14 min-w-[210px] items-center justify-between gap-5 border px-5 text-left transition disabled:cursor-not-allowed disabled:opacity-45",
         primary
           ? "border-[#e8c977]/80 bg-[linear-gradient(120deg,rgba(255,246,207,.96),rgba(225,193,112,.94))] text-[#1a2431] shadow-[0_16px_40px_-24px_rgba(232,201,119,.95)] hover:brightness-105"
-          : "border-white/55 bg-[rgba(239,247,250,.88)] text-[#172330] hover:bg-white",
+          : "border-white/55 bg-[rgba(239,247,250,.88)] text-[#172330] hover:bg-[var(--bg-card)]",
       )}
     >
       <span>
         <span className="block font-display text-base">祈愿 {count} 次</span>
-        <span className="mt-0.5 block text-[9px] uppercase opacity-55">Wish × {count}</span>
+        <span className="mt-0.5 block text-[max(var(--min-font,0px),9px)] uppercase opacity-55">Wish × {count}</span>
       </span>
       <span className="flex items-center gap-1.5 font-mono text-sm font-bold">
         <Coins size={15} /> {cost.toLocaleString()}
@@ -418,7 +419,7 @@ function PoolTier({ tier, items }: { tier: RewardItemDTO["tier"]; items: RewardI
     <section>
       <div className="mb-2 flex items-center gap-2">
         <span className={cn("font-display text-sm", meta.color)}>{meta.label}</span>
-        <span className="text-[10px] text-white/62">{items.length} 件</span>
+        <span className="text-[max(var(--min-font,0px),10px)] text-white/62">{items.length} 件</span>
         <span className="h-px flex-1 bg-white/18" />
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
@@ -432,12 +433,12 @@ function PoolTier({ tier, items }: { tier: RewardItemDTO["tier"]; items: RewardI
             </div>
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-semibold text-white">{item.name}</div>
-              <div className="mt-1 flex items-center gap-2 text-[10px] text-white/65">
+              <div className="mt-1 flex items-center gap-2 text-[max(var(--min-font,0px),10px)] text-white/65">
                 <span>{CATEGORY_LABEL[item.category]}</span>
                 <span>权重 {item.weight}/{totalWeight}</span>
               </div>
             </div>
-            <span className="font-mono text-[10px] font-bold text-[#ffe7a4]">{baseItemProbability(tier, item.weight, totalWeight)}</span>
+            <span className="font-mono text-[max(var(--min-font,0px),10px)] font-bold text-[#ffe7a4]">{baseItemProbability(tier, item.weight, totalWeight)}</span>
           </div>
         ))}
         {items.length === 0 ? (
@@ -561,9 +562,9 @@ function PoolManager({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <strong className="truncate text-sm text-white">{reward.name}</strong>
-                    <span className={cn("text-[10px] font-bold", meta.color)}>{meta.label}</span>
+                    <span className={cn("text-[max(var(--min-font,0px),10px)] font-bold", meta.color)}>{meta.label}</span>
                   </div>
-                  <div className="mt-1 text-[10px] text-white/62">
+                  <div className="mt-1 text-[max(var(--min-font,0px),10px)] text-white/62">
                     {CATEGORY_LABEL[reward.category]} · 权重 {reward.weight} · {reward.inGachaPool ? "抽取中" : "已停用"}
                   </div>
                 </div>
@@ -757,11 +758,11 @@ function HistoryOverlay({ state, onClose }: { state: GachaState; onClose: () => 
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold text-white">{pull.reward?.name ?? "未命名奖励"}</div>
-                  <div className="mt-0.5 text-[10px] text-white/62">{formatDate(pull.pulledAt)}</div>
+                  <div className="mt-0.5 text-[max(var(--min-font,0px),10px)] text-white/62">{formatDate(pull.pulledAt)}</div>
                 </div>
                 <div className="text-right">
                   <div className={cn("text-xs", meta.color)}>{meta.label}</div>
-                  {pull.pity ? <div className="mt-0.5 text-[9px] text-[#e8c977]">{pull.pity === "hard" ? "硬保底" : "保底"}</div> : null}
+                  {pull.pity ? <div className="mt-0.5 text-[max(var(--min-font,0px),9px)] text-[#e8c977]">{pull.pity === "hard" ? "硬保底" : "保底"}</div> : null}
                 </div>
               </div>
             );
@@ -828,9 +829,9 @@ function OverlayShell({
 function RateBox({ label, rate, detail }: { label: string; rate: string; detail: string }) {
   return (
     <div className="border border-white/20 bg-[#0c2b38] p-3 shadow-[0_10px_28px_-24px_black]">
-      <div className="text-[10px] font-bold text-white/68">{label}</div>
+      <div className="text-[max(var(--min-font,0px),10px)] font-bold text-white/68">{label}</div>
       <div className="mt-1 font-display text-2xl text-[#ffe5a0]">{rate}</div>
-      <div className="mt-1 text-[10px] leading-4 text-white/62">{detail}</div>
+      <div className="mt-1 text-[max(var(--min-font,0px),10px)] leading-4 text-white/62">{detail}</div>
     </div>
   );
 }
@@ -1098,13 +1099,13 @@ function ResultCard({ item }: { item: GachaPullResult["results"][number] }) {
           {Array.from({ length: meta.stars }).map((_, index) => <Star key={index} size={11} fill="currentColor" />)}
         </div>
         <h3 className="mt-1 truncate font-display text-sm text-white">{reward?.name ?? "未命名奖励"}</h3>
-        <div className="mt-1 text-[9px] text-white/40">{reward ? CATEGORY_LABEL[reward.category] : meta.label}</div>
+        <div className="mt-1 text-[max(var(--min-font,0px),9px)] text-white/40">{reward ? CATEGORY_LABEL[reward.category] : meta.label}</div>
         {pending && reward ? (
-          <div className="mt-2 flex items-center justify-center gap-1 text-[9px] text-[#9ed8de]">
+          <div className="mt-2 flex items-center justify-center gap-1 text-[max(var(--min-font,0px),9px)] text-[#9ed8de]">
             <Clock3 size={10} /> 待兑现 {formatMoney(reward.costMoneyCents)}
           </div>
         ) : (
-          <div className="mt-2 text-[9px] text-[#b7dfba]">已可使用</div>
+          <div className="mt-2 text-[max(var(--min-font,0px),9px)] text-[#b7dfba]">已可使用</div>
         )}
       </div>
     </article>

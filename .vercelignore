@@ -5,3 +5,6 @@ node_modules
 coverage
 prisma/dev.db
 prisma/dev.db-journal
+
+# Native release artifacts are distributed separately from the web app.
+dist/desktop

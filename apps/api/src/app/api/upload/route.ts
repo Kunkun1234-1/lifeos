@@ -24,8 +24,10 @@ const AUDIO_MIME = new Set([
   "audio/webm",
   "audio/x-m4a",
 ]);
+const VIDEO_MIME = new Set(["video/mp4", "video/webm"]);
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB
 const MAX_AUDIO_BYTES = 15 * 1024 * 1024; // 15 MB
+const MAX_VIDEO_BYTES = 60 * 1024 * 1024; // 60 MB
 const UPLOADS_DIR = path.join(process.cwd(), "public", "uploads");
 
 // Auto-detect: if BLOB_READ_WRITE_TOKEN is configured (e.g. on Vercel), use
@@ -54,23 +56,24 @@ export async function POST(req: Request) {
 
     const isImage = IMAGE_MIME.has(type);
     const isAudio = AUDIO_MIME.has(type) || looksLikeAudio(name, type);
-    if (!isImage && !isAudio) {
+    const isVideo = VIDEO_MIME.has(type);
+    if (!isImage && !isAudio && !isVideo) {
       return NextResponse.json(
         {
           error:
-            `Unsupported type ${type}. Allowed: images (PNG/JPEG/WebP/GIF/SVG) ` +
-            `or audio (MP3/M4A/AAC/OGG/WAV/WebM).`,
+            `Unsupported type ${type}. Allowed: images (PNG/JPEG/WebP/GIF/SVG), ` +
+            `audio (MP3/M4A/AAC/OGG/WAV/WebM), or video (MP4/WebM).`,
         },
         { status: 400 },
       );
     }
 
-    const maxBytes = isAudio ? MAX_AUDIO_BYTES : MAX_IMAGE_BYTES;
+    const maxBytes = isVideo ? MAX_VIDEO_BYTES : isAudio ? MAX_AUDIO_BYTES : MAX_IMAGE_BYTES;
     if (size > maxBytes) {
       return NextResponse.json(
         {
           error: `File too large (${(size / 1024 / 1024).toFixed(1)} MB). Max ${
-            isAudio ? 15 : 4
+            isVideo ? 60 : isAudio ? 15 : 4
           } MB.`,
         },
         { status: 400 },

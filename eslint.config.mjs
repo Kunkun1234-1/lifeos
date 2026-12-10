@@ -11,6 +11,7 @@ const compat = new FlatCompat({
 
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
+  { files: ["apps/desktop/**/*.cjs", "scripts/**/*.cjs", "scripts/pet-rig/**/*.js"], rules: { "@typescript-eslint/no-require-imports": "off" } },
   {
     ignores: [
       "node_modules/**",
@@ -18,8 +19,10 @@ const eslintConfig = [
       "**/.next/**",
       "out/**",
       "build/**",
+      "dist/**",
       "apps/api/dist/**",
       "apps/mobile/ios/**",
+      "public/vditor/**",
       "next-env.d.ts",
       "**/next-env.d.ts",
     ],

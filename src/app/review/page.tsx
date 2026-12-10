@@ -1,6 +1,8 @@
 "use client";
 
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BookOpen,
@@ -10,27 +12,39 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Heading1,
-  ImagePlus,
-  ListChecks,
+  ExternalLink,
   PenLine,
   Plus,
-  Quote,
   Save,
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Textarea } from "@/components/ui/input";
+import styles from "./page.module.css";
+import { Label } from "@/components/ui/input";
 import {
-  ReflectionEditor,
+  useCreateNote,
+  useCreateReview,
+  useNotes,
+  useNotesTree,
+  useReviews,
+  useUser,
+} from "@/hooks/queries";
+import type { NoteDTO, ReviewDTO } from "@/lib/types";
+import { api } from "@/lib/fetcher";
+import {
   appendImagesAsMarkdown,
   extractReflectionImages,
-  type ReflectionEditorHandle,
-} from "@/components/reflection-editor";
-import { useCreateReview, useReviews, useUser } from "@/hooks/queries";
-import type { ReviewDTO } from "@/lib/types";
-import { api } from "@/lib/fetcher";
+  normalizeReflectionMarkdown,
+  renderTemplate,
+  templateQuestions,
+  type ReflectionImage,
+} from "@/lib/reflection-markdown";
+
+const PageEditor = dynamic(
+  () => import("@/components/notes/page-editor").then((module) => module.PageEditor),
+  { ssr: false },
+);
 import {
   canChangeReviewContext,
   hasUnsavedReview,
@@ -40,12 +54,6 @@ import {
 } from "./review-draft-state";
 
 type Tab = "daily" | "weekly" | "monthly" | "quarterly";
-
-type ReflectionImage = {
-  id: string;
-  url: string;
-  name: string;
-};
 
 type ReflectionDraft = {
   title: string;
@@ -129,14 +137,22 @@ const DEFAULT_TEMPLATES: Record<Tab, ReflectionTemplate> = {
   },
 };
 
+// Reflection templates live in the knowledge base: one note per period under a
+// root "模板" folder, found by tag (not title, so users may rename freely).
+const TEMPLATE_TAGS: Record<Tab, string> = {
+  daily: "反思模板:每日",
+  weekly: "反思模板:每周",
+  monthly: "反思模板:每月",
+  quarterly: "反思模板:每季",
+};
+const TEMPLATE_FOLDER_TITLE = "模板";
 const TEMPLATE_STORAGE_KEY = "lifeos.review.templates.v1";
 const SIDEBAR_COLLAPSED_KEY = "life-game-review-sidebar-collapsed";
 
 export default function ReviewPage() {
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>("daily");
   const [drafts, setDrafts] = useState<Record<Tab, ReflectionDraft>>(() => makeInitialDrafts());
-  const [templates, setTemplates] = useState<Record<Tab, ReflectionTemplate>>(DEFAULT_TEMPLATES);
-  const [templatesLoaded, setTemplatesLoaded] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [selectedReviewId, setSelectedReviewId] = useState<string | null>(null);
   const [openYears, setOpenYears] = useState<Record<string, boolean>>({});
@@ -153,18 +169,25 @@ export default function ReviewPage() {
   const editVersions = useRef<Record<Tab, number>>({ daily: 0, weekly: 0, monthly: 0, quarterly: 0 });
   const saveInFlight = useRef(false);
   const uploadInFlight = useRef(false);
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const editorRef = useRef<ReflectionEditorHandle>(null);
+  const [editorRevisions, setEditorRevisions] = useState<Record<Tab, number>>({
+    daily: 0,
+    weekly: 0,
+    monthly: 0,
+    quarterly: 0,
+  });
+  const templateRequests = useRef<Partial<Record<Tab, Promise<NoteDTO | null>>>>({});
 
   const create = useCreateReview();
+  const createNote = useCreateNote();
   const { data: reviews = [] } = useReviews();
   const { data: user, error: userError } = useUser();
+  const { data: notesTree } = useNotesTree("0");
+  const { data: templateNotes } = useNotes({ tag: TEMPLATE_TAGS[tab] });
+  const flatNodes = notesTree?.nodes ?? [];
+  const templateNote = templateNotes?.find((note) => note.kind !== "folder") ?? templateNotes?.[0] ?? null;
   const userId = user?.id ?? null;
   const draft = drafts[tab];
-  const currentTemplate = templates[tab];
 
   const sortedReviews = useMemo(
     () =>
@@ -182,30 +205,11 @@ export default function ReviewPage() {
 
   useEffect(() => {
     try {
-      const stored = window.localStorage.getItem(TEMPLATE_STORAGE_KEY);
-      if (stored) {
-        setTemplates({ ...DEFAULT_TEMPLATES, ...JSON.parse(stored) });
-      }
-    } catch {
-      setTemplates(DEFAULT_TEMPLATES);
-    } finally {
-      setTemplatesLoaded(true);
-    }
-    try {
       setSidebarCollapsed(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1");
     } catch {
       setSidebarCollapsed(false);
     }
   }, []);
-
-  useEffect(() => {
-    if (!templatesLoaded) return;
-    try {
-      window.localStorage.setItem(TEMPLATE_STORAGE_KEY, JSON.stringify(templates));
-    } catch {
-      // Template preferences are optional when browser storage is unavailable.
-    }
-  }, [templates, templatesLoaded]);
 
   useEffect(() => {
     if (!userId) return;
@@ -273,18 +277,59 @@ export default function ReviewPage() {
     }));
   };
 
-  const updateTemplate = (patch: Partial<ReflectionTemplate>) => {
-    setTemplates((prev) => ({
-      ...prev,
-      [tab]: { ...prev[tab], ...patch },
-    }));
+  const bumpEditorRevision = (target: Tab) =>
+    setEditorRevisions((prev) => ({ ...prev, [target]: prev[target] + 1 }));
+
+  // Finds (or lazily creates) the template note for a period: tagged
+  // `反思模板:XX` inside a root "模板" folder. Seed body comes from the legacy
+  // localStorage template if present, else the built-in default.
+  const ensureTemplateNote = (target: Tab): Promise<NoteDTO | null> => {
+    const inFlight = templateRequests.current[target];
+    if (inFlight) return inFlight;
+    const request = (async () => {
+      try {
+        const tag = TEMPLATE_TAGS[target];
+        const matches = await api<NoteDTO[]>(`/api/notes?tag=${encodeURIComponent(tag)}`);
+        const hit = matches.find((note) => note.kind !== "folder") ?? matches[0];
+        if (hit) return hit;
+        const tree = await api<{ nodes: Array<{ id: string; parentId: string | null; kind: string; title: string }> }>("/api/notes/tree");
+        let folder = tree.nodes.find(
+          (node) => node.kind === "folder" && node.parentId === null && node.title === TEMPLATE_FOLDER_TITLE,
+        );
+        if (!folder) {
+          const created = await createNote.mutateAsync({ kind: "folder", title: TEMPLATE_FOLDER_TITLE });
+          folder = { id: created.note.id, parentId: null, kind: "folder", title: TEMPLATE_FOLDER_TITLE };
+        }
+        const cn = TABS.find((item) => item.value === target)?.cn ?? "每日";
+        const seeded = readTemplateBody(target);
+        const created = await createNote.mutateAsync({
+          kind: "note",
+          parentId: folder.id,
+          title: `${cn}反思模板`,
+          tags: [tag],
+          body: seeded,
+        });
+        return created.note;
+      } catch {
+        templateRequests.current[target] = undefined;
+        return null;
+      }
+    })();
+    templateRequests.current[target] = request;
+    return request;
   };
+
+  useEffect(() => {
+    if (modelOpen && !templateNote) void ensureTemplateNote(tab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelOpen, tab, templateNote]);
 
   const newDraft = () => {
     if (!canChangeReviewContext(saveInFlight.current, uploadInFlight.current)) return;
     if (saveStates[tab] === "saving") return;
     if (["dirty", "failed"].includes(saveStates[tab]) && !window.confirm("当前反思尚未保存，确定放弃这份草稿吗？")) return;
     editVersions.current[tab] += 1;
+    bumpEditorRevision(tab);
     setSelectedReviewId(null);
     setSaveMessage(null);
     setSaveStates((prev) => ({ ...prev, [tab]: "clean" }));
@@ -300,10 +345,13 @@ export default function ReviewPage() {
     if (saveStates[nextTab] === "saving") return;
     if (["dirty", "failed"].includes(saveStates[nextTab]) && !window.confirm("此周期有未保存的草稿，确定改为查看历史记录吗？")) return;
     editVersions.current[nextTab] += 1;
+    bumpEditorRevision(nextTab);
     const content = parseContent(review.content);
-    const hydratedBody = appendImagesAsMarkdown(
-      content.body || legacyBody(content),
-      normalizeImages(content.images),
+    const hydratedBody = normalizeReflectionMarkdown(
+      appendImagesAsMarkdown(
+        content.body || legacyBody(content),
+        normalizeImages(content.images),
+      ),
     );
     setTab(nextTab);
     setSelectedReviewId(review.id);
@@ -323,55 +371,16 @@ export default function ReviewPage() {
     }));
   };
 
-  const applyTemplate = () => {
-    const block = [
-      `## ${currentTemplate.name}`,
-      ...currentTemplate.questions.map((q) => `\n### ${q}\n`),
-    ].join("\n");
+  const applyTemplate = async () => {
+    const note = templateNote ?? (await ensureTemplateNote(tab));
+    const body = note?.body?.trim() ?? "";
+    setModelOpen(false);
+    if (!body) return;
+    const block = renderTemplate(body, new Date());
+    bumpEditorRevision(tab);
     updateDraft({
       body: draft.body.trim() ? `${draft.body.trim()}\n\n${block}` : block,
     });
-    setModelOpen(false);
-  };
-
-  const insertBlock = (kind: "heading" | "quote" | "list") => {
-    const snippet =
-      kind === "heading"
-        ? "\n\n## "
-        : kind === "quote"
-          ? "\n\n> "
-          : "\n\n- ";
-    updateDraft({ body: `${draft.body}${snippet}` });
-  };
-
-  const handleImageUpload = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    uploadInFlight.current = true;
-    setUploading(true);
-    setUploadError(null);
-    try {
-      const form = new FormData();
-      form.set("file", file);
-      const data = await api<{ url: string }>("/api/upload", {
-        method: "POST",
-        body: form,
-        backend: true,
-      });
-      const image = {
-        id: `${Date.now()}-${file.name}`,
-        url: data.url,
-        name: file.name,
-      };
-      editorRef.current?.insertImage(image);
-      setSaveMessage("图片已插入正文，可拖动右下角调整大小。");
-    } catch (error) {
-      setUploadError(error instanceof Error ? error.message : "图片上传失败");
-    } finally {
-      uploadInFlight.current = false;
-      setUploading(false);
-    }
   };
 
   const saveReflection = async () => {
@@ -381,12 +390,8 @@ export default function ReviewPage() {
     const version = editVersions.current[savingTab];
     setSaveStates((prev) => ({ ...prev, [savingTab]: "saving" }));
     setSaveMessage(null);
-    const templateQuestions = currentTemplate.questions.filter(Boolean);
-    const inlineImages = extractReflectionImages(draft.body).map((image) => ({
-      id: image.id,
-      url: image.url,
-      name: image.name,
-    }));
+    const questions = templateQuestions(templateNote?.body ?? "");
+    const inlineImages = extractReflectionImages(draft.body);
     try {
       await create.mutateAsync({
         kind: tab,
@@ -395,13 +400,13 @@ export default function ReviewPage() {
           title: draft.title,
           body: draft.body,
           images: inlineImages,
-          templateName: currentTemplate.name,
-          templateQuestions,
+          templateName: templateNote?.title ?? "",
+          templateQuestions: questions,
           oneLiner: firstLine(draft.body),
           notes: draft.body,
           biggestWin: tab === "weekly" || tab === "monthly" ? draft.title : undefined,
-          nextWeekTop3: tab === "weekly" ? templateQuestions.join("\n") : undefined,
-          nextQuarterTop3: tab === "quarterly" ? templateQuestions.join("\n") : undefined,
+          nextWeekTop3: tab === "weekly" ? questions.join("\n") : undefined,
+          nextQuarterTop3: tab === "quarterly" ? questions.join("\n") : undefined,
         },
       });
       if (savedStateAfterRequest(version, editVersions.current[savingTab]) === "saved") {
@@ -430,12 +435,12 @@ export default function ReviewPage() {
   return (
     <div className="mx-auto max-w-[1500px] px-3 py-4 md:px-5 lg:px-6">
       <div
-        className={`grid min-h-[calc(100vh-112px)] gap-3 transition-[grid-template-columns] duration-200 ${
+        className={`grid gap-3 transition-[grid-template-columns] duration-200 lg:min-h-[calc(100vh-112px)] ${
           sidebarCollapsed ? "md:grid-cols-1" : "md:grid-cols-[280px_1fr]"
         }`}
       >
         {!sidebarCollapsed ? (
-        <aside className="panel-ink ornate flex min-h-[360px] flex-col overflow-hidden rounded-sm">
+        <aside className="panel-ink ornate order-last flex flex-col overflow-hidden rounded-sm md:order-none lg:min-h-[360px]">
           <div className="border-b border-[var(--gold)]/25 p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -464,7 +469,7 @@ export default function ReviewPage() {
                   type="button"
                   title="新建反思"
                   onClick={newDraft}
-                  disabled={create.isPending || uploading}
+                  disabled={create.isPending}
                   className="grid h-9 w-9 place-items-center rounded-sm border border-[var(--gold)]/70 bg-white/5 text-[var(--gold-pale)] transition hover:bg-[var(--gold)]/15"
                 >
                   <Plus size={15} />
@@ -505,7 +510,7 @@ export default function ReviewPage() {
               </span>
             </div>
 
-            <div className="min-h-[280px] flex-1 overflow-y-auto pr-1">
+            <div className="flex-1 overflow-y-auto pr-1 lg:min-h-[280px]">
               {reviewTree.length === 0 ? (
                 <div className="grid min-h-[112px] place-items-center rounded-sm border border-dashed border-[var(--gold)]/32 bg-white/[0.04] px-4 text-center text-sm text-[var(--fg-on-ink)]/62">
                   还没有反思记录
@@ -545,7 +550,7 @@ export default function ReviewPage() {
                                     <div className="mt-1 space-y-1">
                                       {month.days.map((day) => (
                                         <div key={day.key} className="space-y-1">
-                                          <div className="px-2 pt-1 text-[10px] text-[var(--fg-on-ink)]/48">
+                                          <div className="px-2 pt-1 text-[max(var(--min-font,0px),10px)] text-[var(--fg-on-ink)]/48">
                                             {day.label}
                                           </div>
                                           {day.entries.map((entry) => (
@@ -553,7 +558,7 @@ export default function ReviewPage() {
                                               key={entry.review.id}
                                               type="button"
                       onClick={() => selectReview(entry.review)}
-                      disabled={create.isPending || uploading}
+                      disabled={create.isPending}
                                               className={`w-full rounded-sm border px-2.5 py-2 text-left transition ${
                                                 selectedReviewId === entry.review.id
                                                   ? "border-[var(--gold)] bg-[var(--gold)]/16"
@@ -564,7 +569,7 @@ export default function ReviewPage() {
                                                 <span className="truncate text-[12px] font-semibold text-[var(--fg-on-ink)]">
                                                   {entry.title}
                                                 </span>
-                                                <span className="shrink-0 rounded-sm bg-white/8 px-1.5 py-0.5 text-[9px] uppercase tracking-[0.14em] text-[var(--gold-pale)]">
+                                                <span className="shrink-0 rounded-sm bg-white/8 px-1.5 py-0.5 text-[max(var(--min-font,0px),9px)] uppercase tracking-[0.14em] text-[var(--gold-pale)]">
                                                   {entry.kindLabel}
                                                 </span>
                                               </div>
@@ -594,7 +599,7 @@ export default function ReviewPage() {
         </aside>
         ) : null}
 
-        <article className="panel-cream framed flex min-w-0 flex-col overflow-hidden rounded-sm">
+        <article className={`${styles.iosCard} panel-cream framed flex min-w-0 flex-col overflow-hidden rounded-sm`}>
           <header className="border-b border-[var(--border)] px-4 py-4 md:px-6">
             <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
               <div>
@@ -605,22 +610,22 @@ export default function ReviewPage() {
                     aria-label={sidebarCollapsed ? "展开反思目录" : "收起反思目录"}
                     aria-expanded={!sidebarCollapsed}
                     onClick={toggleSidebar}
-                    className="grid h-9 w-9 place-items-center rounded-sm border border-[var(--border)] bg-white/70 text-[var(--fg-muted)] transition hover:border-[var(--gold-deep)]/40 hover:text-[var(--fg-strong)]"
+                    className="ios-hide-mobile grid h-9 w-9 place-items-center rounded-sm border border-[var(--border)] bg-[color-mix(in_srgb,var(--bg-card)_70%,transparent)] text-[var(--fg-muted)] transition hover:border-[var(--gold-deep)]/40 hover:text-[var(--fg-strong)]"
                   >
                     {sidebarCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
                   </button>
-                  <h1 className="font-display text-3xl tracking-[0.12em] text-[var(--fg-strong)] md:text-4xl">
+                  <h1 className="ios-hide-mobile font-display text-3xl tracking-[0.12em] text-[var(--fg-strong)] md:text-4xl">
                     反思
                   </h1>
-                  <PenLine size={22} className="text-[var(--gold-deep)]" />
+                  <PenLine size={22} className="ios-hide-mobile text-[var(--gold-deep)]" />
                 </div>
-                <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-[var(--fg-muted)]">
+                <p className="ios-hide-mobile mt-1.5 max-w-2xl text-[13px] leading-relaxed text-[var(--fg-muted)]">
                   像写随笔一样记录：左侧回看时间线，右侧切换反思周期，中间保持一张完整纸面。
                 </p>
               </div>
 
               <div className="flex flex-col items-stretch gap-2 sm:items-end">
-                <div className="grid grid-cols-2 rounded-sm border border-[var(--border)] bg-white/54 p-1 sm:flex">
+                <div className="ios-segmented grid grid-cols-2 rounded-sm border border-[var(--border)] bg-[color-mix(in_srgb,var(--bg-card)_54%,transparent)] p-1 sm:flex">
                   {TABS.map(({ value, cn, en, icon: Icon }) => (
                     <button
                       key={value}
@@ -631,16 +636,17 @@ export default function ReviewPage() {
                         setSelectedReviewId(null);
                         setSaveMessage(null);
                       }}
-                      disabled={create.isPending || uploading}
-                      className={`flex h-9 min-w-[84px] items-center justify-center gap-1.5 rounded-sm px-2.5 text-[13px] transition ${
+                      disabled={create.isPending}
+                      data-selected={tab === value}
+                      className={`flex h-9 min-w-[84px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[13px] transition ${
                         tab === value
                           ? "bg-[var(--bg-panel-ink)] text-[var(--fg-on-ink)] shadow-sm"
                           : "text-[var(--fg-muted)] hover:bg-[var(--gold-tint)] hover:text-[var(--fg-strong)]"
                       }`}
                     >
-                      <Icon size={15} />
-                      <span className="font-display">{cn}</span>
-                      <span className="hidden font-display-en text-[9px] md:inline">{en}</span>
+                      <Icon size={15} className="shrink-0" />
+                      <span className="font-display whitespace-nowrap">{cn}</span>
+                      <span className="hidden font-display-en whitespace-nowrap text-[max(var(--min-font,0px),9px)] min-[1400px]:inline">{en}</span>
                     </button>
                   ))}
                 </div>
@@ -657,7 +663,7 @@ export default function ReviewPage() {
                   <div className="text-[13px] text-[var(--fg-muted)]">
                     选择模板
                     <span className="mx-2 text-[var(--border-strong)]">·</span>
-                    <span className="font-semibold text-[var(--gold-deep)]">自由书写</span>
+                    <span className="font-semibold text-[var(--gold-deep)]">{templateNote?.title ?? "自由书写"}</span>
                   </div>
                 </div>
               </div>
@@ -671,32 +677,28 @@ export default function ReviewPage() {
                   exit={{ opacity: 0, height: 0 }}
                   className="overflow-hidden"
                 >
-                  <div className="mt-4 grid gap-3 rounded-sm border border-[var(--border)] bg-[var(--bg-page)]/75 p-3 lg:grid-cols-[260px_1fr_auto]">
-                    <div>
-                      <Label>Model Name</Label>
-                      <Input
-                        className="mt-1"
-                        value={currentTemplate.name}
-                        onChange={(event) => updateTemplate({ name: event.target.value })}
-                      />
+                  <div className="mt-4 grid gap-3 rounded-sm border border-[var(--border)] bg-[var(--bg-page)]/75 p-3 lg:grid-cols-[1fr_auto]">
+                    <div className="min-w-0">
+                      <Label>{templateNote?.title ?? `${tabLabel(tab)}反思模板`}</Label>
+                      <div className="mt-1 max-h-[168px] overflow-y-auto whitespace-pre-wrap rounded-sm border border-[var(--border)] bg-[color-mix(in_srgb,var(--bg-card)_60%,transparent)] px-3 py-2 font-mono text-[12px] leading-relaxed text-[var(--fg-strong)]">
+                        {templateNote
+                          ? templateNote.body?.trim() || "（空白模板 — 在知识库中编辑内容）"
+                          : "正在加载模板笔记…"}
+                      </div>
                     </div>
-                    <div>
-                      <Label>Questions</Label>
-                      <Textarea
-                        className="mt-1 min-h-[96px]"
-                        value={currentTemplate.questions.join("\n")}
-                        onChange={(event) =>
-                          updateTemplate({
-                            questions: event.target.value
-                              .split("\n")
-                              .map((item) => item.trim())
-                              .filter(Boolean),
-                          })
-                        }
-                      />
-                    </div>
-                    <div className="flex items-end">
-                      <Button type="button" className="w-full" onClick={applyTemplate}>
+                    <div className="flex flex-col justify-end gap-2">
+                      {templateNote ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          className="w-full"
+                          onClick={() => router.push(`/notes/${templateNote.id}`)}
+                        >
+                          <ExternalLink size={15} />
+                          在知识库中编辑
+                        </Button>
+                      ) : null}
+                      <Button type="button" className="w-full" onClick={() => void applyTemplate()}>
                         <Sparkles size={15} />
                         套用
                       </Button>
@@ -708,56 +710,21 @@ export default function ReviewPage() {
           </header>
 
           <section className="flex flex-1 flex-col px-4 py-4 md:px-6 md:py-5">
-            <div className="flex flex-1 flex-col overflow-hidden rounded-sm border border-[var(--border)] bg-[rgba(255,252,242,0.76)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.48)]">
-              <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] bg-[rgba(247,240,220,0.72)] px-4 py-2.5 md:px-5">
-                <ToolbarButton title="标题" onClick={() => insertBlock("heading")}>
-                  <Heading1 size={15} />
-                </ToolbarButton>
-                <ToolbarButton title="引用" onClick={() => insertBlock("quote")}>
-                  <Quote size={15} />
-                </ToolbarButton>
-                <ToolbarButton title="清单" onClick={() => insertBlock("list")}>
-                  <ListChecks size={15} />
-                </ToolbarButton>
-                <ToolbarButton
-                  title={uploading ? "上传中" : "插入图片"}
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploading}
-                >
-                  <ImagePlus size={15} />
-                </ToolbarButton>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
-                  className="hidden"
-                  onChange={handleImageUpload}
+            <div className={`${styles.iosInner} flex flex-1 flex-col overflow-hidden rounded-sm border border-[var(--border)] bg-[rgba(255,252,242,0.76)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.48)]`}>
+              <div className={`${styles.iosEditor} flex min-h-[420px] flex-1 flex-col bg-[linear-gradient(180deg,rgba(255,252,242,0.98),rgba(247,239,218,0.96))]`}>
+                <PageEditor
+                  key={`${tab}-${editorRevisions[tab]}`}
+                  noteId={`review-${tab}`}
+                  notes={flatNodes}
+                  onSelectNote={(id) => router.push(`/notes/${id}`)}
+                  showTitle={false}
+                  outline={false}
+                  placeholder="开始书写今天的反思…"
+                  title={draft.title}
+                  body={draft.body}
+                  onTitleChange={() => undefined}
+                  onBodyChange={(body) => updateDraft({ body, images: extractReflectionImages(body) })}
                 />
-                <div className="ml-auto hidden text-[12px] text-[var(--fg-muted)] md:block">
-                  {currentTemplate.name} · {currentTemplate.questions.length} 个问题
-                </div>
-              </div>
-
-              <div className="flex-1 bg-[linear-gradient(180deg,rgba(255,252,242,0.98),rgba(247,239,218,0.96))] p-4 md:p-6">
-                <ReflectionEditor
-                  ref={editorRef}
-                  value={draft.body}
-                  uploading={uploading}
-                  onChange={(body) => {
-                    const images = extractReflectionImages(body).map((image) => ({
-                      id: image.id,
-                      url: image.url,
-                      name: image.name,
-                    }));
-                    updateDraft({ body, images });
-                  }}
-                />
-
-                {uploadError && (
-                  <div className="mt-3 rounded-sm border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-2 text-sm text-[var(--danger)]">
-                    {uploadError}
-                  </div>
-                )}
               </div>
 
               <div className="flex flex-col gap-3 border-t border-[var(--border)] bg-white/32 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6">
@@ -770,6 +737,7 @@ export default function ReviewPage() {
                       : selectedReview ? "历史反思已载入，保存会创建新记录。" : "手动保存"}
                   </span>
                   {saveMessage && <span>{saveMessage}</span>}
+                  <span className="hidden md:inline">{templateNote?.title ?? "模板"} · {templateQuestions(templateNote?.body ?? "").length} 个问题</span>
                   <span>字数：{countCjkAwareWords(draft.body)}</span>
                   <span>图片：{draft.images.length}</span>
                 </div>
@@ -777,16 +745,18 @@ export default function ReviewPage() {
                   <Button
                     type="button"
                     variant="secondary"
+                    className="ios-btn-tinted"
                     onClick={newDraft}
-                    disabled={create.isPending || uploading}
+                    disabled={create.isPending}
                   >
                     <Plus size={15} />
                     新建
                   </Button>
                   <Button
                     type="button"
+                    className="ios-btn-filled"
                     onClick={saveReflection}
-                    disabled={create.isPending || uploading || !draft.body.trim() || saveStates[tab] === "saved"}
+                    disabled={create.isPending || !draft.body.trim() || saveStates[tab] === "saved"}
                   >
                     <Save size={15} />
                     {create.isPending ? "保存中…" : "保存反思"}
@@ -798,30 +768,6 @@ export default function ReviewPage() {
         </article>
       </div>
     </div>
-  );
-}
-
-function ToolbarButton({
-  title,
-  onClick,
-  disabled,
-  children,
-}: {
-  title: string;
-  onClick: () => void;
-  disabled?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      title={title}
-      onClick={onClick}
-      disabled={disabled}
-      className="grid h-9 w-9 place-items-center rounded-sm border border-[var(--border)] bg-white/60 text-[var(--gold-deep)] transition hover:border-[var(--gold)] hover:bg-[var(--gold-tint)] disabled:opacity-45"
-    >
-      {children}
-    </button>
   );
 }
 
@@ -847,16 +793,43 @@ function readStoredDrafts(userId: string): {
     for (const { value } of TABS) {
       const entry = parsed[value] as Partial<ReflectionDraft> | undefined;
       if (!entry || typeof entry.title !== "string" || typeof entry.body !== "string") continue;
+      const body = normalizeReflectionMarkdown(entry.body);
       restored[value] = {
         title: entry.title,
-        body: entry.body,
-        images: extractReflectionImages(entry.body).map(({ id, url, name }) => ({ id, url, name })),
+        body,
+        images: extractReflectionImages(body).map(({ id, url, name }) => ({ id, url, name })),
       };
     }
     return { drafts: restored, storageAvailable: true };
   } catch {
     return { drafts: {}, storageAvailable: false };
   }
+}
+
+// One-time seed for a newly created template note: the user's saved
+// localStorage template for the tab if present, else the built-in default.
+function readTemplateBody(tab: Tab): string {
+  let template = DEFAULT_TEMPLATES[tab];
+  try {
+    const stored = window.localStorage.getItem(TEMPLATE_STORAGE_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored) as Partial<Record<Tab, ReflectionTemplate>>;
+      const entry = parsed?.[tab];
+      if (
+        entry &&
+        typeof entry.name === "string" &&
+        entry.name.trim() &&
+        Array.isArray(entry.questions)
+      ) {
+        template = entry;
+      }
+    }
+  } catch {
+    // Defaults are fine when storage is unavailable.
+  }
+  return [`## ${template.name}`, ...template.questions.filter(Boolean).map((q) => `### ${q}`)].join(
+    "\n\n",
+  );
 }
 
 function makeDraft(tab: Tab): ReflectionDraft {
@@ -959,9 +932,9 @@ function buildHeatmap(reviews: ReviewDTO[]) {
 }
 
 function heatTone(count: number): string {
-  if (count >= 3) return "border-[#e8c977]/80 bg-[#d4a94d]";
-  if (count === 2) return "border-[#b68838]/70 bg-[#b68838]/70";
-  if (count === 1) return "border-[#b68838]/50 bg-[#b68838]/35";
+  if (count >= 3) return "border-[var(--gold-pale)]/80 bg-[var(--gold-bright)]";
+  if (count === 2) return "border-[var(--gold)]/70 bg-[var(--gold)]/70";
+  if (count === 1) return "border-[var(--gold)]/50 bg-[var(--gold)]/35";
   return "border-white/10 bg-white/10";
 }
 

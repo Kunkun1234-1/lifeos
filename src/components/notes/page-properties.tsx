@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Pin, PinOff, Archive, ArchiveRestore, Trash2 } from "lucide-react";
 import { AreaSelect } from "@/components/area-select";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
@@ -9,6 +10,7 @@ import styles from "./notes-workspace.module.css";
 
 const KIND_OPTIONS: { value: NoteKind; label: string }[] = [
   { value: "note", label: "笔记" },
+  { value: "folder", label: "文件夹" },
   { value: "highlight", label: "高亮" },
   { value: "quote", label: "语录" },
   { value: "link", label: "链接" },
@@ -36,6 +38,11 @@ export function PageProperties({
   onDelete,
   saving,
 }: PagePropertiesProps) {
+  const [tagText, setTagText] = useState(note.tags.join(", "));
+  const [editingTags, setEditingTags] = useState(false);
+  useEffect(() => {
+    if (!editingTags) setTagText(note.tags.join(", "));
+  }, [note.id, note.tags, editingTags]);
   return (
     <aside className={styles.props}>
       <div className={styles.propsHead}>
@@ -69,17 +76,15 @@ export function PageProperties({
       <div className={styles.propsField}>
         <Label>标签（逗号分隔）</Label>
         <Input
-          value={note.tags.join(", ")}
+          value={tagText}
           placeholder="decision, learning"
-          onChange={(e) =>
-            onChange({
-              tags: e.target.value
-                .split(",")
-                .map((t) => t.trim())
-                .filter(Boolean)
-                .slice(0, 12),
-            })
-          }
+          aria-label="标签（逗号分隔）"
+          onFocus={() => setEditingTags(true)}
+          onChange={(event) => setTagText(event.target.value)}
+          onBlur={() => {
+            setEditingTags(false);
+            onChange({ tags: [...new Set(tagText.split(/[,，]/).map((tag) => tag.trim()).filter(Boolean))].slice(0, 12) });
+          }}
         />
       </div>
 

@@ -39,8 +39,8 @@ export default function EquipmentPage() {
   for (const i of items) (grouped[i.tier] ??= []).push(i);
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-6 px-4 py-6 md:px-8 md:py-8">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+    <div className="ios-flat-card mx-auto max-w-[1200px] space-y-6 px-4 py-6 md:px-8 md:py-8">
+      <div className="ios-page-head flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <div className="section-label">
             <span className="cn text-2xl">装备</span>
@@ -56,7 +56,7 @@ export default function EquipmentPage() {
             {data?.unlockedCount ?? 0}
             <span className="text-base">/{data?.totalCount ?? 0}</span>
           </div>
-          <div className="font-display-en text-[9px] tracking-[0.25em] text-[var(--gold-deep)]">
+          <div className="font-display-en text-[max(var(--min-font,0px),9px)] tracking-[0.25em] text-[var(--gold-deep)]">
             UNLOCKED
           </div>
         </div>
@@ -64,7 +64,7 @@ export default function EquipmentPage() {
 
       {/* Equipped preview */}
       <div className="panel-ink ornate rounded-sm p-5">
-        <div className="font-display-en text-[10px] uppercase tracking-[0.25em] text-[var(--gold-pale)]">
+        <div className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.25em] text-[var(--gold-pale)]">
           Currently Equipped
         </div>
         {equipped ? (
@@ -74,7 +74,7 @@ export default function EquipmentPage() {
               <div className="font-display text-xl font-bold text-[var(--fg-on-ink)]">
                 {equipped.name}
               </div>
-              <div className="font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--gold-pale)]/80">
+              <div className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--gold-pale)]/80">
                 {TIER_LABEL[equipped.tier]} · {equipped.tier} · {SOURCE_LABEL[equipped.source]}
               </div>
               <p className="mt-1 text-[12px] text-[var(--fg-on-ink)]/70">
@@ -111,7 +111,7 @@ export default function EquipmentPage() {
                 {TIER_LABEL[tier]}
               </h3>
               <span
-                className="font-display-en text-[10px] uppercase tracking-[0.25em]"
+                className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.25em]"
                 style={{ color: TIER_COLOR[tier] }}
               >
                 · {tier} · {grouped[tier].filter((x) => x.unlocked).length}/{grouped[tier].length}
@@ -173,7 +173,7 @@ function FrameCard({
           <div className="font-display text-[15px] font-bold leading-snug text-[var(--fg-strong)]">
             {locked ? `??? · ${item.tier}` : item.name}
           </div>
-          <div className="mt-0.5 font-display-en text-[9px] uppercase tracking-[0.22em] text-[var(--gold-deep)]">
+          <div className="mt-0.5 font-display-en text-[max(var(--min-font,0px),9px)] uppercase tracking-[0.22em] text-[var(--gold-deep)]">
             {TIER_LABEL[item.tier]} · {SOURCE_LABEL[item.source]}
           </div>
         </div>
@@ -181,7 +181,7 @@ function FrameCard({
       <p className="mt-2 text-[12px] leading-relaxed text-[var(--fg-muted)]">
         {item.description}
       </p>
-      <div className="mt-3 flex items-center gap-2 border-t border-[var(--border)] pt-2 text-[10px]">
+      <div className="mt-3 flex items-center gap-2 border-t border-[var(--border)] pt-2 text-[max(var(--min-font,0px),10px)]">
         <span className="font-display-en uppercase tracking-[0.18em] text-[var(--fg-subtle)]">
           来源
         </span>

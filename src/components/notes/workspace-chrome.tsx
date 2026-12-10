@@ -5,17 +5,21 @@ import {
   CheckCircle2,
   FileText,
   Link2,
+  AlertCircle,
+  Loader2,
   Network,
   PanelRightClose,
   Search,
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/fetcher";
+import { extractWikiLinks, matchesNoteLink } from "@/lib/notes/markdown";
 import type { GoalDTO, NoteDTO, NoteTreeNodeDTO, ProjectDTO } from "@/lib/types";
 import { PageProperties } from "./page-properties";
 import styles from "./notes-workspace.module.css";
 
-export type ExplorerMode = "files" | "search";
 export type RightPanelView = "links" | "graph" | "properties";
 
 export type CommandAction = {
@@ -26,18 +30,8 @@ export type CommandAction = {
   run: () => void;
 };
 
-export function extractWikiLinks(body: string) {
-  const links = new Set<string>();
-  const pattern = /\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]/g;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(body)) !== null) {
-    const title = match[1]?.trim();
-    if (title) links.add(title);
-  }
-  return Array.from(links);
-}
-
 type RightSidebarProps = {
+  collapsed: boolean;
   note: NoteDTO | null;
   flatNodes: NoteTreeNodeDTO[];
   goals: GoalDTO[];
@@ -54,6 +48,7 @@ type RightSidebarProps = {
 };
 
 export function RightSidebar({
+  collapsed,
   note,
   flatNodes,
   goals,
@@ -69,19 +64,15 @@ export function RightSidebar({
   onSelectNote,
 }: RightSidebarProps) {
   const outgoingLinks = useMemo(() => extractWikiLinks(note?.body ?? ""), [note?.body]);
-  const relatedNodes = useMemo(() => {
-    if (!note) return [];
-    const siblings = flatNodes.filter(
-      (node) => node.id !== note.id && node.parentId === note.parentId && node.kind !== "folder",
-    );
-    const rest = flatNodes.filter(
-      (node) => node.id !== note.id && node.kind !== "folder" && !siblings.some((item) => item.id === node.id),
-    );
-    return [...siblings, ...rest].slice(0, 6);
-  }, [flatNodes, note]);
-
+  const { data: links, isPending: linksLoading, error: linksError } = useQuery({
+    queryKey: ["notes", "links", note?.id, note?.title],
+    queryFn: () => api<{ backlinks: NoteTreeNodeDTO[] }>(`/api/notes/${note!.id}/links`),
+    enabled: Boolean(note) && !collapsed && (view === "links" || view === "graph"),
+  });
+  const outgoingNodes = useMemo(() => flatNodes.filter((node) => outgoingLinks.some((link) => matchesNoteLink(link, node))), [flatNodes, outgoingLinks]);
+  const relatedNodes = useMemo(() => [...new Map([...outgoingNodes, ...(links?.backlinks ?? [])].filter((node) => node.id !== note?.id).map((node) => [node.id, node])).values()], [outgoingNodes, links, note?.id]);
   return (
-    <aside className={styles.rightSidebar} aria-label="右侧边栏">
+    <aside inert={collapsed} aria-hidden={collapsed} className={styles.rightSidebar} aria-label="右侧边栏">
       <div className={styles.rightTabs}>
         <button
           type="button"
@@ -124,6 +115,7 @@ export function RightSidebar({
         {view === "properties" ? (
           note ? (
             <PageProperties
+              key={note.id}
               note={note}
               goals={goals}
               projects={projects}
@@ -143,6 +135,10 @@ export function RightSidebar({
             note={note}
             outgoingLinks={outgoingLinks}
             relatedNodes={relatedNodes}
+            backlinks={links?.backlinks ?? []}
+            linksLoading={Boolean(note) && linksLoading}
+            linksError={Boolean(linksError)}
+            outgoingNodes={outgoingNodes}
             onSelectNote={onSelectNote}
           />
         )}
@@ -155,11 +151,19 @@ function LinksPanel({
   note,
   outgoingLinks,
   relatedNodes,
+  backlinks,
+  linksLoading,
+  linksError,
+  outgoingNodes,
   onSelectNote,
 }: {
   note: NoteDTO | null;
   outgoingLinks: string[];
   relatedNodes: NoteTreeNodeDTO[];
+  backlinks: NoteTreeNodeDTO[];
+  linksLoading: boolean;
+  linksError: boolean;
+  outgoingNodes: NoteTreeNodeDTO[];
   onSelectNote: (id: string) => void;
 }) {
   if (!note) return <div className={styles.sideEmpty}>选择页面后查看链接。</div>;
@@ -176,19 +180,20 @@ function LinksPanel({
 
       <section className={styles.sideSection}>
         <h3>反向链接</h3>
-        <div className={styles.unlinkedMention}>没有反向链接</div>
+        <div className={styles.relatedList}>
+          {backlinks.map((node) => <button type="button" key={node.id} onClick={() => onSelectNote(node.id)}><FileText size={14} /><span>{node.title}</span></button>)}
+          {!backlinks.length && <div className={styles.unlinkedMention}>{linksLoading ? "正在查找反向链接…" : linksError ? "链接加载失败，请稍后重试" : "还没有页面引用这篇笔记"}</div>}
+        </div>
       </section>
 
       <section className={styles.sideSection}>
         <h3>出链</h3>
         {outgoingLinks.length > 0 ? (
           <div className={styles.outgoingList}>
-            {outgoingLinks.map((title) => (
-              <div key={title} className={styles.outgoingItem}>
-                <FileText size={14} />
-                <span>{title}</span>
-              </div>
-            ))}
+            {outgoingLinks.map((title) => {
+              const targets = outgoingNodes.filter((node) => matchesNoteLink(title, node));
+              return targets.length ? targets.map((target) => <button key={`${title}-${target.id}`} type="button" className={styles.outgoingItem} onClick={() => onSelectNote(target.id)}><FileText size={14} /><span>{target.title}</span></button>) : <div key={title} className={styles.outgoingItem}><FileText size={14} /><span>{title} · 未创建</span></div>;
+            })}
           </div>
         ) : (
           <div className={styles.unlinkedMention}>正文中还没有 [[双向链接]]</div>
@@ -196,7 +201,7 @@ function LinksPanel({
       </section>
 
       <section className={styles.sideSection}>
-        <h3>同级页面</h3>
+        <h3>已连接页面</h3>
         <div className={styles.relatedList}>
           {relatedNodes.slice(0, 4).map((node) => (
             <button key={node.id} type="button" onClick={() => onSelectNote(node.id)}>
@@ -242,7 +247,7 @@ function LocalGraph({
       <div className={styles.panelHeading}>
         <div>
           <h2>本地关系图</h2>
-          <p>{note ? `围绕「${note.title || "未命名页面"}」` : "选择页面后查看"}</p>
+          <p>{note ? `${nodes.length} 个关联页面 · 最多显示 ${GRAPH_POSITIONS.length} 个` : "选择页面后查看"}</p>
         </div>
         <Network size={17} />
       </div>
@@ -307,9 +312,15 @@ function GraphCanvas({
 export function WorkspaceStatusBar({
   note,
   saving,
+  dirty,
+  error,
+  onRetry,
 }: {
   note: NoteDTO | null;
   saving: boolean;
+  dirty: boolean;
+  error: string | null;
+  onRetry: () => void;
 }) {
   const body = note?.body ?? "";
   const characterCount = body.replace(/\s/g, "").length;
@@ -320,9 +331,10 @@ export function WorkspaceStatusBar({
       <div className={styles.statusRight}>
         <span>{linkCount} 个链接</span>
         <span>{characterCount} 字</span>
-        <span className={styles.saveState}>
-          <CheckCircle2 size={13} />
-          {saving ? "保存中" : "已保存"}
+        <span className={styles.saveState} role="status" title={error ?? undefined}>
+          {error ? <AlertCircle size={13} /> : saving ? <Loader2 size={13} /> : <CheckCircle2 size={13} />}
+          {error ? "保存失败，修改已保留" : saving ? "保存中…" : dirty ? "待保存…" : note ? "已保存" : "就绪"}
+          {error && <button type="button" onClick={onRetry}>重试</button>}
         </span>
       </div>
     </footer>
@@ -333,11 +345,15 @@ export function CommandPalette({
   open,
   actions,
   onClose,
+  label = "命令面板",
 }: {
   open: boolean;
   actions: CommandAction[];
+  label?: string;
   onClose: () => void;
 }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const filtered = useMemo(() => {
@@ -350,9 +366,16 @@ export function CommandPalette({
 
   useEffect(() => {
     if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
     setQuery("");
-    requestAnimationFrame(() => inputRef.current?.focus());
+    setActiveIndex(0);
+    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => { cancelAnimationFrame(frame); previous?.focus(); };
   }, [open]);
+
+  useEffect(() => {
+    dialogRef.current?.querySelector(`[data-command-index="${activeIndex}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex]);
 
   if (!open) return null;
 
@@ -364,10 +387,22 @@ export function CommandPalette({
   return (
     <div className={styles.commandBackdrop} role="presentation" onMouseDown={onClose}>
       <div
+        ref={dialogRef}
         className={styles.commandPalette}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === "Escape") { event.stopPropagation(); onClose(); }
+          if (event.key === "Tab") {
+            const items = dialogRef.current?.querySelectorAll<HTMLElement>('input, button');
+            if (!items?.length) return;
+            const index = Array.from(items).indexOf(document.activeElement as HTMLElement);
+            event.preventDefault();
+            items[(index + (event.shiftKey ? -1 : 1) + items.length) % items.length]?.focus();
+          }
+        }}
         role="dialog"
         aria-modal="true"
-        aria-label="命令面板"
+        aria-label={label}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className={styles.commandSearch}>
@@ -375,11 +410,16 @@ export function CommandPalette({
           <input
             ref={inputRef}
             value={query}
-            placeholder="输入命令或搜索…"
-            onChange={(event) => setQuery(event.target.value)}
+            aria-label={label}
+            placeholder={label === "快速切换" ? "输入笔记标题…" : "输入命令…"}
+            onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
             onKeyDown={(event) => {
-              if (event.key === "Escape") onClose();
-              if (event.key === "Enter" && filtered[0]) run(filtered[0]);
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                setActiveIndex((index) => filtered.length ? (index + (event.key === "ArrowDown" ? 1 : -1) + filtered.length) % filtered.length : 0);
+              }
+              if (event.key === "Enter" && filtered[activeIndex]) { event.preventDefault(); run(filtered[activeIndex]); }
             }}
           />
           <button type="button" aria-label="关闭命令面板" onClick={onClose}>
@@ -391,7 +431,9 @@ export function CommandPalette({
             <button
               key={action.id}
               type="button"
-              className={index === 0 ? styles.commandItemActive : undefined}
+              data-command-index={index}
+              className={index === activeIndex ? styles.commandItemActive : undefined}
+              onMouseMove={() => setActiveIndex(index)}
               onClick={() => run(action)}
             >
               <span>
@@ -401,7 +443,7 @@ export function CommandPalette({
               {action.shortcut ? <kbd>{action.shortcut}</kbd> : null}
             </button>
           ))}
-          {filtered.length === 0 ? <div className={styles.commandEmpty}>没有匹配的命令</div> : null}
+          {filtered.length === 0 ? <div className={styles.commandEmpty}>没有匹配的结果</div> : null}
         </div>
       </div>
     </div>

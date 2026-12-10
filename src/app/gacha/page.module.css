@@ -1,0 +1,11 @@
+/* ===== iOS mobile (≤720px) — tap targets only; art/layout untouched ===== */
+@media (max-width: 720px) {
+  .page button,
+  .page a {
+    min-height: 44px;
+  }
+
+  .page button {
+    align-items: center;
+  }
+}

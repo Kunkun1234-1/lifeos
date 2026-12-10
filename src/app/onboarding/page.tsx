@@ -45,7 +45,15 @@ export default function OnboardingPage() {
   const prev = () => setStep((s) => Math.max(0, s - 1));
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-2xl flex-col items-center justify-center gap-8 p-6">
+    <div className="relative z-10 mx-auto flex min-h-screen max-w-2xl flex-col items-center justify-center gap-8 p-6">
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-top bg-no-repeat"
+        style={{
+          backgroundImage:
+            "linear-gradient(180deg, rgba(245, 246, 238, 0.55) 0%, rgba(245, 246, 238, 0.72) 60%, rgba(238, 240, 228, 0.9) 100%), url('/art-packs/legacy-lifeos/lifeos/background-wallpaper.png')",
+        }}
+      />
       <motion.div
         initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}

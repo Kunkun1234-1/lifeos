@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>LifeOS 翻译与问答</title><link rel="stylesheet" href="assistant.css"></head>
+<body><main>
+
+<nav class="tabs" aria-label="助手模式"><button id="translate-tab" data-mode="translate" aria-pressed="true">英译中</button><button id="chat-tab" data-mode="chat" aria-pressed="false">轻问答</button></nav>
+<details id="connection"><summary aria-label="AI 连接设置" title="连接设置">⚙<span id="connection-status">未配置</span></summary><form id="connection-form"><label>DeepSeek 密钥<input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 API Key，保存后不再显示" aria-label="DeepSeek API Key"></label><label>模型<select id="model"><option value="deepseek-flash">DeepSeek Flash · 日常翻译与问答</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></select></label><div class="connection-actions"><button id="save-key" type="submit">保存连接</button><button id="test-key" type="button">测试连接</button><button id="forget-key" type="button" class="quiet">移除密钥</button></div><p>密钥加密保存在这台电脑，不会出现在网页或源码中。</p><p id="connection-message" role="status"></p><p>仅主动发送的文字会交给 DeepSeek 处理，本机不保存对话。</p></form><div id="selection-help"><p id="selection-hint">选中英文后按 ⌘⌥T，即可译成中文。</p><button id="permission" class="text-button">开启划词权限</button><span id="shortcut-status"></span></div>
+</details>
+<section id="answers" aria-label="AI 回答"><div id="empty"><h2 id="empty-title">有一句英文想读懂？</h2><p id="empty-description">选中它，按下 ⌘⌥T。也可以粘贴到下面。</p></div><div id="translation" hidden><div class="answer-heading"><span>中文译文</span><button id="copy-translation" class="text-button">复制</button></div><div id="translation-text" class="prose"></div></div><div id="chat-messages" hidden></div></section>
+<div id="status-line" role="status" aria-live="polite"></div>
+<form id="composer"><label id="input-label" for="prompt">英文原文</label><textarea id="prompt" rows="2" maxlength="12000" placeholder="粘贴要翻译的英文…" spellcheck="false"></textarea><div class="composer-tools"><button id="paste" type="button" class="quiet">粘贴原文</button><button id="clear" type="button" class="quiet">清空</button><span id="count">0 / 12000</span><button id="cancel" type="button" hidden>停止生成</button><button id="submit" title="⌘ Enter 发送" type="submit">翻译成中文 <span aria-hidden="true">↗</span></button></div></form>
+
+</main><script src="assistant.js"></script></body></html>

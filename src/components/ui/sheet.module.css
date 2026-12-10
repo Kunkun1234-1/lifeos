@@ -1,0 +1,140 @@
+/* iOS-style sheet: bottom sheet ≤720px, plain centered dialog above. */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.25);
+  animation: overlayIn 200ms ease-out;
+}
+
+.content {
+  position: fixed;
+  z-index: 91;
+  background: var(--bg-card);
+  color: var(--fg);
+}
+
+.content.content {
+  z-index: 91;
+}
+
+.body {
+  display: contents;
+}
+
+/* ---------- Desktop: caller's className supplies the dialog frame ---------- */
+@media (min-width: 721px) {
+  .content {
+    /* no frame here — className provides centered modal styles */
+  }
+}
+
+/* ---------- Mobile: bottom sheet ---------- */
+@media (max-width: 720px) {
+  .content.sheet {
+    inset: auto 0 0;
+    display: flex;
+    width: 100%;
+    max-height: 92dvh;
+    flex-direction: column;
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.18);
+    transform: none;
+    animation: sheetIn 340ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .content.sheet .body {
+    display: block;
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: max(16px, var(--safe-bottom));
+  }
+
+  .grabZone {
+    flex: none;
+    padding: 10px 0 4px;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .grabber {
+    width: 36px;
+    height: 5px;
+    margin: 0 auto;
+    border-radius: 3px;
+    background: rgba(60, 60, 67, 0.3);
+  }
+
+  .headerDrag {
+    touch-action: none;
+  }
+}
+
+.header {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px 8px;
+}
+
+.headerSide {
+  display: flex;
+  min-width: 60px;
+  flex: 1;
+  align-items: center;
+}
+
+.headerRight {
+  justify-content: flex-end;
+}
+
+.headerTitle {
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes sheetIn {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes overlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content.sheet,
+  .overlay {
+    animation: none;
+  }
+}
+
+/* shared header action buttons (mobile sheets) */
+.action {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.actionStrong {
+  font-weight: 600;
+}
+
+.action:disabled {
+  color: var(--fg-subtle);
+}
