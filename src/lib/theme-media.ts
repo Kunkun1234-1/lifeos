@@ -28,10 +28,29 @@ export async function paletteFromFile(file: File): Promise<ThemeTokens> {
     frame.release();
     return extractPalette(px, SAMPLE_W, SAMPLE_H);
   }
-  const bitmap = await createImageBitmap(file);
-  const px = pixelsFromSource(bitmap);
-  bitmap.close();
-  return extractPalette(px, SAMPLE_W, SAMPLE_H);
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file);
+      const px = pixelsFromSource(bitmap);
+      bitmap.close();
+      return extractPalette(px, SAMPLE_W, SAMPLE_H);
+    } catch {
+      // Fallback to HTMLImageElement on iOS WebKit for HEIC or very large photos.
+    }
+  }
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("图片读取失败"));
+      el.src = objectUrl;
+    });
+    const px = pixelsFromSource(img);
+    return extractPalette(px, SAMPLE_W, SAMPLE_H);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 async function videoFrameFromFile(

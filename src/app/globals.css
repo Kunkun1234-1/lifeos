@@ -128,13 +128,22 @@
   animation: shine-sweep 3.5s ease-in-out infinite;
 }
 
+html {
+  background: var(--bg-page);
+  max-width: 100%;
+  overflow-x: clip;
+  overscroll-behavior-y: none;
+}
+
 body {
   background: var(--bg-page);
   color: var(--fg);
   font-family: var(--font-sans);
   min-height: 100vh;
   position: relative;
-  overflow-x: hidden;
+  max-width: 100%;
+  overflow-x: clip;
+  overscroll-behavior-y: none;
 }
 
 ::selection {

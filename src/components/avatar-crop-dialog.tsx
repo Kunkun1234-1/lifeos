@@ -8,11 +8,13 @@ import styles from "./avatar-crop-dialog.module.css";
 
 const VIEW = 280; // viewport px (CSS)
 const OUT = 512; // exported size px
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 3;
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Local file or same-origin URL to crop. */
+  /** Local file or image URL to crop. */
   source: { file?: File; url?: string } | null;
   onConfirm: (blob: Blob) => void;
   busy?: boolean;
@@ -22,17 +24,41 @@ type Loaded = { img: CanvasImageSource; w: number; h: number; cleanup: () => voi
 
 async function loadSource(source: NonNullable<Props["source"]>): Promise<Loaded> {
   if (source.file) {
-    const bmp = await createImageBitmap(source.file);
-    return { img: bmp, w: bmp.width, h: bmp.height, cleanup: () => bmp.close() };
+    if (typeof createImageBitmap === "function") {
+      try {
+        const bmp = await createImageBitmap(source.file);
+        return { img: bmp, w: bmp.width, h: bmp.height, cleanup: () => bmp.close() };
+      } catch {
+        // Fallback to HTMLImageElement below.
+      }
+    }
+    const objUrl = URL.createObjectURL(source.file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("图片加载失败"));
+        el.src = objUrl;
+      });
+      return { img, w: img.naturalWidth, h: img.naturalHeight, cleanup: () => URL.revokeObjectURL(objUrl) };
+    } catch (e) {
+      URL.revokeObjectURL(objUrl);
+      throw e;
+    }
   }
   const url = source.url!;
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();
+    el.crossOrigin = "anonymous";
     el.onload = () => resolve(el);
     el.onerror = () => reject(new Error("图片加载失败"));
     el.src = url;
   });
   return { img, w: img.naturalWidth, h: img.naturalHeight, cleanup: () => {} };
+}
+
+function clamp(v: number, lo: number, hi: number) {
+  return Math.min(hi, Math.max(lo, v));
 }
 
 export function AvatarCropDialog({ open, onOpenChange, source, onConfirm, busy }: Props) {
@@ -41,7 +67,13 @@ export function AvatarCropDialog({ open, onOpenChange, source, onConfirm, busy }
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const dragRef = useRef<{ px: number; py: number } | null>(null);
+  const zoomRef = useRef(1);
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<{ startDist: number; startZoom: number } | null>(null);
+
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
 
   // base scale so the image covers the viewport at zoom=1
   const base = loaded ? Math.max(VIEW / loaded.w, VIEW / loaded.h) : 1;
@@ -49,16 +81,32 @@ export function AvatarCropDialog({ open, onOpenChange, source, onConfirm, busy }
   const dw = loaded ? loaded.w * scale : 0;
   const dh = loaded ? loaded.h * scale : 0;
 
-  const clampOffset = useCallback(
-    (ox: number, oy: number) => {
-      const maxX = Math.max(0, (dw - VIEW) / 2);
-      const maxY = Math.max(0, (dh - VIEW) / 2);
-      return { x: Math.min(maxX, Math.max(-maxX, ox)), y: Math.min(maxY, Math.max(-maxY, oy)) };
+  const clampForZoom = useCallback(
+    (ox: number, oy: number, nextZoom: number) => {
+      if (!loaded) return { x: 0, y: 0 };
+      const ndw = loaded.w * base * nextZoom;
+      const ndh = loaded.h * base * nextZoom;
+      const maxX = Math.max(0, (ndw - VIEW) / 2);
+      const maxY = Math.max(0, (ndh - VIEW) / 2);
+      return { x: clamp(ox, -maxX, maxX), y: clamp(oy, -maxY, maxY) };
     },
-    [dw, dh],
+    [loaded, base],
+  );
+
+  const applyZoom = useCallback(
+    (rawZoom: number) => {
+      const nextZoom = clamp(rawZoom, MIN_ZOOM, MAX_ZOOM);
+      zoomRef.current = nextZoom;
+      setZoom(nextZoom);
+      setOffset((o) => clampForZoom(o.x, o.y, nextZoom));
+    },
+    [clampForZoom],
   );
 
   useEffect(() => {
+    const pointers = pointersRef.current;
+    pointers.clear();
+    pinchRef.current = null;
     if (!open || !source) {
       setLoaded(null);
       setPreviewUrl(null);
@@ -66,6 +114,7 @@ export function AvatarCropDialog({ open, onOpenChange, source, onConfirm, busy }
     }
     let cancelled = false;
     setError(null);
+    zoomRef.current = 1;
     setZoom(1);
     setOffset({ x: 0, y: 0 });
     let objUrl: string | null = null;
@@ -88,6 +137,8 @@ export function AvatarCropDialog({ open, onOpenChange, source, onConfirm, busy }
       });
     return () => {
       cancelled = true;
+      pointers.clear();
+      pinchRef.current = null;
       setLoaded((l) => {
         l?.cleanup();
         return null;
@@ -98,19 +149,50 @@ export function AvatarCropDialog({ open, onOpenChange, source, onConfirm, busy }
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { px: e.clientX, py: e.clientY };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    const pts = pointersRef.current;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) {
+      const [a, b] = Array.from(pts.values());
+      const dist = Math.hypot(b.x - a.x, b.y - a.y);
+      if (dist > 4) {
+        pinchRef.current = { startDist: dist, startZoom: zoomRef.current };
+      }
+    }
   };
+
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current;
-    if (!d) return;
-    const dx = e.clientX - d.px;
-    const dy = e.clientY - d.py;
-    dragRef.current = { px: e.clientX, py: e.clientY };
-    setOffset((o) => clampOffset(o.x + dx, o.y + dy));
+    const pts = pointersRef.current;
+    const prev = pts.get(e.pointerId);
+    if (!prev) return;
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pts.size === 2) {
+      const [a, b] = Array.from(pts.values());
+      const dist = Math.hypot(b.x - a.x, b.y - a.y);
+      if (!pinchRef.current && dist > 4) {
+        pinchRef.current = { startDist: dist, startZoom: zoomRef.current };
+      } else if (pinchRef.current && pinchRef.current.startDist > 4) {
+        applyZoom(pinchRef.current.startZoom * (dist / pinchRef.current.startDist));
+      }
+      return;
+    }
+
+    if (pts.size === 1) {
+      setOffset((o) => clampForZoom(o.x + dx, o.y + dy, zoomRef.current));
+    }
   };
-  const onPointerUp = () => {
-    dragRef.current = null;
+
+  const endPointer = (e: PointerEvent<HTMLDivElement>) => {
+    const pts = pointersRef.current;
+    pts.delete(e.pointerId);
+    if (pts.size < 2) {
+      pinchRef.current = null;
+    }
   };
 
   const confirm = async () => {
@@ -120,8 +202,6 @@ export function AvatarCropDialog({ open, onOpenChange, source, onConfirm, busy }
     canvas.height = OUT;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    // viewport → canvas scale factor
-    // image top-left in viewport coords
     const left = VIEW / 2 - dw / 2 + offset.x;
     const top = VIEW / 2 - dh / 2 + offset.y;
     ctx.drawImage(
@@ -172,67 +252,60 @@ export function AvatarCropDialog({ open, onOpenChange, source, onConfirm, busy }
           />
         }
       >
-          <Dialog.Title className={`${styles.title} ios-hide-mobile`}>调整头像</Dialog.Title>
-          <div
-            className={styles.viewport}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-          >
-            {previewUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={previewUrl}
-                alt=""
-                draggable={false}
-                className={styles.image}
-                style={{
-                  width: dw,
-                  height: dh,
-                  transform: `translate(${VIEW / 2 - dw / 2 + offset.x}px, ${VIEW / 2 - dh / 2 + offset.y}px)`,
-                }}
-              />
-            ) : null}
-            <div className={styles.mask} aria-hidden />
-          </div>
-          <div className={styles.zoomRow}>
-            <span className={styles.zoomLabel}>缩放</span>
-            <input
-              type="range"
-              min={100}
-              max={300}
-              value={Math.round(zoom * 100)}
-              className={styles.zoom}
-              onChange={(e) => {
-                const z = Number(e.target.value) / 100;
-                setZoom(z);
-                if (loaded) {
-                  const ndw = loaded.w * base * z;
-                  const ndh = loaded.h * base * z;
-                  setOffset((o) => ({
-                    x: Math.min(Math.max(0, (ndw - VIEW) / 2), Math.max(-Math.max(0, (ndw - VIEW) / 2), o.x)),
-                    y: Math.min(Math.max(0, (ndh - VIEW) / 2), Math.max(-Math.max(0, (ndh - VIEW) / 2), o.y)),
-                  }));
-                }
+        <Dialog.Title className={`${styles.title} ios-hide-mobile`}>调整头像</Dialog.Title>
+        <div
+          className={styles.viewport}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endPointer}
+          onPointerCancel={endPointer}
+          onLostPointerCapture={endPointer}
+        >
+          {previewUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={previewUrl}
+              alt=""
+              draggable={false}
+              className={styles.image}
+              style={{
+                width: dw,
+                height: dh,
+                transform: `translate(${VIEW / 2 - dw / 2 + offset.x}px, ${VIEW / 2 - dh / 2 + offset.y}px)`,
               }}
-              aria-label="缩放"
             />
-            <span className={styles.zoomValue}>{zoom.toFixed(2)}×</span>
-          </div>
-          {error ? <p className={styles.error}>{error}</p> : null}
-          <div className={`${styles.actions} ios-hide-mobile`}>
-            <Dialog.Close asChild>
-              <button type="button" className={styles.btn}>取消</button>
-            </Dialog.Close>
-            <button
-              type="button"
-              className={`${styles.btn} ${styles.btnPrimary}`}
-              disabled={!loaded || !!busy}
-              onClick={() => void confirm()}
-            >
-              {busy ? "上传中…" : "保存头像"}
-            </button>
-          </div>
+          ) : null}
+          <div className={styles.mask} aria-hidden />
+        </div>
+        <div className={styles.zoomRow}>
+          <span className={styles.zoomLabel}>缩放</span>
+          <input
+            type="range"
+            min={100}
+            max={300}
+            step={1}
+            value={Math.round(zoom * 100)}
+            className={styles.zoom}
+            onChange={(e) => applyZoom(Number(e.target.value) / 100)}
+            onInput={(e) => applyZoom(Number((e.target as HTMLInputElement).value) / 100)}
+            aria-label="缩放"
+          />
+          <span className={styles.zoomValue}>{zoom.toFixed(2)}×</span>
+        </div>
+        {error ? <p className={styles.error}>{error}</p> : null}
+        <div className={`${styles.actions} ios-hide-mobile`}>
+          <Dialog.Close asChild>
+            <button type="button" className={styles.btn}>取消</button>
+          </Dialog.Close>
+          <button
+            type="button"
+            className={`${styles.btn} ${styles.btnPrimary}`}
+            disabled={!loaded || !!busy}
+            onClick={() => void confirm()}
+          >
+            {busy ? "上传中…" : "保存头像"}
+          </button>
+        </div>
       </SheetContent>
     </Sheet>
   );

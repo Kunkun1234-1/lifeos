@@ -14,7 +14,8 @@ const config: CapacitorConfig = {
         errorPath: "offline.html",
       },
   ios: {
-    contentInset: "automatic",
+    contentInset: "never",
+    backgroundColor: "#f5f6ee",
   },
 };
 

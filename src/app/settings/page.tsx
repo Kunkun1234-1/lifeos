@@ -268,7 +268,11 @@ export default function SettingsPage() {
   const avatarSameOrigin = (() => {
     if (!avatarUrl || typeof window === "undefined") return false;
     try {
-      return new URL(avatarUrl, window.location.href).origin === window.location.origin;
+      const parsed = new URL(avatarUrl, window.location.href);
+      return (
+        parsed.origin === window.location.origin ||
+        parsed.hostname.endsWith(".public.blob.vercel-storage.com")
+      );
     } catch {
       return false;
     }

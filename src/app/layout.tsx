@@ -21,7 +21,15 @@ export const metadata: Metadata = {
     "Game Life — personal life management system (PARA + GTD + OKR + gamified).",
 };
 
-export const viewport: Viewport = { themeColor: "#f7f7ed", interactiveWidget: "resizes-content", viewportFit: "cover" };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  themeColor: "#f7f7ed",
+  interactiveWidget: "resizes-content",
+  viewportFit: "cover",
+};
 
 export default function RootLayout({
   children,
