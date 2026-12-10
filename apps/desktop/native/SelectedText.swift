@@ -10,42 +10,168 @@ func emitJSON(_ payload: [String: Any]) {
     }
 }
 
-func readSelectedText() -> [String: Any] {
-    guard AXIsProcessTrusted() else { return ["status": "permission-required"] }
+let nonTextRoles: Set<String> = [
+    kAXWindowRole as String,
+    kAXButtonRole as String,
+    kAXScrollBarRole as String,
+    kAXSliderRole as String,
+    kAXSplitterRole as String,
+    kAXToolbarRole as String,
+    kAXTabGroupRole as String,
+    kAXMenuBarRole as String,
+    kAXMenuRole as String,
+    kAXMenuItemRole as String,
+    kAXPopUpButtonRole as String,
+    kAXCheckBoxRole as String,
+    kAXRadioButtonRole as String,
+]
+
+func enableEnhancedUIForFrontmostApp() {
+    guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
+    let appEl = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(appEl, 0.4)
+    AXUIElementSetAttributeValue(appEl, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+}
+
+func readViaAccessibility() -> (status: String, text: String?, blockCopyFallback: Bool) {
+    guard AXIsProcessTrusted() else { return ("permission-required", nil, true) }
+    enableEnhancedUIForFrontmostApp()
+
     let system = AXUIElementCreateSystemWide()
-    AXUIElementSetMessagingTimeout(system, 1.2)
+    AXUIElementSetMessagingTimeout(system, 0.8)
     var value: CFTypeRef?
     guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &value) == .success,
           let focused = value, CFGetTypeID(focused) == AXUIElementGetTypeID() else {
-        return ["status": "no-selection"]
+        return ("no-selection", nil, false)
     }
     let element = focused as! AXUIElement
-    AXUIElementSetMessagingTimeout(element, 1.2)
-    var roleValue: CFTypeRef?
-    AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &roleValue)
-    if roleValue as? String == kAXSecureTextFieldSubrole {
-        return ["status": "protected-field"]
+    AXUIElementSetMessagingTimeout(element, 0.8)
+
+    var subroleVal: CFTypeRef?
+    AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subroleVal)
+    if subroleVal as? String == kAXSecureTextFieldSubrole {
+        return ("protected-field", nil, true)
     }
+
+    var roleVal: CFTypeRef?
+    AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &roleVal)
+    let roleStr = roleVal as? String ?? ""
+    if nonTextRoles.contains(roleStr) {
+        return ("no-selection", nil, true)
+    }
+
+    // 1. Direct AXSelectedText
     var textValue: CFTypeRef?
-    guard AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &textValue) == .success,
-          let raw = textValue as? String else {
-        return ["status": "no-selection"]
+    if AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &textValue) == .success,
+       let raw = textValue as? String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            return ("ok", trimmed, false)
+        }
     }
-    let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !text.isEmpty else { return ["status": "no-selection"] }
-    guard text.utf16.count <= 12000 else { return ["status": "too-long"] }
-    return ["status": "ok", "text": text]
+
+    // 2. Fallback: AXSelectedTextRange + AXStringForRange (Safari / WebKit / TextView)
+    var rangeValue: CFTypeRef?
+    if AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeValue) == .success,
+       let rangeRef = rangeValue {
+        var rangedString: CFTypeRef?
+        if AXUIElementCopyParameterizedAttributeValue(
+            element,
+            kAXStringForRangeParameterizedAttribute as CFString,
+            rangeRef,
+            &rangedString
+        ) == .success,
+           let raw = rangedString as? String {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                return ("ok", trimmed, false)
+            }
+        }
+    }
+
+    return ("no-selection", nil, false)
+}
+
+// Snapshot pasteboard items, trigger Cmd+C to read selection from Chromium/Electron/PDF apps,
+// and immediately restore the user's original clipboard untouched.
+func readViaSilentCopy() -> String? {
+    let pb = NSPasteboard.general
+    let savedItems: [[(NSPasteboard.PasteboardType, Data)]] = (pb.pasteboardItems ?? []).map { item in
+        item.types.compactMap { type in
+            guard let data = item.data(forType: type) else { return nil }
+            return (type, data)
+        }
+    }
+    let beforeCount = pb.changeCount
+
+    guard let source = CGEventSource(stateID: .hidSystemState),
+          let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 8, keyDown: true),
+          let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 8, keyDown: false) else {
+        return nil
+    }
+    keyDown.flags = .maskCommand
+    keyUp.flags = .maskCommand
+    keyDown.post(tap: .cghidEventTap)
+    keyUp.post(tap: .cghidEventTap)
+
+    var copied: String? = nil
+    for _ in 0..<8 {
+        usleep(18_000) // 18ms * 8 = up to 144ms
+        if pb.changeCount != beforeCount {
+            if let str = pb.string(forType: .string) {
+                let trimmed = str.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    copied = trimmed
+                }
+            }
+            break
+        }
+    }
+
+    if pb.changeCount != beforeCount {
+        // Restore user's original clipboard immediately so Cmd+C leaves zero trace.
+        pb.clearContents()
+        if !savedItems.isEmpty {
+            let restored: [NSPasteboardItem] = savedItems.map { pairs in
+                let item = NSPasteboardItem()
+                for (type, data) in pairs {
+                    item.setData(data, forType: type)
+                }
+                return item
+            }
+            pb.writeObjects(restored)
+        }
+    }
+
+    return copied
+}
+
+func readSelectedText(allowCopyFallback: Bool) -> [String: Any] {
+    let ax = readViaAccessibility()
+    if ax.status == "permission-required" || ax.status == "protected-field" {
+        return ["status": ax.status]
+    }
+    if ax.status == "ok", let text = ax.text {
+        guard text.utf16.count <= 12000 else { return ["status": "too-long"] }
+        return ["status": "ok", "text": text]
+    }
+    if allowCopyFallback && !ax.blockCopyFallback {
+        if let copied = readViaSilentCopy() {
+            guard copied.utf16.count <= 12000 else { return ["status": "too-long"] }
+            return ["status": "ok", "text": copied]
+        }
+    }
+    return ["status": "no-selection"]
 }
 
 func isMeaningfulSelection(_ text: String) -> Bool {
     if text.count < 2 || text.utf16.count > 2500 { return false }
-    // Require at least one letter (Latin/CJK/etc.) so pure numbers/symbols don't pop a bubble.
     return text.unicodeScalars.contains { CharacterSet.letters.contains($0) }
 }
 
 let args = CommandLine.arguments
 if !args.contains("--watch") {
-    emitJSON(readSelectedText())
+    emitJSON(readSelectedText(allowCopyFallback: true))
     exit(0)
 }
 
@@ -68,7 +194,11 @@ let selfBundleIds: Set<String> = [
     "com.github.Electron",
 ]
 
-let downMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { _ in
+let downMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { event in
+    if !event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
+        mouseDownPoint = nil
+        return
+    }
     mouseDownPoint = NSEvent.mouseLocation
     pendingWork?.cancel()
     pendingWork = nil
@@ -84,7 +214,9 @@ let upMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { ev
     }
     mouseDownPoint = nil
 
-    // Trigger only on real text drag-selection or double/triple-click word/line selection.
+    if !event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
+        return
+    }
     guard dragged || event.clickCount >= 2 else { return }
 
     pendingWork?.cancel()
@@ -93,7 +225,7 @@ let upMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { ev
            selfBundleIds.contains(frontId) {
             return
         }
-        let result = readSelectedText()
+        let result = readSelectedText(allowCopyFallback: true)
         guard result["status"] as? String == "ok",
               let text = result["text"] as? String,
               isMeaningfulSelection(text) else {
@@ -108,12 +240,11 @@ let upMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { ev
         emitJSON(["event": "selection", "text": text])
     }
     pendingWork = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: work)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.10, execute: work)
 }
 
 emitJSON(["event": "ready"])
 
-// Exit cleanly if parent Electron process closes stdin.
 DispatchQueue.global(qos: .background).async {
     while true {
         var byte: UInt8 = 0

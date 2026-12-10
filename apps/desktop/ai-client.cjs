@@ -77,13 +77,26 @@ async function requestCompletion({ key, model = DEFAULT_MODEL, request, signal, 
   }
 
   try {
-    const response = await fetchImpl(ENDPOINT, {
+    let activeModel = model;
+    let response = await fetchImpl(ENDPOINT, {
       method: 'POST',
       redirect: 'error',
       signal: combined,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
       body: JSON.stringify(payload),
     });
+    // Gracefully fallback legacy saved models (deepseek-flash / deepseek-v4-pro) to deepseek-chat if rejected by official API.
+    if (!response.ok && (response.status === 400 || response.status === 404) && (activeModel === 'deepseek-flash' || activeModel === 'deepseek-v4-pro')) {
+      activeModel = 'deepseek-chat';
+      const fallbackPayload = { ...payload, model: activeModel, temperature: normalized.mode === 'translate' ? 0.2 : 0.6 };
+      response = await fetchImpl(ENDPOINT, {
+        method: 'POST',
+        redirect: 'error',
+        signal: combined,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+        body: JSON.stringify(fallbackPayload),
+      });
+    }
     if (!response.ok) throw new Error(statusError(response.status));
     if (!response.body) throw new Error('服务未返回内容，请重试。');
     reader = response.body.getReader();
