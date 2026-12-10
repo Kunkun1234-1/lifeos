@@ -590,7 +590,15 @@ if (!app.requestSingleInstanceLock()) {
 
     // A monochrome template icon remains visible in light and dark macOS menu bars.
     const icon = nativeImage.createFromPath(path.join(__dirname, 'tray.png'));
-    ai = createDesktopAI({ bounds: () => settingsBounds(win.getBounds(), currentArea(), { width: 340, height: 400 }) });
+    ai = createDesktopAI({
+      bounds: () => settingsBounds(win.getBounds(), currentArea(), { width: 420, height: 540 }),
+      onActivity: phase => {
+        if (!win || win.isDestroyed()) return;
+        if (phase === 'thinking') win.webContents.send('pet:command', 'ai-thinking');
+        else if (phase === 'done') win.webContents.send('pet:command', 'ai-done');
+        else win.webContents.send('pet:command', 'ai-idle');
+      },
+    });
     icon.setTemplateImage(true);
     tray = new Tray(icon);
     tray.setToolTip('LifeOS');

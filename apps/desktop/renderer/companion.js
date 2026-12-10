@@ -17,8 +17,9 @@ const states={
  reward:{label:'完成一件事',detail:'轻轻雀跃一下，今天又前进了一点。',duration:4.5},
  dog:{label:'小狗撒娇',detail:'小狗轻轻探身，尾巴摇一摇。',duration:4},
 };
-let mode='idle',elapsed=0,time=0,paused=false,last=0,assets={},ready=false,auto=false;
+let mode='idle',returnMode='idle',elapsed=0,time=0,paused=false,last=0,assets={},ready=false,auto=false;
 let strength=1,autoElapsed=0,timerLastPaint=0,needsRender=true;
+let gazeSmoothX=0,gazeSmoothY=0;
 const timerKey='lifeos.desktop-companion.timer.v1';
 let savedTimer=null;
 try{savedTimer=JSON.parse(localStorage.getItem(timerKey)||'null');}catch{}
@@ -134,6 +135,11 @@ let clockAnchor = null;
 const CROSSFADE = .38;
 function play(next) {
  if (!Object.hasOwn(states, next)) return;
+ if (states[next].duration && !states[mode].duration) {
+  returnMode = mode;
+ } else if (!states[next].duration) {
+  returnMode = next;
+ }
  if (rigReady && RIG_MODES.has(mode) && RIG_MODES.has(next)) {
   // Same rig on both sides: blend poses instead of crossfading pixels.
   poseFromBoy = lastBoyPose; poseFromDog = lastDogPose; poseBlendStart = time;
@@ -287,82 +293,65 @@ const solveRot = (dx, dy, fx) => {
  const r1 = a - th, r2 = -a - th;
  return Math.abs(r1) < Math.abs(r2) ? r1 : r2;
 };
-// Stroll rig poses. Offsets are in source pixels: the walker art is 1.8x the
-// old 257x400 logical space the walk cycle maths was written in.
+// Stroll rig poses: scale stride & foot lift by pose.speed so slowing down
+// and turning around brings both feet cleanly back to neutral without splits.
 function walkerPose(pose) {
  const beat = pose.steps * Math.PI;
- const swing = Math.sin(beat) * pose.speed * strength;
- const lift = pose.speed * strength;
- const settle = 3.6 * (1 - Math.cos(beat * 2)) * lift;
- // Stance/swing cycle: during the stance fraction of each step the planted
- // foot's offset shrinks at exactly the body's travel rate (one step = 65
- // canvas px = 102 src px at ratio .637), so the foot doesn't skate.
- // During the swing fraction it arcs forward to the next plant point.
+ const moveAmp = Math.max(0, Math.min(1, pose.speed)) * strength;
+ const swing = Math.sin(beat) * moveAmp;
+ const settle = 2.8 * (1 - Math.cos(beat * 2)) * moveAmp;
  const STEP = 65 / .637;
- // The planted foot's world x is position + dx*cos(r) - dy*sin(r); solveRot
- // puts the contact exactly at the wanted offset fx (zero slip in stance).
  const legCycle = (ph, dx, dy) => {
   const u = ph - Math.floor(ph);
   let fx, fy;
-  if (u < .6) { fx = 42 - STEP * u; fy = 0; }          // planted: cancels travel
+  if (u < .6) { fx = 34 - STEP * .82 * u; fy = 0; }
   else { const q = (u - .6) / .4, q2 = q * q, q3 = q2 * q;
-   // Hermite swing: position −20→42 with slope −STEP at BOTH ends, so the
-   // foot touches down and lifts off already moving at ground speed — a
-   // near-ground foot then has zero world slip, like real gait.
-   fx = (42 - STEP * .6) * (2 * q3 - 3 * q2 + 1) - STEP * .4 * (q3 - 2 * q2 + q) + 42 * (-2 * q3 + 3 * q2) - STEP * .4 * (q3 - q2);
-   fy = 26 * Math.sin(Math.PI * Math.max(0, Math.min((q - .1) / .8, 1))); }
-  return [solveRot(dx, dy, fx) * strength, fy * strength];
+   const startFx = 34 - STEP * .82 * .6;
+   fx = startFx * (2 * q3 - 3 * q2 + 1) - STEP * .32 * (q3 - 2 * q2 + q) + 34 * (-2 * q3 + 3 * q2) - STEP * .32 * (q3 - q2);
+   fy = 20 * Math.sin(Math.PI * Math.max(0, Math.min((q - .08) / .84, 1))); }
+  return [solveRot(dx, dy, fx) * moveAmp, fy * moveAmp];
  };
  const [rNear, fNear] = legCycle(pose.steps, 84, 157), [rFar, fFar] = legCycle(pose.steps + .5, -61, 155);
- const lyFar = -(settle + fFar), lyNear = -(settle + fNear + 2);
- // Ground constraint: the lower foot's lowest point stays on the ground line
- // (src y 720). Foot bottoms measured from the leg part bitmaps relative to
- // their hip pivots (202,562)/(239,562).
+ const lyFar = -(settle + fFar), lyNear = -(settle + fNear + 1.5 * moveAmp);
  const fy = (rot, ly, dx, dy) => 562 + dx * Math.sin(rot) + dy * Math.cos(rot) + ly;
  const low = Math.max(fy(rFar, lyFar, -61, 155), fy(rNear, lyNear, 84, 157));
- const sink = Math.max(-10, Math.min(10, 720 - low));
+ const sink = Math.max(-8, Math.min(8, 720 - low));
  const P = {};
- P.torso = {y: settle + sink, rot: .009 * swing};
+ P.torso = {y: settle + sink, rot: .012 * swing};
  P.legFar = {rot: rFar, y: lyFar};
  P.legNear = {rot: rNear, y: lyNear};
- P.armFar = {rot: .22 * swing, y: -settle * .5};
- P.armNear = {rot: -.22 * swing, y: -settle * .5};
- P.head = {y: -3.6 * lift * Math.sin(beat - .45), rot: .012 * swing};
+ P.armFar = {rot: .24 * swing, y: -settle * .4};
+ P.armNear = {rot: -.24 * swing, y: -settle * .4};
+ P.head = {y: -2.6 * moveAmp * Math.sin(beat - .45), rot: .018 * swing};
  return P;
 }
 function trotDogPose(pose) {
- const phase = pose.steps * Math.PI * 1.5;
- const swing = Math.sin(phase) * pose.speed * strength;
- const lift = pose.speed * strength;
+ const phase = pose.steps * Math.PI * 1.4;
+ const moveAmp = Math.max(0, Math.min(1, pose.speed)) * strength;
+ const swing = Math.sin(phase) * moveAmp;
  const P = {};
- P.body = {rot: swing * .02, y: -8 * Math.sin(phase) ** 2 * lift};
- P.head = {rot: swing * .045, y: -5 * Math.abs(Math.sin(phase - .3)) * lift};
- P.earL = {rot: .18 * Math.sin(phase - .7) * lift};
- P.earR = {rot: -.18 * Math.sin(phase - .7) * lift};
- P.tail = {rot: (.2 * Math.sin(phase * 1.2 - .4) + .05 * Math.sin(time * 1.4)) * lift};
- // Same stance/swing cycle as the walker (one step = 65 canvas px = 170 src
- // px at ratio .383): the planted foot cancels the body's travel exactly.
- // Leg cycles run at 1.5x the body step, so each leg cycle spans STEP/1.5
- // src px of travel and the planted foot cancels that.
- const STEP = 65 / .383, CADENCE = 1.5, LEG_TRAVEL = STEP / CADENCE;
+ P.body = {rot: swing * .018, y: -5.5 * Math.sin(phase) ** 2 * moveAmp};
+ P.head = {rot: swing * .035, y: -3.5 * Math.abs(Math.sin(phase - .3)) * moveAmp};
+ P.earL = {rot: .14 * Math.sin(phase - .65) * moveAmp};
+ P.earR = {rot: -.14 * Math.sin(phase - .65) * moveAmp};
+ P.tail = {rot: (.22 * Math.sin(phase * 1.2 - .4) + .06 * Math.sin(time * 2.2)) * Math.max(moveAmp, .35 * strength)};
+ const STEP = 65 / .383, CADENCE = 1.4, LEG_TRAVEL = STEP / CADENCE;
  const legCycle = (ph, dx, dy, liftAmp) => {
   const u = ph - Math.floor(ph);
   let fx, fy;
-  if (u < .6) { fx = 45 - LEG_TRAVEL * u; fy = 0; }
+  if (u < .6) { fx = 36 - LEG_TRAVEL * .8 * u; fy = 0; }
   else { const q = (u - .6) / .4;
    const q2 = q * q, q3 = q2 * q;
-   fx = (45 - LEG_TRAVEL * .6) * (2 * q3 - 3 * q2 + 1) - LEG_TRAVEL * .4 * (q3 - 2 * q2 + q) + 45 * (-2 * q3 + 3 * q2) - LEG_TRAVEL * .4 * (q3 - q2);
-   fy = liftAmp * Math.sin(Math.PI * Math.max(0, Math.min((q - .1) / .8, 1))); }
-  return [solveRot(dx, dy, fx) * strength, fy * strength];
+   const startFx = 36 - LEG_TRAVEL * .8 * .6;
+   fx = startFx * (2 * q3 - 3 * q2 + 1) - LEG_TRAVEL * .32 * (q3 - 2 * q2 + q) + 36 * (-2 * q3 + 3 * q2) - LEG_TRAVEL * .32 * (q3 - q2);
+   fy = liftAmp * Math.sin(Math.PI * Math.max(0, Math.min((q - .08) / .84, 1))); }
+  return [solveRot(dx, dy, fx) * moveAmp, fy * moveAmp];
  };
- // Trot cadence: 1.5 leg cycles per body step (was steps*PI*1.5 rad).
- const [rFront, fFront] = legCycle(pose.steps * 1.5, 61, 101, 30), [rBack, fBack] = legCycle(pose.steps * 1.5 + .5, 53, 106, 50);
- const lyFront = -fFront + 10, lyBack = -fBack;
- // Same ground constraint as the walker: lowest foot on the ground (y 522),
- // foot offsets measured from the leg bitmaps relative to their pivots.
+ const [rFront, fFront] = legCycle(pose.steps * CADENCE, 61, 101, 22), [rBack, fBack] = legCycle(pose.steps * CADENCE + .5, 53, 106, 34);
+ const lyFront = -fFront + 6 * moveAmp, lyBack = -fBack;
  const fy = (rot, ly, py, dx, dy) => py + dx * Math.sin(rot) + dy * Math.cos(rot) + ly;
  const low = Math.max(fy(rFront, lyFront, 365, 61, 101), fy(rBack, lyBack, 400, 53, 106));
- const sink = Math.max(-6, Math.min(6, 522 - low));
+ const sink = Math.max(-5, Math.min(5, 522 - low));
  P.body.y += sink;
  P.legFront = {rot: rFront, y: lyFront};
  P.legBack = {rot: rBack, y: lyBack};
@@ -372,54 +361,35 @@ function trotDogPose(pose) {
 function drawStroll() {
  const boy = walkAt(elapsed, .16);
  const dog = walkAt(elapsed);
- const dogArt = assets['trotting-dog'];
- placeClock(510 + dog.position, 558 - 220 * dogArt.h / dogArt.w - 34);
- // Turn = squash-flip, not the ghosted transition frames: the side rig squashes
- // to a sliver with a hop, the sheet's clean front frame pops in, then the rig
- // un-squashes already mirrored. Frames 0/8/16 are the only clean cells
- // (~2.5% semi-alpha vs ~20% on the ghosted frames), so frame 8 is the front.
- function facing(pose, center, turnSheet, paint) {
+ // Keep the wooden clock calmly anchored at the upper-right instead of
+ // sliding back and forth on top of the trotting dog.
+ placeClock(781, 541 - 310 * assets.dog.h / assets.dog.w - 24);
+ // Smooth scale-matched turnaround: squash the rigged character gently into a
+ // clean pivot turn with a tiny hop (no mismatched raw turn-sheet size pop).
+ function facing(pose, center, paint) {
   ctx.save();
   ctx.translate(center + pose.position, 0);
   const turned = pose.turn > .5;
   if (pose.turn > 0 && pose.turn < 1) {
    const progress = pose.direction > 0 ? pose.turn : 1 - pose.turn;
-   if (progress < .42) {
-    const q = progress / .42;
-    ctx.save();
-    ctx.translate(0, -6 * Math.sin(q * Math.PI));
-    ctx.scale(pose.direction * (1 - .5 * easeMotion(q, 0, 1)), 1);
-    paint();
-    ctx.restore();
-   } else if (progress < .62) {
-    const q = (progress - .42) / .2;
-    const sheet = assets[turnSheet].im;
-    const width = sheet.width / 9, height = sheet.height / 2;
-    ctx.save();
-    ctx.scale(.5 + .5 * easeMotion(q, 0, 1), 1 + .06 * Math.sin(q * Math.PI));
-    ctx.translate(0, -6 * Math.sin(q * Math.PI));
-    ctx.drawImage(sheet, 8 * width, 0, width, height, -width / 2, 40, width, height);
-    ctx.restore();
-   } else {
-    const q = (progress - .62) / .38;
-    ctx.save();
-    ctx.translate(0, -4 * Math.sin(q * Math.PI));
-    ctx.scale(-pose.direction * (.5 + .5 * easeMotion(q, 0, 1)), 1);
-    paint();
-    ctx.restore();
-   }
+   const hop = -5 * Math.sin(progress * Math.PI);
+   const flipScale = Math.cos(progress * Math.PI);
+   const clampedScale = Math.sign(flipScale || (turned ? -1 : 1)) * Math.max(.18, Math.abs(flipScale));
+   ctx.translate(0, hop);
+   ctx.scale(pose.direction * clampedScale, 1 + .02 * Math.sin(progress * Math.PI));
+   paint();
   } else {
    ctx.scale(turned ? -pose.direction : pose.direction, 1);
    paint();
   }
   ctx.restore();
  }
- facing(boy, 212.5, 'turn-walker', () => {
+ facing(boy, 212.5, () => {
   if (rigReady) rig.draw(ctx, 'walker', walkerPose(boy),
    {x: -147.5, bottom: 540, width: 295, basis: rig.chars.walker.bounds});
   else draw('walker', -147.5, 540, 295);
  });
- facing(dog, 510, 'turn-dog', () => {
+ facing(dog, 510, () => {
   if (rigReady) rig.draw(ctx, 'trotDog', trotDogPose(dog),
    {x: -110, bottom: 558, width: 220, basis: rig.chars.trotDog.bounds});
   else draw('trotting-dog', -110, 558, 220);
@@ -449,13 +419,13 @@ function keyPress(hand){
  for(const k of keyTimes){if(k.hand!==hand)continue;const d=local-k.t;if(d>=0&&d<.18){const v=Math.sin(Math.PI*d/.18);if(v>m)m=v;}}
  return m;
 }
-// Keystroke travel in source px: a small lift off the key, then a fast strike
-// and rebound. ~24 src px reads as a real press at the default window size.
+// Light, crisp keystroke travel in source px: subtle lift and tap so hands stay
+// naturally on the keyboard instead of plunging 24px below the desk.
 function pressY(hand){
  let y=0;const local=time%KEY_PERIOD;
  for(const k of keyTimes){if(k.hand!==hand)continue;const d=local-k.t;
-  if(d<0||d>=.22)continue;
-  const v=d<.05?-7*(d/.05):d<.13?-7+31*((d-.05)/.08):24*(1-(d-.13)/.09);
+  if(d<0||d>=.20)continue;
+  const v=d<.05?-3.5*(d/.05):d<.12?-3.5+10.5*((d-.05)/.07):7*(1-(d-.12)/.08);
   if(Math.abs(v)>Math.abs(y))y=v;
  }
  return y;
@@ -468,72 +438,74 @@ function blinkAmt(t){
  return m;
 }
 function boyPose(amp,intro){
- const breathe=Math.sin(time*.95)*amp;
- const boyPoke=poke(pokeBoyAt),boySquash=1-.035*boyPoke;
+ const breathe=Math.sin(time*1.05)*amp;
+ const boyPoke=poke(pokeBoyAt),boySquash=1-.022*boyPoke;
  let closed=blinkAmt(time);
- let [gx,gy]=gazeTarget();
- const P={body:{sy:(1+breathe*.004)*boySquash,y:3*boyPoke}};
- let headRot=Math.sin(time*.45)*.005*amp,headY=-breathe*1.5;
+ let gx=gazeSmoothX,gy=gazeSmoothY;
+ const P={body:{sy:(1+breathe*.0035)*boySquash,y:2*boyPoke}};
+ // Alive, gentle idle head sway + breathing bob
+ let headRot=Math.sin(time*.58)*.016*amp+Math.sin(time*1.12+.7)*.006*amp;
+ let headY=-breathe*1.8;
  if(mode==='typing'){
-  const nod=motionGesture(time%6.7,4.2,4.45,4.9,5.3);
-  headRot+=nod*.02*amp;headY+=nod*14*amp;
-  if(!pointer){gx=1.5;gy=1.5;}
-  P.handL={rot:-.02-.09*keyPress(0)*amp,y:pressY(0)*amp};
-  P.handR={rot:.02+.09*keyPress(1)*amp,y:pressY(1)*amp};
+  const nod=motionGesture(time%7.4,4.4,4.9,5.5,6.2);
+  headRot+=Math.sin(time*1.6)*.01*amp+nod*.018*amp;
+  headY+=nod*4.5*amp;
+  if(!pointer){gx=1.6;gy=1.8;}
+  P.handL={rot:-.015-.055*keyPress(0)*amp,y:pressY(0)*amp};
+  P.handR={rot:.015+.055*keyPress(1)*amp,y:pressY(1)*amp};
  }
  if(mode==='music'){
-  const beat=Math.sin(time*10.47);
-  P.body.rot=Math.sin((time-.3)*10.47)*.008*amp;
-  headRot+=beat*.065*amp;headY-=8*Math.abs(Math.sin(time*5.24))*amp;
-  closed=Math.max(closed,motionGesture(time%9.7,4,4.15,5.6,5.8));
+  // Relaxed lo-fi sway (~65 BPM) with soft head lag instead of frantic headbanging.
+  const beat=Math.sin(time*3.4);
+  const lag=Math.sin(time*3.4-.42);
+  P.body.rot=beat*.012*amp;
+  headRot+=lag*.052*amp;
+  headY-=3.2*(1-Math.cos(time*6.8))*amp;
+  closed=Math.max(closed,motionGesture(time%10.5,4.2,4.6,6.1,6.5));
  }
  if(mode==='sleep'){
   closed=1;
-  headRot+=.05*intro;headY+=14*intro;
-  P.body.sy=(1+Math.sin(time*.65)*.006*amp)*boySquash;
-  const jerk=motionGesture(time%8.3,6.9,7.05,7.5,7.9);
-  headRot-=.045*jerk*intro;headY-=13*jerk*intro;
+  // Peaceful slow breathing + gentle sleepy head dip (no jarring upward jerk).
+  const slowBreath=Math.sin(time*.72);
+  headRot+=.038*intro+Math.sin(time*.72-.4)*.014*amp;
+  headY+=7.5*intro-slowBreath*2.2*amp;
+  P.body.sy=(1+slowBreath*.005*amp)*boySquash;
  }
  if(mode==='wave'){
-  const antic=motionGesture(elapsed,0,.05,.12,.35);
-  const up=easeMotion(elapsed,.12,.6),down=easeMotion(elapsed,3.5,3.95);
-  const raise=up-down,w=motionGesture(elapsed,.6,.68,3.3,3.45);
-  const wrist=Math.sin((elapsed-.6)*6.98)*w*strength;
-  const armRot=.95-1.1*up+1.1*down-.09*wrist;
-  // Hard swap: semi-alpha arms ghost against each other, and rotations above
-  // ~.2 swing the hand across the face. The raised arm only appears once it
-  // has rotated clear of the head; handL lifts off the keys until the cut.
-  const raised=raise>0&&armRot<.2?1:0;
-  const lift=raise>0?Math.min(up/.6,1):0;
-  P.body.rot=-.03*antic*strength;
+  const antic=motionGesture(elapsed,0,.08,.16,.36);
+  const up=easeMotion(elapsed,.14,.55),down=easeMotion(elapsed,3.45,3.95);
+  const raise=up-down,w=motionGesture(elapsed,.55,.68,3.25,3.45);
+  const wrist=Math.sin((elapsed-.55)*6.2)*w*strength;
+  const armRot=.72-.85*up+.85*down-.08*wrist;
+  const raised=raise>0&&armRot<.18?1:0;
+  const lift=raise>0?Math.min(up/.55,1):0;
+  P.body.rot=-.018*antic*strength;
   P.armRaised={alpha:raised,rot:armRot};
-  P.handRaised={alpha:raised,rot:.31*wrist};
+  P.handRaised={alpha:raised,rot:.26*wrist};
   P.sleeveWave={alpha:raised};
-  P.handL={alpha:1-raised,y:-22*lift*(1-raised),rot:-.1*lift*(1-raised)};
+  P.handL={alpha:1-raised,y:-14*lift*(1-raised),rot:-.08*lift*(1-raised)};
   P.boyRim={alpha:1-raised};
-  headRot-=.05*raised;gx=-1;gy=-1;
+  headRot-=.04*raised-.012*wrist;headY-=3*raised;gx=-.8;gy=-.8;
  }
  if(mode==='reward'){
-  const crouch=motionGesture(elapsed,.12,.43,.48,.70);
-  const jump=motionGesture(elapsed,.48,.78,.81,1.14);
-  const land=motionGesture(elapsed,1.04,1.22,1.26,1.61);
-  const pump=motionGesture(elapsed,.55,.7,1.25,1.5);
-  // Hard swap like the wave; reuse the raised-hand pose with a small pump
-  // oscillation (rot -.9 rendered as a handless beige block). The body part
-  // contains the laptop, so the jump is expressed with head and squash only.
-  const raised=pump>.15?1:0;
-  P.body.sy=(1-.05*crouch+.045*jump-.035*land)*boySquash;
-  P.body.y=-2*jump*strength+3*boyPoke;
-  P.armRaised={alpha:raised,rot:-.12-.1*Math.sin(elapsed*9)*raised};
-  P.handRaised={alpha:raised,rot:.2*Math.sin(elapsed*9+1)*raised};
+  const bounce1=motionGesture(elapsed,.18,.42,.56,.88);
+  const bounce2=motionGesture(elapsed,.92,1.12,1.24,1.56);
+  const cheer=motionGesture(elapsed,.35,.55,2.6,3.1);
+  const raised=cheer>.2?1:0;
+  // Keep the laptop/body solid (no rubbery vertical squash); express joy in head + raised arm.
+  P.body.sy=(1+.008*(bounce1+bounce2)*strength)*boySquash;
+  P.body.y=2*boyPoke;
+  P.armRaised={alpha:raised,rot:-.10-.08*Math.sin(elapsed*7.5)*raised};
+  P.handRaised={alpha:raised,rot:.22*Math.sin(elapsed*7.5+.8)*raised};
   P.sleeveWave={alpha:raised};
-  P.handL={alpha:1-raised,y:-16*pump*(1-raised)};
+  P.handL={alpha:1-raised,y:-10*cheer*(1-raised)};
   P.boyRim={alpha:1-raised};
-  headRot-=.045*jump;headY-=14*jump;gy=-2;
+  headRot-=.038*bounce1+.028*bounce2;
+  headY-=7.5*bounce1+5*bounce2;gy=-1.5;
  }
  if(mode==='dog'){
   const env=Math.sin(Math.PI*Math.min(elapsed/states.dog.duration,1))**2;
-  headRot+=.025*env*strength;if(!pointer){gx=3;gy=0;}
+  headRot+=.038*env*strength;headY+=1.5*env*strength;if(!pointer){gx=3.2;gy=.5;}
  }
  P.head={rot:headRot,y:headY};
  const eyeAlpha=closed>.5?0:1;
@@ -543,12 +515,12 @@ function boyPose(amp,intro){
  return P;
 }
 // Gaming: the pad steers in irregular bursts, hands mash small dips, the body
-// and head lean after it, and a "win" bounce lands about every 6 s.
+// and head lean after it, and a gentle "win" bounce lands about every 6 s.
 function gamerPose(amp){
  const breathe=Math.sin(time*.95)*amp;
- const boyPoke=poke(pokeBoyAt),boySquash=1-.035*boyPoke;
+ const boyPoke=poke(pokeBoyAt),boySquash=1-.022*boyPoke;
  const closed=blinkAmt(time);
- let [gx,gy]=gazeTarget();
+ const gx=gazeSmoothX,gy=gazeSmoothY;
  const sequence=elapsed%4.4;
  const steer=motionGesture(sequence,0,.85,1.8,2.7);
  const steerLag=motionGesture((sequence-.3+4.4)%4.4,0,.85,1.8,2.7);
@@ -557,11 +529,9 @@ function gamerPose(amp){
  const mash=left+right;
  const win=motionGesture(elapsed%6.2,5.5,5.68,5.92,6.1);
  const P={};
- // The body part contains the laptop/desk items, so the win bounce lives in
- // the head and the pad; the body only squashes.
- P.body={rot:-.012*steerLag*strength,sy:(1+breathe*.004)*boySquash-.06*win,y:3*boyPoke-2*win*strength};
- P.pad={rot:(.105*steer+.03*Math.sin(time*2.9))*strength,y:3*mash*strength-14*win};
- P.head={rot:.07*steerLag*strength+Math.sin(time*.45)*.005*amp-.05*win,y:-breathe*1.5-14*win*strength};
+ P.body={rot:-.012*steerLag*strength,sy:(1+breathe*.004)*boySquash-.015*win,y:2*boyPoke-1.5*win*strength};
+ P.pad={rot:(.09*steer+.025*Math.sin(time*2.9))*strength,y:2.5*mash*strength-8*win};
+ P.head={rot:.055*steerLag*strength+Math.sin(time*.55)*.01*amp-.04*win,y:-breathe*1.5-7*win*strength};
  const eyeAlpha=closed>.5?0:1;
  P.eyeL={x:gx,y:gy,sy:1-.9*closed,alpha:eyeAlpha};
  P.eyeR={x:gx,y:gy,sy:1-.9*closed,alpha:eyeAlpha};
@@ -588,31 +558,39 @@ function stretchPose(amp){
 }
 function dogPose(amp,intro){
  const dogBreathe=Math.sin(time*1.25+1.3)*amp;
- const dogPoke=poke(pokeDogAt),dogSquash=1-.035*dogPoke;
- const P={body:{sy:(1+dogBreathe*.004)*dogSquash,y:3*dogPoke}};
+ const dogPoke=poke(pokeDogAt),dogSquash=1-.024*dogPoke;
+ const P={body:{sy:(1+dogBreathe*.004)*dogSquash,y:2*dogPoke}};
  // Resting sway plus an occasional single-ear twitch.
  const flick=motionGesture(time%7.3,5.5,5.85,6.5,6.9);
- P.tail={rot:Math.sin(time*1.1)*.05*amp};
- P.head={rot:Math.sin(time*.5)*.008*amp};
- if(flick>0)P.earR={rot:-.3*flick*amp};
- if(mode==='sleep'){P.body.sy=(1+Math.sin(time*.55)*.005*amp)*dogSquash;P.earL={rot:.06*intro};P.earR={rot:-.06*intro};}
+ P.tail={rot:Math.sin(time*1.3)*.06*amp};
+ P.head={rot:Math.sin(time*.55)*.012*amp,y:-dogBreathe*.8};
+ if(flick>0)P.earR={rot:-.24*flick*amp};
+ if(mode==='music'){
+  const sway=Math.sin(time*3.4-.6);
+  P.head.rot+=sway*.028*amp;
+  P.earL={rot:sway*.12*amp};
+  P.earR={rot:-sway*.12*amp};
+  P.tail.rot+=Math.sin(time*6.8)*.14*amp;
+ }
+ if(mode==='sleep'){P.body.sy=(1+Math.sin(time*.6)*.005*amp)*dogSquash;P.earL={rot:.05*intro};P.earR={rot:-.05*intro};}
  if(mode==='wave'||mode==='reward'){
-  // The dog reacts a beat after the boy: perked ears, quick tail wag.
-  const react=motionGesture(elapsed,.45,.7,3.2,3.8);
-  P.tail.rot+=Math.sin(elapsed*14)*.2*react;
+  // The dog reacts a beat after the boy: perked ears, happy tail wag.
+  const react=motionGesture(elapsed,.35,.65,3.1,3.7);
+  P.tail.rot+=Math.sin(elapsed*12)*.22*react;
   P.earL={rot:(P.earL?.rot||0)-.12*react};
   P.earR={rot:(P.earR?.rot||0)-.12*react};
  }
  if(mode==='dog'){
-  const dip=motionGesture(elapsed,0,.05,.1,.2);
-  const lift=motionGesture(elapsed,.1,.35,3.4,3.9);
-  const wag=motionGesture(elapsed,.25,.4,3.3,4);
-  const tap=motionGesture(elapsed,.8,.9,1.2,1.4)+motionGesture(elapsed,1.7,1.8,2.1,2.3);
-  P.head={rot:.09*lift*strength,y:6*dip-26*lift*strength};
-  P.earL={rot:.3*lift};
-  P.earR={rot:-.3*lift};
-  P.tail.rot+=Math.sin(elapsed*16)*.28*wag*strength;
-  P.pawL={rot:-.06*tap,y:-6*tap*strength};
+  const dip=motionGesture(elapsed,0,.08,.14,.26);
+  const lift=motionGesture(elapsed,.14,.42,3.25,3.85);
+  const wag=motionGesture(elapsed,.20,.40,3.2,3.9);
+  const tap=motionGesture(elapsed,.75,.9,1.15,1.35)+motionGesture(elapsed,1.65,1.8,2.05,2.25);
+  // Keep dog head anchored cleanly to neck pivot (y -6px instead of detached -26px).
+  P.head={rot:.10*lift*strength,y:2*dip-6*lift*strength};
+  P.earL={rot:.24*lift+Math.sin(elapsed*8)*.05*lift};
+  P.earR={rot:-.24*lift-Math.sin(elapsed*8)*.05*lift};
+  P.tail.rot+=Math.sin(elapsed*14)*.26*wag*strength;
+  P.pawL={rot:-.07*tap,y:-5*tap*strength};
  }
  return P;
 }
@@ -824,8 +802,12 @@ function tick(now){
   if(!paused&&ready){
    if(freezeAt==null){time+=dt;elapsed+=dt;autoElapsed+=dt;}
    else{time=freezeAt;elapsed=freezeAt;}
+   const [tx,ty]=gazeTarget();
+   const gRate=1-Math.exp(-7.5*dt);
+   gazeSmoothX+=(tx-gazeSmoothX)*gRate;
+   gazeSmoothY+=(ty-gazeSmoothY)*gRate;
    if(auto&&autoElapsed>7){const ids=Object.keys(states);play(ids[(ids.indexOf(mode)+1)%ids.length]);}
-   else if(!auto&&states[mode].duration&&elapsed>=states[mode].duration)play('idle');
+   else if(!auto&&states[mode].duration&&elapsed>=states[mode].duration)play(returnMode||'idle');
   }if(!paused||needsRender){render();needsRender=false;}
   stageSpring(dt);
  }requestAnimationFrame(tick);

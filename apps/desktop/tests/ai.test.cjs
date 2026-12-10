@@ -56,3 +56,19 @@ test('vault persists ciphertext, never returns key in status, and supports resta
     await reopened.clear();assert.equal(reopened.status().configured,false);await assert.rejects(reopened.getKey(),/配置/);
   }finally{await fs.rm(directory,{recursive:true,force:true});}
 });
+test('bidirectional translation prompts and official DeepSeek models work cleanly',async()=>{
+  const autoReq=cleanRequest({mode:'translate',text:'你好世界'});
+  assert.equal(autoReq.direction,'auto');
+  assert.match(messagesFor(autoReq)[0].content,/中英互译/);
+  const zh2enReq=cleanRequest({mode:'translate',direction:'zh2en',text:'你好世界'});
+  assert.match(messagesFor(zh2enReq)[0].content,/中译英/);
+  const en2zhReq=cleanRequest({mode:'translate',direction:'en2zh',text:'Hello world'});
+  assert.match(messagesFor(en2zhReq)[0].content,/英译中/);
+  await requestCompletion({key:'test-only',model:'deepseek-reasoner',request:{mode:'chat',text:'Hi'},fetchImpl:async(_url,options)=>{
+    const body=JSON.parse(options.body);
+    assert.equal(body.model,'deepseek-reasoner');
+    assert.equal(body.temperature,undefined);
+    assert.equal(body.thinking,undefined);
+    return streamed('你好！');
+  }});
+});
