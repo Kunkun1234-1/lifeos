@@ -17,11 +17,11 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "next dev --turbopack",
+    "dev": "node scripts/copy-vditor-assets.mjs && next dev --turbopack",
     "dev:api": "node scripts/run-api.mjs dev",
-    "build": "prisma generate && next build --turbopack",
+    "build": "prisma generate && node scripts/copy-vditor-assets.mjs && next build --turbopack",
     "build:api": "node scripts/run-api.mjs build",
-    "postinstall": "prisma generate && node scripts/copy-vditor-assets.mjs",
+    "postinstall": "prisma generate",
     "start": "next start",
     "start:api": "node scripts/run-api.mjs start",
     "lint": "eslint",
