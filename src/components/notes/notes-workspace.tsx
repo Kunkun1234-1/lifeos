@@ -56,6 +56,27 @@ type NotesWorkspaceProps = {
 };
 
 const EMPTY_NOTE_NODES: NoteTreeNodeDTO[] = [];
+const LAST_NOTE_KEY = "lifeos-notes-last-id";
+
+function readLastNoteId(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const id = localStorage.getItem(LAST_NOTE_KEY)?.trim();
+    return id || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLastNoteId(id: string | null) {
+  if (typeof window === "undefined") return;
+  try {
+    if (id) localStorage.setItem(LAST_NOTE_KEY, id);
+    else localStorage.removeItem(LAST_NOTE_KEY);
+  } catch {
+    /* Storage optional. */
+  }
+}
 
 function valuesMatch(current: unknown, next: unknown) {
   if (Array.isArray(current) && Array.isArray(next)) {
@@ -177,6 +198,7 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const transitioningRef = useRef(false);
+  const autoOpenedRef = useRef(false);
 
   const archived = showArchived ? ("1" as const) : ("0" as const);
   const { data: treeData, isLoading: treeLoading, error: treeError, refetch: reloadTree } = useNotesTree(archived);
@@ -202,9 +224,33 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
   useEffect(() => {
     setSelectedId(initialId);
     setShowTrash(initialTrash);
-    if (initialId) registerRecent(initialId);
+    if (initialId) {
+      registerRecent(initialId);
+      writeLastNoteId(initialId);
+      autoOpenedRef.current = true;
+    } else if (!initialTrash) {
+      autoOpenedRef.current = false;
+    }
     void flushSave();
   }, [initialId, initialTrash, registerRecent, flushSave]);
+
+  useEffect(() => {
+    if (initialId || initialTrash || showTrash || selectedId || treeLoading || autoOpenedRef.current) {
+      return;
+    }
+    if (!flatNodes.length) return;
+    const savedId = readLastNoteId();
+    const target =
+      (savedId ? flatNodes.find((node) => node.id === savedId) : null) ??
+      flatNodes.find((node) => node.kind !== "folder") ??
+      flatNodes[0];
+    if (!target) return;
+    autoOpenedRef.current = true;
+    registerRecent(target.id);
+    writeLastNoteId(target.id);
+    setSelectedId(target.id);
+    router.replace(`/notes/${target.id}`, { scroll: false });
+  }, [initialId, initialTrash, showTrash, selectedId, treeLoading, flatNodes, registerRecent, router]);
 
   useEffect(() => {
     if (note && note.id === selectedId) {
@@ -252,6 +298,7 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
     try {
       if (!(await flushSave())) return;
       registerRecent(id);
+      writeLastNoteId(id);
       setShowTrash(false);
       setSelectedId(id);
       setDraft(null);
@@ -316,6 +363,7 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
         transitioningRef.current = false;
         if (next) selectPage(next.id);
         else {
+          writeLastNoteId(null);
           setSelectedId(null);
           router.replace("/notes", { scroll: false });
         }

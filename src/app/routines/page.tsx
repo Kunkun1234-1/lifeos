@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ChevronLeft,
@@ -202,6 +202,18 @@ export default function RoutinesPage() {
   const [toneFilter, setToneFilter] = useState<Set<CategoryTone> | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<RoutineDTO | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("quick") === "add") {
+      setEditing(null);
+      setFormOpen(true);
+      params.delete("quick");
+      const next = params.toString();
+      window.history.replaceState(null, "", next ? `${window.location.pathname}?${next}` : window.location.pathname);
+    }
+  }, []);
 
   const { data: routines = [], isLoading: routinesLoading, isError: routinesError, refetch: refetchRoutines } = useRoutines();
   const { data: tasks = [], isLoading: tasksLoading, isError: tasksError, refetch: refetchTasks } = useTasks();

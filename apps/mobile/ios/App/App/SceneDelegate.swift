@@ -7,11 +7,18 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
 
+        let mainVC = MainViewController()
         window = UIWindow(windowScene: windowScene)
-        window?.rootViewController = MainViewController()
+        window?.rootViewController = mainVC
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
+
+        if let url = connectionOptions.urlContexts.first?.url {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                mainVC.handleAppDeepLink(url)
+            }
+        }
 
         #if DEBUG
         Task { @MainActor in
@@ -22,9 +29,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        // lifeos://companion (Live Activity widgetURL) → open the web sheet.
-        if URLContexts.contains(where: { $0.url.scheme == "lifeos" && $0.url.host == "companion" }) {
-            CompanionEngine.shared.notifyOpenRequested()
+        if let url = URLContexts.first?.url,
+           let mainVC = window?.rootViewController as? MainViewController {
+            mainVC.handleAppDeepLink(url)
         }
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
     }

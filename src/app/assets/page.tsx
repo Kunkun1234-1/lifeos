@@ -120,6 +120,19 @@ export default function AssetsPage() {
     setHiddenFinanceGoalIds(readHiddenFinanceGoalIds());
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const quick = params.get("quick");
+    if (quick === "expense" || quick === "income" || quick === "transfer") {
+      setEditingTransaction(null);
+      setAction(quick);
+      params.delete("quick");
+      const next = params.toString();
+      window.history.replaceState(null, "", next ? `${window.location.pathname}?${next}` : window.location.pathname);
+    }
+  }, []);
+
   const removeDisplayedFinanceGoal = (goalId: string) => {
     if (goalId.startsWith("local-")) {
       const next = financeGoals.filter((goal) => goal.id !== goalId);
