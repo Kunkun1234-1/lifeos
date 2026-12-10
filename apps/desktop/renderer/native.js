@@ -27,6 +27,7 @@ if (bridge) {
   bridge.onConfig(config => syncSettings(config, true, false));
   bridge.onTimerSync(external => window.__petApplyExternalTimer?.(external));
   bridge.onReward(info => window.__petCelebrate?.(info));
+  document.querySelector('#ai-translate')?.addEventListener('click', () => bridge.openAI('translate').catch(report));
   document.querySelector('#ai-open').onclick = () => bridge.openAI('chat').catch(report);
   document.querySelector('#settings-open').onclick = () => bridge.openSettings().catch(report);
   for (const [id, key] of [['always-on-top','alwaysOnTop'], ['all-workspaces','allWorkspaces'], ['click-through','clickThrough'], ['launch-at-login','launchAtLogin']]) {
@@ -40,11 +41,29 @@ if (bridge) {
   };
   document.querySelector('#reset-position').onclick = () => bridge.resetPosition().catch(report);
   document.querySelector('#open-project').onclick = () => bridge.openProject().catch(report);
+  let aiBorrowedTyping = false;
   bridge.onCommand(name => {
     if (name === 'settings') bridge.openSettings().catch(report);
     if (name === 'reset-timer') document.querySelector('#timer-reset').click();
     if (name === 'toggle-animation') document.querySelector('#pause').click();
-    if (Object.hasOwn(states, name)) play(name);
+    if (name === 'ai-thinking') {
+      if (window.companionPreview?.state === 'idle') {
+        aiBorrowedTyping = true;
+        play('typing');
+      }
+      return;
+    }
+    if (name === 'ai-done' || name === 'ai-idle') {
+      if (aiBorrowedTyping && window.companionPreview?.state === 'typing') {
+        aiBorrowedTyping = false;
+        play('idle');
+      }
+      return;
+    }
+    if (Object.hasOwn(states, name)) {
+      aiBorrowedTyping = false;
+      play(name);
+    }
     if (name === 'work' || name === 'rest') document.querySelector(`button[data-phase="${name}"]`).click();
     if (name === 'toggle-timer') document.querySelector('#timer-start').click();
     if (name === 'resume') timerUI();
