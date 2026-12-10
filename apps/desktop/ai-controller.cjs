@@ -96,13 +96,12 @@ function createDesktopAI({ bounds, onActivity, onMenuRefresh }) {
   function applyPanelFlags() {
     if (!panel || panel.isDestroyed()) return;
     if (process.platform === 'darwin') {
-      panel.setAlwaysOnTop(true, 'floating');
+      panel.setAlwaysOnTop(true, 'screen-saver', 2);
       panel.setVisibleOnAllWorkspaces(true, {
         visibleOnFullScreen: true,
-        skipTransformProcessType: true,
       });
     } else {
-      panel.setAlwaysOnTop(true, 'floating');
+      panel.setAlwaysOnTop(true, 'screen-saver');
       panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     }
   }
@@ -120,6 +119,7 @@ function createDesktopAI({ bounds, onActivity, onMenuRefresh }) {
       } else {
         panel.show();
       }
+      if (typeof panel.moveTop === 'function') panel.moveTop();
       publish();
       return;
     }
@@ -162,6 +162,7 @@ function createDesktopAI({ bounds, onActivity, onMenuRefresh }) {
       } else {
         panel.show();
       }
+      if (typeof panel.moveTop === 'function') panel.moveTop();
       publish();
     });
     panel.on('closed', () => {
