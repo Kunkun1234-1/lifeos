@@ -21,6 +21,8 @@
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		7CA1B2C3D4E5F60718293A01 /* NativeAuthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CA1B2C3D4E5F60718293A03 /* NativeAuthPlugin.swift */; };
 		7CA1B2C3D4E5F60718293A02 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CA1B2C3D4E5F60718293A04 /* MainViewController.swift */; };
+		7CA1B2C3D4E5F60718293A10 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7CA1B2C3D4E5F60718293A12 /* PrivacyInfo.xcprivacy */; };
+		7CA1B2C3D4E5F60718293A11 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7CA1B2C3D4E5F60718293A12 /* PrivacyInfo.xcprivacy */; };
 		94C98BB81278172F29E9C51E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3326DDEE6F5AC841D2C6D341 /* Assets.xcassets */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		A109133A5E7ADF0961FA14C6 /* CompanionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D90991E2D4CA30C8DD88622 /* CompanionEngine.swift */; };
@@ -82,6 +84,7 @@
 		7CA1B2C3D4E5F60718293A03 /* NativeAuthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAuthPlugin.swift; sourceTree = "<group>"; };
 		7CA1B2C3D4E5F60718293A04 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		7CA1B2C3D4E5F60718293A05 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		7CA1B2C3D4E5F60718293A12 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		CADA24C028F0AA56F486FA95 /* CompanionLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CompanionLiveActivity.swift; sourceTree = "<group>"; };
@@ -151,6 +154,7 @@
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
 				7CA1B2C3D4E5F60718293A05 /* App.entitlements */,
+				7CA1B2C3D4E5F60718293A12 /* PrivacyInfo.xcprivacy */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
 				2228CCDB9D9ABAAB3E25DDD7 /* CompanionPlugin.swift */,
@@ -286,6 +290,7 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				7CA1B2C3D4E5F60718293A10 /* PrivacyInfo.xcprivacy in Resources */,
 				94C98BB81278172F29E9C51E /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -295,6 +300,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				EF09EE79B92A065D0C84CDEB /* Assets.xcassets in Resources */,
+				7CA1B2C3D4E5F60718293A11 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
