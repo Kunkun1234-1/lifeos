@@ -280,7 +280,12 @@ export function BuildShopPanel() {
     <aside
       data-testid="build-shop-panel"
       aria-label="家具布置"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 p-2.5 sm:p-4"
+      style={{
+        paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 10px)",
+        paddingLeft: "calc(env(safe-area-inset-left, 0px) + 10px)",
+        paddingRight: "calc(env(safe-area-inset-right, 0px) + 10px)",
+      }}
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 pt-2 sm:p-4"
     >
       <PixelPanel
         variant="wood"

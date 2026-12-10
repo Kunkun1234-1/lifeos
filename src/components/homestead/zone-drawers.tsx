@@ -91,7 +91,11 @@ export function ZoneDrawers() {
     <aside
       data-testid={`zone-drawer-${activeZone}`}
       aria-label={meta.title}
-      className="fixed bottom-3 left-3 right-3 z-30 flex h-[52dvh] flex-col sm:bottom-5 sm:left-auto sm:right-4 sm:top-20 sm:h-auto sm:w-[min(420px,46vw)]"
+      style={{
+        bottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)",
+        top: undefined,
+      }}
+      className="fixed left-3 right-3 z-30 flex h-[52dvh] flex-col sm:left-auto sm:right-4 sm:top-[calc(env(safe-area-inset-top,0px)+76px)] sm:h-auto sm:w-[min(420px,46vw)]"
     >
       <PixelPanel
         variant="wood"

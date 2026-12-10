@@ -1477,7 +1477,7 @@ export default function Home2DCanvas({
               data-testid="canvas-floating-furniture-actions"
               style={{
                 left: `clamp(110px, ${Math.round(selectedOverlay.screenX)}px, calc(100% - 110px))`,
-                top: `clamp(68px, ${Math.round(selectedOverlay.screenY - 14)}px, calc(100% - 260px))`,
+                top: `clamp(calc(env(safe-area-inset-top, 0px) + 92px), ${Math.round(selectedOverlay.screenY - 14)}px, calc(100% - 260px))`,
               }}
               className="pointer-events-auto absolute z-30 flex -translate-x-1/2 -translate-y-full items-center gap-1 rounded-full border border-white/90 bg-[#fffaf0]/95 px-2 py-1 text-xs text-[#3a2617] shadow-[0_12px_28px_-6px_rgba(58,38,23,0.3)] backdrop-blur-xl"
             >
