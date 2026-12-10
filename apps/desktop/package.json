@@ -1,0 +1,11 @@
+{
+  "name": "@lifeos/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LifeOS transparent desktop companion",
+  "main": "main.cjs",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

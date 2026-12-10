@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive,
   ChevronRight,
@@ -12,8 +12,9 @@ import {
   FolderPlus,
   PanelLeftClose,
   Search,
-  ChevronsUp,
   Trash2,
+  MoreHorizontal,
+  Pencil,
 } from "lucide-react";
 import type { NoteTreeNodeDTO } from "@/lib/types";
 import styles from "./notes-workspace.module.css";
@@ -40,6 +41,8 @@ function writeExpandedFolders(ids: Set<string>) {
 type DropTarget = { id: string | null; placement: "inside" | "before" };
 
 type PageTreeProps = {
+  collapsed: boolean;
+  onQuickSwitch: () => void;
   forest: NoteTreeNodeDTO[];
   flatNodes: NoteTreeNodeDTO[];
   selectedId: string | null;
@@ -47,8 +50,7 @@ type PageTreeProps = {
   showTrash: boolean;
   trashCount: number;
   onOpenTrash: () => void;
-  mode: "files" | "search";
-  onModeChange: (mode: "files" | "search") => void;
+  onOpenFiles: () => void;
   onCollapse: () => void;
   onSelect: (id: string) => void;
   onCreateRoot: () => void;
@@ -56,29 +58,11 @@ type PageTreeProps = {
   onCreateChild: (parentId: string) => void;
   onCreateFolderChild: (parentId: string) => void;
   onDelete: (id: string) => void;
+  onRename: (id: string, title: string) => void;
   deleting: boolean;
   onMove: (id: string, parentId: string | null, position: number) => void;
   onToggleArchived: () => void;
-  query: string;
-  onQueryChange: (q: string) => void;
 };
-
-function filterForest(nodes: NoteTreeNodeDTO[], q: string): NoteTreeNodeDTO[] {
-  if (!q.trim()) return nodes;
-  const needle = q.trim().toLowerCase();
-  const walk = (list: NoteTreeNodeDTO[]): NoteTreeNodeDTO[] => {
-    const out: NoteTreeNodeDTO[] = [];
-    for (const n of list) {
-      const kids = walk(n.children ?? []);
-      const hit = n.title.toLowerCase().includes(needle);
-      if (hit || kids.length) {
-        out.push({ ...n, children: kids });
-      }
-    }
-    return out;
-  };
-  return walk(nodes);
-}
 
 function TreeNode({
   node,
@@ -90,6 +74,7 @@ function TreeNode({
   onCreateChild,
   onCreateFolderChild,
   onDelete,
+  onRename,
   deleting,
   onDragStart,
   onDragEnd,
@@ -109,6 +94,7 @@ function TreeNode({
   onCreateChild: (parentId: string) => void;
   onCreateFolderChild: (parentId: string) => void;
   onDelete: (id: string) => void;
+  onRename: (id: string, title: string) => void;
   deleting: boolean;
   onDragStart: (id: string) => void;
   onDragEnd: () => void;
@@ -119,6 +105,9 @@ function TreeNode({
   onDropOn: (targetId: string, draggedId: string) => void;
   onDropBefore: (targetId: string, draggedId: string) => void;
 }) {
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState(node.title);
+  const rename = () => { setName(node.title); setRenaming(true); };
   const hasChildren = (node.children?.length ?? 0) > 0 || node.childCount > 0;
   const isOpen = expanded.has(node.id);
   const active = selectedId === node.id;
@@ -142,7 +131,7 @@ function TreeNode({
         data-note-id={node.id}
         data-drop-placement={dropInside ? "inside" : dropBefore ? "before" : undefined}
         style={{ paddingLeft: 8 + depth * 14 }}
-        draggable={!deleting}
+        draggable={!deleting && !renaming}
         onDragStart={(e) => {
           e.dataTransfer.setData("application/x-note-id", node.id);
           e.dataTransfer.effectAllowed = "move";
@@ -183,7 +172,10 @@ function TreeNode({
             e.stopPropagation();
             onToggle(node.id);
           }}
-          aria-label={isOpen ? "折叠" : "展开"}
+          aria-label={`${isOpen ? "折叠" : "展开"} ${node.title}`}
+          aria-expanded={hasChildren ? isOpen : undefined}
+          tabIndex={hasChildren ? 0 : -1}
+          disabled={!hasChildren}
         >
           {hasChildren ? (
             isOpen ? (
@@ -195,10 +187,26 @@ function TreeNode({
             <span className={styles.treeChevronSpacer} />
           )}
         </button>
-        <button
+        {renaming ? <input className={styles.renameInput} aria-label="重命名" autoFocus value={name} maxLength={200} onFocus={(event) => event.currentTarget.select()} onChange={(event) => setName(event.target.value)} onBlur={() => { setRenaming(false); if (name.trim() && name.trim() !== node.title) onRename(node.id, name.trim()); }} onKeyDown={(event) => { if (event.nativeEvent.isComposing) return; if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { event.preventDefault(); setRenaming(false); } }} /> : <button
           type="button"
           className={styles.treeLabel}
-          onClick={() => onSelect(node.id)}
+          title={node.title}
+          data-tree-label
+          aria-current={active ? "page" : undefined}
+          onDoubleClick={rename}
+          onKeyDown={(event) => {
+            if (event.key === "F2") { event.preventDefault(); rename(); }
+            if (event.key === "ArrowRight") { event.preventDefault(); if (hasChildren && !isOpen) onToggle(node.id); }
+            if (event.key === "ArrowLeft") { event.preventDefault(); if (hasChildren && isOpen) onToggle(node.id); else if (node.parentId) document.querySelector<HTMLElement>(`[data-note-id="${CSS.escape(node.parentId)}"] [data-tree-label]`)?.focus(); }
+            if (["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
+              event.preventDefault();
+              const labels = Array.from(event.currentTarget.closest('[data-tree-list]')?.querySelectorAll<HTMLElement>('[data-tree-label]') ?? []);
+              const current = labels.indexOf(event.currentTarget);
+              const next = event.key === "Home" ? 0 : event.key === "End" ? labels.length - 1 : current + (event.key === "ArrowDown" ? 1 : -1);
+              labels[Math.max(0, Math.min(labels.length - 1, next))]?.focus();
+            }
+          }}
+          onClick={() => { if (isFolder) onToggle(node.id); else onSelect(node.id); }}
         >
           <span className={styles.treeIcon}>
             {hasCustomIcon ? (
@@ -213,43 +221,23 @@ function TreeNode({
             {node.title || defaultTitle}
             {node.pinned ? <em className={styles.pinMark}>★</em> : null}
           </span>
-        </button>
+        </button>}
         {dropInside ? <span className={styles.treeDropHint}>移入</span> : null}
-        <button
-          type="button"
-          className={styles.treeAddChild}
-          title="新建子文件夹"
-          onClick={(e) => {
-            e.stopPropagation();
-            onCreateFolderChild(node.id);
-          }}
-        >
-          <FolderPlus size={13} />
-        </button>
-        <button
-          type="button"
-          className={styles.treeAddChild}
-          title="新建子页面"
-          onClick={(e) => {
-            e.stopPropagation();
-            onCreateChild(node.id);
-          }}
-        >
-          <FilePlus size={13} />
-        </button>
-        <button
-          type="button"
-          className={`${styles.treeAddChild} ${styles.treeDelete}`}
-          title="移入垃圾桶"
-          aria-label={`将 ${node.title || defaultTitle} 移入垃圾桶`}
-          disabled={deleting}
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete(node.id);
-          }}
-        >
-          <Trash2 size={13} />
-        </button>
+        <details className={styles.treeMenu} onToggle={(event) => {
+          if (!event.currentTarget.open) return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          const menu = event.currentTarget.querySelector<HTMLElement>("div");
+          if (menu) { menu.style.top = `${Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 210))}px`; menu.style.left = `${Math.max(8, Math.min(rect.right - 180, window.innerWidth - 188))}px`; }
+        }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) event.currentTarget.open = false; }} onKeyDown={(event) => { if (event.key === "Escape") event.currentTarget.open = false; }}>
+          <summary aria-label={`${node.title} 的操作`} title="更多操作"><MoreHorizontal size={15} /></summary>
+          <div onClick={(event) => { const details = event.currentTarget.parentElement as HTMLDetailsElement; details.open = false; }}>
+            <button type="button" disabled={deleting} onClick={rename}><Pencil size={13} />重命名 <small>F2</small></button>
+            {isFolder && <button type="button" onClick={() => onSelect(node.id)}><FileText size={13} />编辑文件夹说明</button>}
+            <button type="button" disabled={deleting} onClick={() => onCreateChild(node.id)}><FilePlus size={13} />新建子页面</button>
+            <button type="button" disabled={deleting} onClick={() => onCreateFolderChild(node.id)}><FolderPlus size={13} />新建子文件夹</button>
+            <button type="button" disabled={deleting} onClick={() => onDelete(node.id)}><Trash2 size={13} />移入垃圾桶</button>
+          </div>
+        </details>
       </div>
       {isOpen &&
         (node.children ?? []).map((child) => (
@@ -263,6 +251,7 @@ function TreeNode({
             onSelect={onSelect}
             onCreateChild={onCreateChild}
             onCreateFolderChild={onCreateFolderChild}
+            onRename={onRename}
             onDelete={onDelete}
             deleting={deleting}
             onDragStart={onDragStart}
@@ -280,6 +269,8 @@ function TreeNode({
 }
 
 export function PageTree({
+  collapsed,
+  onQuickSwitch,
   forest,
   flatNodes,
   selectedId,
@@ -287,8 +278,7 @@ export function PageTree({
   showTrash,
   trashCount,
   onOpenTrash,
-  mode,
-  onModeChange,
+  onOpenFiles,
   onCollapse,
   onSelect,
   onCreateRoot,
@@ -296,11 +286,10 @@ export function PageTree({
   onCreateChild,
   onCreateFolderChild,
   onDelete,
+  onRename,
   deleting,
   onMove,
   onToggleArchived,
-  query,
-  onQueryChange,
 }: PageTreeProps) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [restoredExpansion, setRestoredExpansion] = useState(false);
@@ -318,31 +307,21 @@ export function PageTree({
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const byId = useMemo(() => new Map(flatNodes.map((node) => [node.id, node])), [flatNodes]);
-  const visible = useMemo(
-    () => (mode === "search" ? filterForest(forest, query) : forest),
-    [forest, mode, query],
-  );
-
-  // Keep the user's choices even when the tree is refetched. In particular,
-  // an empty set is a valid "all collapsed" state, not an initialization flag.
-  const searching = mode === "search" && Boolean(query.trim());
-  const [searchCollapsed, setSearchCollapsed] = useState<Set<string>>(() => new Set());
-  const visibleExpanded = useMemo(() => {
-    if (!searching) return expanded;
-    const result = new Set<string>();
-    const visit = (nodes: NoteTreeNodeDTO[]) => {
-      for (const node of nodes) {
-        if (node.children?.length && !searchCollapsed.has(node.id)) result.add(node.id);
-        visit(node.children ?? []);
-      }
-    };
-    visit(visible);
-    return result;
-  }, [expanded, searching, searchCollapsed, visible]);
+  const visible = forest;
+  const previousSelection = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selectedId || !byId.has(selectedId)) return;
+    const ancestors = new Set<string>();
+    let parent = byId.get(selectedId)?.parentId;
+    while (parent && !ancestors.has(parent)) { ancestors.add(parent); parent = byId.get(parent)?.parentId; }
+    const path = [selectedId, ...ancestors].join("/");
+    if (previousSelection.current === path) return;
+    previousSelection.current = path;
+    setExpanded((previous) => new Set([...previous, ...ancestors]));
+  }, [selectedId, byId]);
 
   const toggle = (id: string) => {
-    const update = searching ? setSearchCollapsed : setExpanded;
-    update((prev) => {
+    setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -352,11 +331,6 @@ export function PageTree({
 
   const ensureExpanded = (id: string) => {
     setExpanded((prev) => new Set(prev).add(id));
-    if (searching) setSearchCollapsed((prev) => {
-      const next = new Set(prev);
-      next.delete(id);
-      return next;
-    });
   };
 
   const endDrag = () => {
@@ -407,7 +381,7 @@ export function PageTree({
   };
 
   return (
-    <aside className={styles.tree}>
+    <aside className={styles.tree} aria-label="文件导航" inert={collapsed} aria-hidden={collapsed}>
       <div className={styles.treeHead}>
         <div className={styles.explorerTitle}>
           <strong>知识库</strong>
@@ -415,34 +389,21 @@ export function PageTree({
             <PanelLeftClose size={17} />
           </button>
         </div>
+        <button type="button" className={styles.quickSwitch} onClick={onQuickSwitch}><Search size={14} /><span>快速切换笔记</span><kbd>⌘ O</kbd></button>
         <div className={styles.treeActions}>
           <button
             type="button"
             title="文件"
-            className={mode === "files" && !showTrash ? styles.treeActionOn : undefined}
-            onClick={() => onModeChange("files")}
+            className={!showTrash ? styles.treeActionOn : undefined}
+            onClick={onOpenFiles}
           >
             <Files size={16} />
-          </button>
-          <button
-            type="button"
-            title="搜索"
-            className={mode === "search" && !showTrash ? styles.treeActionOn : undefined}
-            onClick={() => onModeChange("search")}
-          >
-            <Search size={16} />
           </button>
           <button type="button" title="新建页面" onClick={onCreateRoot}>
             <FilePlus size={16} />
           </button>
           <button type="button" title="新建文件夹" onClick={onCreateFolderRoot}>
             <FolderPlus size={16} />
-          </button>
-          <button type="button" title="全部折叠" onClick={() => {
-            if (searching) setSearchCollapsed(new Set(flatNodes.map((node) => node.id)));
-            else setExpanded(new Set());
-          }}>
-            <ChevronsUp size={16} />
           </button>
           <button
             type="button"
@@ -453,26 +414,14 @@ export function PageTree({
             <Archive size={16} />
           </button>
         </div>
-        {mode === "search" ? (
-          <div className={styles.searchWrap}>
-            <Search size={14} />
-            <input
-              autoFocus
-              value={query}
-              onChange={(e) => { setSearchCollapsed(new Set()); onQueryChange(e.target.value); }}
-              placeholder="搜索页面…"
-              className={styles.searchInput}
-            />
-          </div>
-        ) : null}
       </div>
 
       <div className={styles.treeSectionTitle}>
-        <span>{mode === "search" ? "搜索结果" : showArchived ? "归档" : "文件"}</span>
-        {mode === "search" && query ? <small>{visible.length}</small> : null}
+        <span>{showArchived ? "归档" : "文件"}</span>
       </div>
 
       <div
+        data-tree-list
         className={`${styles.treeList}${dropTarget?.id === null ? ` ${styles.treeListDropActive}` : ""}`}
         data-drop-placement={dropTarget?.id === null ? "root" : undefined}
         onDragOver={(e) => {
@@ -509,7 +458,7 @@ export function PageTree({
               node={node}
               depth={0}
               selectedId={selectedId}
-              expanded={visibleExpanded}
+              expanded={expanded}
               onToggle={toggle}
               onSelect={onSelect}
               onCreateChild={(parentId) => {
@@ -520,7 +469,8 @@ export function PageTree({
                 ensureExpanded(parentId);
                 onCreateFolderChild(parentId);
               }}
-              onDelete={onDelete}
+              onRename={onRename}
+            onDelete={onDelete}
               deleting={deleting}
               onDragStart={(id) => {
                 setDraggedId(id);

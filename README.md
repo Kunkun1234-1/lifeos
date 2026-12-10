@@ -277,3 +277,7 @@ MCP 依赖 `OAuthClient`、`OAuthAuthorizationCode`、`OAuthRefreshToken` 和 `A
 每日任务支持“日视图 / 周视图”切换。周视图将同一批每日任务按周一至周日展开，今天可以直接打卡或撤销，其他日期仅查看；上一周、下一周和回到本周用于回顾。`GET /api/periodic-tasks/week` 一次读取该周记录，无需新增迁移。
 
 API 的 Vercel 构建入口为 `scripts/vercel-build-api.mjs`：仅 `VERCEL_ENV=production` 自动应用已提交的数据库迁移；迁移失败立即停止构建。预览与本地构建不会触发线上迁移。
+
+### 桌面陪伴模式
+
+透明悬浮桌宠已接入顶栏、系统设置与全部功能。支持拖动、置顶、工作/休息倒计时与本机配置保存。运行 `npm run desktop:dev`，构建 macOS 应用运行 `npm run desktop:package`。详细使用与打包说明见 [桌宠文档](apps/desktop/README.md)。

@@ -81,7 +81,7 @@ export default function AreaDetailPage() {
         <div className="panel-cream framed rounded-sm p-8 text-center">
           <div className="section-label">
             <span className="cn text-xl">领域不存在</span>
-            <span className="en text-[10px]">Area Not Found</span>
+            <span className="en text-[max(var(--min-font,0px),10px)]">Area Not Found</span>
           </div>
           <p className="mt-3 text-sm text-[var(--fg-muted)]">没有找到对应的人生领域。</p>
           <Button asChild className="mt-5">
@@ -129,10 +129,10 @@ export default function AreaDetailPage() {
     goalsLoading || projectsLoading || tasksLoading || habitsLoading || routinesLoading;
 
   return (
-    <div className="mx-auto max-w-[1320px] space-y-6 px-6 py-8 xl:px-8">
+    <div className="ios-flat-card mx-auto max-w-[1320px] space-y-6 px-6 py-8 xl:px-8">
       <Link
         href="/"
-        className="inline-flex items-center gap-2 text-[12px] font-display text-[var(--fg-muted)] transition-colors hover:text-[var(--gold-deep)]"
+        className="ios-hide-mobile inline-flex items-center gap-2 text-[12px] font-display text-[var(--fg-muted)] transition-colors hover:text-[var(--gold-deep)]"
       >
         <ArrowLeft size={14} />
         返回首页
@@ -153,7 +153,7 @@ export default function AreaDetailPage() {
                 <p className="mt-1 text-sm text-[var(--fg-muted)]">{meta.label} · {meta.focus}</p>
               </div>
               <span
-                className="ml-auto rounded-sm border px-2.5 py-1 font-display-en text-[10px]"
+                className="ml-auto rounded-sm border px-2.5 py-1 font-display-en text-[max(var(--min-font,0px),10px)]"
                 style={{ borderColor: meta.accentVar, color: meta.accentVar }}
               >
                 {area.attributeKey}
@@ -427,7 +427,7 @@ function ScoreBlock({
         <span className="font-display text-[22px] text-[var(--fg-strong)]">{value}</span>
       </div>
       <ProgressBar progress={progress} accent={accent} className="mt-3" />
-      <div className="mt-2 font-display-en text-[9px] text-[var(--fg-subtle)]">{caption}</div>
+      <div className="mt-2 font-display-en text-[max(var(--min-font,0px),9px)] text-[var(--fg-subtle)]">{caption}</div>
     </div>
   );
 }
@@ -478,7 +478,7 @@ function AreaSection({
       <div className="mb-4 flex items-center gap-3 border-b border-[var(--border)] pb-3">
         <div className="section-label">
           <span className="cn text-[16px]">{title}</span>
-          <span className="en text-[10px]">{en}</span>
+          <span className="en text-[max(var(--min-font,0px),10px)]">{en}</span>
         </div>
         <Link href={href} className="ml-auto link-gold text-[12px]">
           {action} →
@@ -528,11 +528,11 @@ function GoalItem({ goal }: { goal: GoalDTO }) {
           <div className="mt-2 space-y-1.5">
             {goal.keyResults.map((kr, index) => (
               <div key={kr.id} className="flex items-center gap-2 text-[12px]">
-                <span className="font-display-en text-[9px] text-[var(--gold-deep)]">
+                <span className="font-display-en text-[max(var(--min-font,0px),9px)] text-[var(--gold-deep)]">
                   KR{index + 1}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-[var(--fg)]">{kr.description}</span>
-                <span className="font-mono text-[10px] text-[var(--fg-muted)]">
+                <span className="font-mono text-[max(var(--min-font,0px),10px)] text-[var(--fg-muted)]">
                   {kr.current}/{kr.target}{kr.unit ?? ""}
                 </span>
               </div>
@@ -557,7 +557,7 @@ function ProjectItem({ project, tasks }: { project: ProjectDTO; tasks: TaskDTO[]
         <FolderKanban size={14} className="text-[var(--gold-deep)]" />
         <StatusPill label={PROJECT_STATUS_LABEL[project.status]} />
         {project.deadline && (
-          <span className="ml-auto text-[10px] text-[var(--fg-muted)]">
+          <span className="ml-auto text-[max(var(--min-font,0px),10px)] text-[var(--fg-muted)]">
             截至 {formatDate(project.deadline)}
           </span>
         )}
@@ -710,7 +710,7 @@ function ProgressBar({
 
 function StatusPill({ label }: { label: string }) {
   return (
-    <span className="rounded-sm border border-[var(--border)] bg-[var(--bg-raised)] px-1.5 py-0.5 text-[10px] text-[var(--fg-muted)]">
+    <span className="rounded-sm border border-[var(--border)] bg-[var(--bg-raised)] px-1.5 py-0.5 text-[max(var(--min-font,0px),10px)] text-[var(--fg-muted)]">
       {label}
     </span>
   );

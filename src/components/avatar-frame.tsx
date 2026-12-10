@@ -10,7 +10,7 @@ export type AvatarFrameStyle = {
 };
 
 const DEFAULT_STYLE: AvatarFrameStyle = {
-  gradient: ["#b68838", "#d4a94d"],
+  gradient: ["var(--gold-deep)", "var(--gold-bright)"],
   strokeWidth: 1,
 };
 

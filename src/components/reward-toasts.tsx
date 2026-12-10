@@ -83,7 +83,7 @@ function RewardChip({ event }: { event: RewardEvent }) {
       )}
       {attrKey && (
         <span
-          className="relative inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wider"
+          className="relative inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[max(var(--min-font,0px),10px)] uppercase tracking-wider"
           style={{
             borderColor: `var(--attr-${attrKey.toLowerCase()})`,
             color: `var(--attr-${attrKey.toLowerCase()})`,

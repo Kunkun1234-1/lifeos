@@ -5,6 +5,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
+import { Sheet, SheetContent, SheetHeader } from "@/components/ui/sheet";
+import sheetStyles from "@/components/ui/sheet.module.css";
 import {
   ArrowLeft,
   Check,
@@ -115,7 +117,7 @@ export function PlanningOverview(props: Props) {
 
   return (
     <main className={styles.page} aria-label={`${rootTitle}的规划地图`}>
-      <h1 className={styles.srOnly}>{rootTitle}</h1>
+      <h1 className={styles.srOnly} data-page-title={rootTitle}>{rootTitle}</h1>
       <nav className={styles.mapNav} aria-label="规划地图导航">
         <Link href={props.mode === "goal" ? "/goals" : "/projects"} className={styles.backLink}>
           <ArrowLeft size={16} /> {props.mode === "goal" ? "返回目标" : "返回项目"}
@@ -241,11 +243,12 @@ function DeleteDrawer({ item, onClose, onDeleted }: { item: PlanningItem; onClos
         ? "里程碑将移除，其任务会回到项目的待归类任务中。"
         : "这项任务将永久删除。";
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={styles.drawerOverlay} />
-        <Dialog.Content className={styles.deleteDialog}>
-          <Dialog.Title>删除{kindText(item.kind)}</Dialog.Title>
+    <Sheet open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
+      <SheetContent
+        className={styles.deleteDialog}
+        header={<SheetHeader title={`删除${kindText(item.kind)}`} />}
+      >
+          <Dialog.Title className="ios-hide-mobile">删除{kindText(item.kind)}</Dialog.Title>
           <strong>{item.title}</strong>
           <Dialog.Description>{explanation}</Dialog.Description>
           {error ? <p className={styles.formError} role="alert">{error}</p> : null}
@@ -264,9 +267,8 @@ function DeleteDrawer({ item, onClose, onDeleted }: { item: PlanningItem; onClos
               } catch (failure) { setError(failure instanceof Error ? failure.message : "删除失败，请重试。"); }
             }}>{pending ? "删除中…" : "确认删除"}</Button>
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -296,11 +298,20 @@ function EntityDrawer({
         : projectTree?.project.id;
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={styles.drawerOverlay} />
-        <Dialog.Content className={styles.drawer} aria-describedby={undefined}>
-          <div className={styles.drawerHeader}>
+    <Sheet open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <SheetContent
+        className={styles.drawer}
+        aria-describedby={undefined}
+        header={
+          <SheetHeader
+            title={`${kindText(item.kind)}详情`}
+            right={
+              <button type="button" className={sheetStyles.action} onClick={onClose}>完成</button>
+            }
+          />
+        }
+      >
+          <div className={`${styles.drawerHeader} ios-hide-mobile`}>
             <div>
               <span>{kindText(item.kind)}详情</span>
               <Dialog.Title>{item.title}</Dialog.Title>
@@ -339,9 +350,8 @@ function EntityDrawer({
               </Button>
             </footer>
           ) : null}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -549,11 +559,18 @@ function CreateDrawer({
   const project = request.kind === "project" ? undefined : projectTrees.find((tree) => tree.project.id === request.projectId);
   if (request.kind !== "project" && !project) return null;
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={styles.drawerOverlay} />
-        <Dialog.Content className={styles.drawer} aria-describedby={undefined}>
-          <div className={styles.drawerHeader}>
+    <Sheet open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <SheetContent
+        className={styles.drawer}
+        aria-describedby={undefined}
+        header={
+          <SheetHeader
+            title={request.kind === "project" ? "新增项目" : request.kind === "milestone" ? "新增里程碑" : "新增任务"}
+            left={<button type="button" className={sheetStyles.action} onClick={onClose}>取消</button>}
+          />
+        }
+      >
+          <div className={`${styles.drawerHeader} ios-hide-mobile`}>
             <div><span>{request.kind === "project" ? goal?.objective : project?.project.title}</span><Dialog.Title>{request.kind === "project" ? "新增项目" : request.kind === "milestone" ? "新增里程碑" : "新增任务"}</Dialog.Title></div>
             <Dialog.Close asChild><button type="button" className={styles.closeButton} aria-label="关闭"><X size={18} /></button></Dialog.Close>
           </div>
@@ -566,9 +583,8 @@ function CreateDrawer({
               <CreateTaskForm project={project!} milestoneId={request.milestoneId} onDone={onCreated} />
             )}
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </SheetContent>
+    </Sheet>
   );
 }
 

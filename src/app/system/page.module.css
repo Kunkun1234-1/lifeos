@@ -11,7 +11,7 @@
   padding: 28px 26px 34px;
   border: 1px solid rgba(207, 231, 218, 0.75);
   border-radius: 24px;
-  background: rgba(251, 255, 252, 0.94);
+  background: color-mix(in srgb, var(--bg-card) 94%, transparent);
   box-shadow: 0 20px 54px rgba(67, 118, 99, 0.11);
   backdrop-filter: blur(14px);
 }
@@ -40,6 +40,13 @@
   border-radius: 13px;
   color: #279a68;
   background: #dcf6e9;
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .catalogMark {
+    color: hsl(from var(--accent-strong) calc(h - 10) calc(s - 23) calc(l + 17));
+  }
 }
 
 .catalogIntro h2 {
@@ -76,13 +83,21 @@
   border: 1px solid #cce1d8;
   border-radius: 12px;
   color: #7b9590;
-  background: #fff;
+  background: var(--bg-card);
   box-shadow: 0 3px 11px rgba(63, 106, 94, 0.06);
 }
 
 .searchField:focus-within {
   border-color: #43ad80;
   box-shadow: 0 0 0 3px rgba(67, 173, 128, 0.13);
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .searchField:focus-within {
+    border-color: hsl(from var(--accent-strong) calc(h - 9) calc(s - 39) calc(l + 26));
+    box-shadow: 0 0 0 3px hsl(from var(--accent-strong) calc(h - 9) calc(s - 39) calc(l + 26) / 0.13);
+  }
 }
 
 .searchField input {
@@ -105,7 +120,7 @@
   overflow: hidden;
   border: 1px solid #cce1d8;
   border-radius: 11px;
-  background: #fff;
+  background: var(--bg-card);
 }
 
 .viewButton {
@@ -125,6 +140,13 @@
 .viewButtonActive {
   color: #fff;
   background: #2a9e70;
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .viewButtonActive {
+    background: hsl(from var(--accent-strong) calc(h - 7) calc(s - 25) calc(l + 18));
+  }
 }
 
 .moduleGrid {
@@ -147,18 +169,27 @@
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--module-tone) 45%, white);
   border-radius: 17px;
-  background: color-mix(in srgb, var(--module-tone) 11%, #fbfdf9);
+  background: color-mix(in srgb, var(--module-tone) 11%, var(--bg-raised));
   box-shadow: 0 7px 18px rgba(58, 91, 82, 0.09);
   isolation: isolate;
   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
 
-.moduleCard:hover,
 .moduleCard:focus-visible {
   transform: translateY(-3px);
   border-color: var(--module-tone);
   box-shadow: 0 13px 28px rgba(58, 91, 82, 0.16);
   outline: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+  .moduleCard:hover {
+  transform: translateY(-3px);
+  border-color: var(--module-tone);
+  box-shadow: 0 13px 28px rgba(58, 91, 82, 0.16);
+  outline: none;
+  }
 }
 
 .moduleArt {
@@ -174,9 +205,15 @@
   transition: transform 260ms ease;
 }
 
-.moduleCard:hover .moduleArt,
 .moduleCard:focus-visible .moduleArt {
   transform: translateY(-2px) scale(1.04);
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+  .moduleCard:hover .moduleArt {
+  transform: translateY(-2px) scale(1.04);
+  }
 }
 
 .moduleIcon,
@@ -196,9 +233,16 @@
   border: 1px solid rgba(255, 255, 255, 0.65);
   border-radius: 50%;
   color: color-mix(in srgb, var(--module-tone) 80%, #1c6558);
-  background: rgba(255, 255, 255, 0.74);
+  background: color-mix(in srgb, var(--bg-card) 74%, transparent);
   box-shadow: 0 4px 10px rgba(42, 78, 69, 0.07);
   backdrop-filter: blur(4px);
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .moduleIcon {
+    color: color-mix(in srgb, var(--module-tone) 80%, hsl(from var(--accent-strong) calc(h + 6) calc(s - 26) calc(l + 5)));
+  }
 }
 
 .moduleCopy {
@@ -248,14 +292,28 @@
   place-items: center;
   border-radius: 50%;
   color: #2c8e72;
-  background: rgba(255, 255, 255, 0.9);
+  background: color-mix(in srgb, var(--bg-card) 90%, transparent);
   box-shadow: 0 3px 9px rgba(36, 88, 72, 0.14);
   transition: transform 180ms ease;
 }
 
-.moduleCard:hover .moduleArrow,
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .moduleArrow {
+    color: hsl(from var(--accent-strong) calc(h - 1) calc(s - 30) calc(l + 16));
+    box-shadow: 0 3px 9px hsl(from var(--accent-strong) calc(h - 2) calc(s - 41) calc(l + 4) / 0.14);
+  }
+}
+
 .moduleCard:focus-visible .moduleArrow {
   transform: translateX(2px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+  .moduleCard:hover .moduleArrow {
+  transform: translateX(2px);
+  }
 }
 
 .moduleCardList {
@@ -292,14 +350,26 @@
   transform: translateY(-50%);
 }
 
-.moduleCardList:hover .moduleArt,
 .moduleCardList:focus-visible .moduleArt {
   transform: translateY(calc(-50% - 2px)) scale(1.04);
 }
 
-.moduleCardList:hover .moduleArrow,
+@media (hover: hover) and (pointer: fine) {
+
+  .moduleCardList:hover .moduleArt {
+  transform: translateY(calc(-50% - 2px)) scale(1.04);
+  }
+}
+
 .moduleCardList:focus-visible .moduleArrow {
   transform: translate(2px, -50%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+  .moduleCardList:hover .moduleArrow {
+  transform: translate(2px, -50%);
+  }
 }
 
 .moreSection {
@@ -342,15 +412,37 @@
   padding: 10px;
   border: 1px solid #d9e9dc;
   border-radius: 12px;
-  background: #fff;
+  background: var(--bg-card);
   transition: border-color 160ms ease, transform 160ms ease;
 }
 
-.moreCard:hover,
 .moreCard:focus-visible {
   transform: translateY(-2px);
   border-color: #61b995;
   outline: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+  .moreCard:hover {
+  transform: translateY(-2px);
+  border-color: #61b995;
+  outline: none;
+  }
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .moreCard:focus-visible {
+    border-color: hsl(from var(--accent) calc(h - 1) calc(s - 24) calc(l + 17));
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+
+    .moreCard:hover {
+    border-color: hsl(from var(--accent) calc(h - 1) calc(s - 24) calc(l + 17));
+    }
+  }
 }
 
 .moreIcon {
@@ -384,7 +476,7 @@
 .moreCopy small {
   margin-top: 2px;
   color: #85978a;
-  font-size: 10px;
+  font-size: max(var(--min-font, 0px), 10px);
 }
 
 .moreArrow {
@@ -412,6 +504,14 @@
   color: #237b5b;
   background: #effbf3;
   cursor: pointer;
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .emptyState button {
+    border: 1px solid hsl(from var(--accent) calc(h - 8) calc(s - 26) calc(l + 26));
+    color: hsl(from var(--accent-strong) calc(h - 5) calc(s - 27) calc(l + 10));
+  }
 }
 
 @media (max-width: 1400px) {
@@ -495,7 +595,36 @@
   }
 
   .moduleCard {
-    min-height: 175px;
+    min-height: 120px;
+    aspect-ratio: auto;
+  }
+
+  .moduleArt {
+    top: 10px;
+    right: 12px;
+    width: 88px;
+    height: 88px;
+  }
+
+  .moduleIcon {
+    top: 14px;
+    left: 14px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .moduleCopy {
+    right: 108px;
+    bottom: 12px;
+    left: 14px;
+  }
+
+  .moduleCard:not(.moduleCardList) .moduleDescription {
+    display: none;
+  }
+
+  .moduleCopy strong {
+    font-size: 20px;
   }
 
   .moduleCardList {
@@ -532,5 +661,228 @@
   .moduleArrow,
   .moreCard {
     transition: none;
+  }
+}
+
+:global(html[data-wallpaper="on"]) :where(.moreCard, .searchField) {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* ===== iOS mobile (≤720px) ===== */
+@media (max-width: 720px) {
+  .catalog {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    border: 0;
+  }
+
+  .catalogHead {
+    padding: 0;
+    border: 0;
+  }
+
+  .catalogIntro {
+    display: none;
+  }
+
+  .controls {
+    width: 100%;
+  }
+
+  .searchField {
+    height: 36px;
+    margin: 0 16px;
+    flex: 1;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(118, 118, 128, 0.12);
+    padding: 0 10px;
+    box-shadow: none;
+  }
+
+  .searchField input {
+    font-size: 17px;
+  }
+
+  .viewSwitch {
+    display: none;
+  }
+
+  .moduleGrid,
+  .moduleList {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 12px 16px 0;
+    border-radius: 18px;
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .moduleCard,
+  .moduleCardList {
+    position: relative;
+    display: flex;
+    min-height: 44px;
+    aspect-ratio: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 16px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .moduleCard::after,
+  .moduleCardList::after {
+    content: "";
+    position: absolute;
+    left: 57px;
+    right: 0;
+    bottom: 0;
+    height: 0.5px;
+    background: rgba(60, 60, 67, 0.18);
+  }
+
+  .moduleCard:last-child::after,
+  .moduleCardList:last-child::after {
+    display: none;
+  }
+
+  .moduleArt {
+    display: none;
+  }
+
+  .moduleIcon {
+    position: static;
+    flex: 0 0 auto;
+    width: 29px;
+    height: 29px;
+    border: 0;
+    border-radius: 7px;
+    font-size: 15px;
+    color: var(--module-tone);
+    background: color-mix(in srgb, var(--module-tone) 14%, transparent);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .moduleIcon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .moduleCopy {
+    position: static;
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--fg);
+  }
+
+  .moduleCopy strong {
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 400;
+  }
+
+  .moduleDescription {
+    display: none;
+  }
+
+  .moduleArrow {
+    position: static;
+    flex: 0 0 auto;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--fg-muted);
+    box-shadow: none;
+    opacity: 0.6;
+  }
+
+  .moduleArrow svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .moduleEnglish {
+    display: none;
+  }
+
+  .moreSection {
+    margin-top: 22px;
+  }
+
+  .moreHead {
+    padding: 0 32px 6px;
+    font-size: 13px;
+    color: var(--fg-muted);
+  }
+
+  .moreGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 0 16px;
+    border-radius: 18px;
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .moreCard {
+    position: relative;
+    min-height: 44px;
+    padding: 11px 16px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .moreCard::after {
+    content: "";
+    position: absolute;
+    left: 57px;
+    right: 0;
+    bottom: 0;
+    height: 0.5px;
+    background: rgba(60, 60, 67, 0.18);
+  }
+
+  .moreCard:last-child::after {
+    display: none;
+  }
+
+  .moreIcon {
+    width: 29px;
+    height: 29px;
+    border-radius: 7px;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  .moreCopy strong {
+    font-size: 17px;
+    font-weight: 400;
+  }
+
+  .moreCopy small {
+    font-size: 12px;
+  }
+
+  .emptyState {
+    border: 0;
+    border-radius: 18px;
+    background: var(--bg-card);
+    margin: 12px 16px 0;
+    padding: 28px 16px;
+    font-size: 15px;
+    color: var(--fg-muted);
+    box-shadow: none;
   }
 }

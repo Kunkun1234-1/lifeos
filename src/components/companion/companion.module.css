@@ -1,0 +1,438 @@
+/* 陪伴计时 — floating bubble + sheet (mobile-only feature) */
+
+.bubble {
+  position: fixed;
+  z-index: 80;
+  display: none;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bg-card) 82%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.25) inset;
+  left: 8px;
+  transform: translateY(-50%);
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.bubbleRight {
+  left: auto;
+  right: 8px;
+}
+
+.bubbleHead {
+  position: absolute;
+  inset: 6px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.ringTrack {
+  fill: none;
+  stroke: rgba(60, 60, 67, 0.15);
+  stroke-width: 3;
+}
+
+.ringFill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.5s linear;
+}
+
+.ringRest {
+  stroke: var(--gold, #c9902c);
+}
+
+.bubbleTime {
+  position: absolute;
+  left: 50%;
+  bottom: -18px;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-card) 88%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--fg);
+  font-size: max(var(--min-font, 0px), 11px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+}
+
+.bubbleDone {
+  animation: companion-bounce 1s ease-in-out infinite;
+}
+
+@keyframes companion-bounce {
+  0%, 100% { transform: translateY(-50%); }
+  50% { transform: translateY(calc(-50% - 6px)); }
+}
+
+.bubbleDragging {
+  transition: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.25) inset;
+}
+
+/* iOS-style top banner */
+.banner {
+  position: fixed;
+  z-index: 95;
+  top: max(env(safe-area-inset-top), 8px);
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg-card) 90%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), 0 0 0 0.5px rgba(60, 60, 67, 0.2);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation: companion-banner-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+@keyframes companion-banner-in {
+  from { transform: translateY(-120%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.bannerIcon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.bannerText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.bannerText strong {
+  font-size: 15px;
+}
+
+.bannerText span {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+@media (max-width: 1050px) {
+  .bubble {
+    display: block;
+  }
+}
+
+/* ===== Sheet ===== */
+
+.sheet {
+  width: min(430px, 94vw);
+}
+
+.body {
+  padding: 4px 16px 24px;
+}
+
+.navBtn {
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 14px 14px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #f4ead2, #e9dcbd);
+  box-shadow: inset 0 0 0 1px rgba(120, 96, 48, 0.18);
+  color: #4a3a22;
+}
+
+.pose {
+  width: 150px;
+  height: auto;
+}
+
+.segWrap {
+  width: 100%;
+  max-width: 280px;
+}
+
+.seg {
+  display: flex;
+  padding: 2px;
+  border-radius: 10px;
+  background: rgba(60, 50, 20, 0.12);
+}
+
+.seg button {
+  flex: 1;
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #4a3a22;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.seg button[data-selected] {
+  background: #fffdf6;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  font-weight: 700;
+}
+
+.clock {
+  font-family: var(--font-display-en, ui-monospace), ui-monospace, monospace;
+  font-size: 56px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+  line-height: 1;
+  color: #3d2f18;
+}
+
+.clockDone {
+  color: var(--accent);
+}
+
+.progressTrack {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(60, 50, 20, 0.14);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.5s linear;
+}
+
+.progressRest {
+  background: var(--gold, #c9902c);
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  max-width: 300px;
+}
+
+.actions > * {
+  flex: 1;
+}
+
+.btnFilled,
+.btnTinted {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btnFilled {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btnTinted {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.board > .btnTinted {
+  width: 100%;
+  max-width: 300px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btnFilled:hover {
+    background: var(--accent-strong, var(--accent));
+  }
+
+  .btnTinted:hover {
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+}
+
+.footnote {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--fg-muted);
+  text-align: center;
+}
+
+.groupTitle {
+  margin: 20px 0 6px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.group {
+  border-radius: 14px;
+  background: var(--bg-card);
+  overflow: hidden;
+}
+
+html[data-wallpaper="on"] .group {
+  background: color-mix(in srgb, var(--bg-card) 82%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 14px;
+}
+
+.row::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 0;
+  bottom: 0;
+  height: 0.5px;
+  background: rgba(60, 60, 67, 0.18);
+}
+
+.row:last-child::after {
+  display: none;
+}
+
+.rowTitle {
+  flex: 1;
+  font-size: 15px;
+  color: var(--fg);
+}
+
+.rowUnit {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 9px;
+  background: rgba(118, 118, 128, 0.12);
+}
+
+.stepBtn {
+  display: grid;
+  width: 36px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.stepVal {
+  min-width: 34px;
+  text-align: center;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.toggle {
+  position: relative;
+  width: 51px;
+  height: 31px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(120, 120, 128, 0.32);
+  cursor: pointer;
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+
+.toggle:disabled {
+  opacity: 0.45;
+}
+
+.toggleOn {
+  background: var(--accent);
+}
+
+.toggleThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s;
+}
+
+.toggleOn .toggleThumb {
+  transform: translateX(20px);
+}
+
+/* buttons used inside the board need iOS classes only on mobile;
+   give them a desktop fallback so the dialog looks right ≥721px too. */
+@media (hover: hover) and (pointer: fine) {
+  .stepBtn:hover {
+    color: var(--accent-strong, var(--accent));
+  }
+
+  .banner:hover {
+    filter: brightness(1.02);
+  }
+}

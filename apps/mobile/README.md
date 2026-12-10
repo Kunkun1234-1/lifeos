@@ -50,3 +50,38 @@ Google/Apple 登录在 WKWebView 里会被拒绝（`disallowed_useragent`），�
 Google/Apple 登录才可用。自定义 scheme 回调（`com.kunkun1234.lifeos://`）只在
 非生产环境可用，用于本地 `CAP_SERVER_URL=http://…` 开发调试。
 用户名/密码登录直接在 WebView 内完成。
+
+## 陪伴计时（Live Activity / 灵动岛）
+
+`ios/App/CompanionWidget` 是一个 Widget Extension target
+（`com.kunkun1234.lifeos.CompanionWidget`，iOS 17），配合 App 内的
+`Companion` Capacitor 插件（`ios/App/App/CompanionPlugin.swift`）实现
+「陪伴计时」的灵动岛 / 锁屏 Live Activity 与结束提醒。
+
+- Web 侧通过 `Companion.sync(payload)` 把当前计时器 + 配置一次性推给原生，
+  `CompanionEngine`（`ios/App/Shared/CompanionEngine.swift`）持久化到
+  `UserDefaults` 并按状态 启动/更新/结束 Live Activity、调度
+  `companion-end` 本地通知（前台时由 AppDelegate 抑制横幅，Web 自己展示横幅）。
+- Live Activity 上的按钮是 `LiveActivityIntent`
+  （`ios/App/Shared/CompanionIntents.swift`，App 与 Widget 两个 target 共用），
+  在 App 进程执行、复用与 Web 相同的 reducer 语义；结果通过
+  `companionAction` 事件（`{timer, open?}`）回传给 Web。
+- 深链 `lifeos://companion`（widgetURL）→ `companionAction {open:true}`，
+  Web 收到后打开计时 Sheet。
+
+### DEBUG 启动参数（仅 Debug 构建生效）
+
+```sh
+xcrun simctl launch <device> com.kunkun1234.lifeos \
+  -companionDemo running        # 注入演示状态: running|paused|finished|ending15(15s后结束)
+  -companionIntent toggle       # 启动 2s 后执行一次: toggle|reset|switch
+  -companionRender /tmp/render  # 用 ImageRenderer 把锁屏/灵动岛视图渲染成 PNG
+```
+
+Web 侧另有 dev 钩子：`NODE_ENV!==production` 时打开
+`?companionDebug=start1` 会启动一个 1 分钟的工作计时，便于验证
+JS→原生 sync 链路：
+
+```sh
+CAP_SERVER_URL='http://localhost:3000/tasks?companionDebug=start1' npm run ios:sync
+```

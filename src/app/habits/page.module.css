@@ -1,19 +1,19 @@
 .page {
-  --habit-green: #249d6d;
-  --habit-green-deep: #096149;
-  --habit-lime: #b9ca31;
+  --habit-green: var(--accent);
+  --habit-green-deep: var(--accent-strong);
+  --habit-lime: var(--gold);
   --habit-gold: #c9a227;
   --habit-red: #c5554a;
-  --habit-cream: #f7f7ed;
-  --habit-card: #fffef8;
-  --habit-ink: #063b2f;
+  --habit-cream: var(--bg-page);
+  --habit-card: var(--bg-card);
+  --habit-ink: var(--bg-panel-ink);
   --habit-border: #d9dcc3;
   min-height: calc(100vh - var(--app-header-height, 56px));
   padding: 18px 18px 28px;
   color: #18231f;
   background:
-    radial-gradient(circle at 82% 8%, rgba(185, 202, 49, 0.12), transparent 18rem),
-    linear-gradient(160deg, rgba(36, 157, 109, 0.04), transparent 40%),
+    radial-gradient(circle at 82% 8%, color-mix(in srgb, var(--gold) 12%, transparent), transparent 18rem),
+    linear-gradient(160deg, color-mix(in srgb, var(--accent) 4%, transparent), transparent 40%),
     var(--habit-cream);
 }
 
@@ -70,8 +70,28 @@
   border-color: color-mix(in srgb, var(--habit-lime) 40%, var(--habit-ink));
 }
 
-.btnPrimary:hover {
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .btnPrimary {
+    color: hsl(from var(--gold-pale) calc(h + 1) calc(s - 22) calc(l + 15));
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+  .btnPrimary:hover {
   background: #0a4a3a;
+  }
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  @media (hover: hover) and (pointer: fine) {
+
+    .btnPrimary:hover {
+    background: hsl(from var(--bg-panel-ink) calc(h - 1) calc(s - 5) calc(l + 4));
+    }
+  }
 }
 
 .btnPrimary:disabled,
@@ -82,20 +102,30 @@
 }
 
 .btnGhost {
-  background: rgba(255, 254, 248, 0.8);
+  background: color-mix(in srgb, var(--bg-card) 80%, transparent);
   color: #34423b;
   border-color: var(--habit-border);
 }
 
-.btnGhost:hover {
+@media (hover: hover) and (pointer: fine) {
+
+  .btnGhost:hover {
   border-color: var(--habit-green);
   color: var(--habit-green-deep);
+  }
 }
 
 .btnSecondary {
-  background: #eef3df;
+  background: var(--bg-sunken);
   color: var(--habit-green-deep);
   border-color: #c8d48a;
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .btnSecondary {
+    border-color: hsl(from var(--gold-pale) calc(h + 6) calc(s - 35) calc(l - 6));
+  }
 }
 
 .layout {
@@ -113,6 +143,13 @@
   overflow: hidden;
 }
 
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .panel {
+    border: 1px solid hsl(from var(--gold-pale) calc(h + 6) calc(s - 35) calc(l - 6));
+  }
+}
+
 .panelHead {
   display: flex;
   flex-wrap: wrap;
@@ -121,7 +158,7 @@
   gap: 10px;
   padding: 14px 16px;
   border-bottom: 1px solid var(--habit-border);
-  background: linear-gradient(180deg, #fbfbf1, #f4f6e8);
+  background: linear-gradient(180deg, var(--bg-raised), var(--bg-page));
 }
 
 .panelTitle {
@@ -153,14 +190,17 @@
   height: 32px;
   border-radius: 8px;
   border: 1px solid var(--habit-border);
-  background: #fffef8;
+  background: var(--bg-card);
   color: #34423b;
   cursor: pointer;
 }
 
-.iconBtn:hover {
+@media (hover: hover) and (pointer: fine) {
+
+  .iconBtn:hover {
   border-color: var(--habit-green);
   color: var(--habit-green-deep);
+  }
 }
 
 .statsRow {
@@ -174,6 +214,13 @@
   border: 1px solid #c8d48a;
   border-radius: 14px;
   background: var(--habit-card);
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .statCard {
+    border: 1px solid hsl(from var(--gold-pale) calc(h + 6) calc(s - 35) calc(l - 6));
+  }
 }
 
 .statLabel {
@@ -263,7 +310,7 @@
 .habitMeta {
   display: block;
   margin-top: 2px;
-  font-size: 10px;
+  font-size: max(var(--min-font, 0px), 10px);
   font-weight: 650;
   color: #89948e;
 }
@@ -283,7 +330,7 @@
   margin: 0 auto;
   border-radius: 9px;
   border: 1.5px solid #d5d9c0;
-  background: #f4f5ea;
+  background: var(--bg-page);
   color: transparent;
   cursor: pointer;
   transition:
@@ -292,9 +339,12 @@
     transform 0.12s ease;
 }
 
-.cellBtn:hover:not(:disabled) {
+@media (hover: hover) and (pointer: fine) {
+
+  .cellBtn:hover:not(:disabled) {
   border-color: var(--habit-green);
   transform: translateY(-1px);
+  }
 }
 
 .cellBtn:disabled {
@@ -303,10 +353,19 @@
 }
 
 .cellBtn[data-checked="true"] {
-  background: linear-gradient(160deg, #3bbf7e, #249d6d);
+  background: linear-gradient(160deg, #3bbf7e, var(--accent));
   border-color: #1f8a5e;
   color: #f7ffd0;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .cellBtn[data-checked="true"] {
+    background: linear-gradient(160deg, hsl(from var(--accent-strong) calc(h - 13) calc(s - 30) calc(l + 28)), var(--accent));
+    border-color: hsl(from var(--accent-strong) calc(h - 8) calc(s - 20) calc(l + 12));
+    color: hsl(from var(--gold-pale) calc(h + 7) calc(s + 19) calc(l + 16));
+  }
 }
 
 .cellBtn[data-checked="true"][data-negative="true"] {
@@ -317,7 +376,7 @@
 
 .cellBtn[data-today="true"]:not([data-checked="true"]) {
   border-color: color-mix(in srgb, var(--habit-green) 55%, #d5d9c0);
-  box-shadow: inset 0 0 0 1px rgba(36, 157, 109, 0.08);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .rowActions {
@@ -392,5 +451,188 @@
   .habitCol {
     width: 140px;
     min-width: 120px;
+  }
+}
+
+@media (max-width: 620px) {
+  .statsRow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .statCard {
+    padding: 10px;
+  }
+
+  .statLabel {
+    font-size: 12px;
+  }
+
+  .statValue {
+    font-size: 22px;
+  }
+}
+
+:global(html[data-wallpaper="on"]) .page {
+  background: transparent;
+}
+:global(html[data-wallpaper="on"]) :where(.panel, .statCard) {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+/* ===== iOS mobile (≤720px) ===== */
+@media (max-width: 720px) {
+  .statsRow {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .statCard {
+    min-height: 64px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 18px;
+    background: var(--bg-card);
+    box-shadow: none;
+  }
+
+  .statLabel {
+    font-size: 13px;
+    color: var(--fg-muted);
+  }
+
+  .statValue {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--fg-strong);
+  }
+
+  .panel {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .panelHead {
+    padding: 0 4px;
+    margin-bottom: 8px;
+  }
+
+  .panelTitle {
+    color: var(--fg-muted);
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+
+  .weekLabel {
+    color: var(--fg-muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .weekNav .iconBtn {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+  }
+
+  .tableWrap {
+    overflow-x: auto;
+    border-radius: 18px;
+    background: var(--bg-card);
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .table {
+    min-width: 560px;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .table th {
+    padding: 10px 6px 6px;
+    border-bottom: 0;
+    color: var(--fg-muted);
+    font-size: 11px;
+    font-weight: 400;
+  }
+
+  .table th[data-today="true"] {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .dayNum {
+    font-size: 13px;
+  }
+
+  .table td {
+    padding: 6px;
+    border-bottom: 0;
+  }
+
+  .table tr:last-child td {
+    padding-bottom: 10px;
+  }
+
+  .cellBtn {
+    width: 34px;
+    height: 34px;
+    margin: 0 auto;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(118, 118, 128, 0.1);
+    color: transparent;
+  }
+
+  .cellBtn[data-checked="true"] {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--accent);
+  }
+
+  .cellBtn[data-negative="true"][data-checked="true"] {
+    background: color-mix(in srgb, var(--danger) 15%, transparent);
+    color: var(--danger);
+  }
+
+  .habitCol {
+    position: sticky;
+    left: 0;
+    min-width: 0;
+    background: var(--bg-card);
+  }
+
+  .habitCell {
+    padding: 4px 8px;
+  }
+
+  .habitTitle {
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .habitMeta {
+    font-size: 12px;
+    color: var(--fg-muted);
+  }
+
+  .rateCell {
+    color: var(--fg-muted);
+    font-size: 13px;
+  }
+
+  .empty {
+    padding: 20px 0;
+    border: 0;
+    background: transparent;
+    color: var(--fg-muted);
+    font-size: 15px;
+    text-align: center;
   }
 }

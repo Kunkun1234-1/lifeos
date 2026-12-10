@@ -49,7 +49,7 @@ export function TopNav() {
             <div className="font-display text-[20px] font-bold tracking-[0.06em] text-[#554c40] lg:text-[24px]">
               Game Life
             </div>
-            <div className="hidden font-display-en text-[9px] tracking-[0.22em] text-[#8a7d68]/90 xl:block">
+            <div className="hidden font-display-en text-[max(var(--min-font,0px),9px)] tracking-[0.22em] text-[#8a7d68]/90 xl:block">
               Life OS
             </div>
           </div>
@@ -105,7 +105,7 @@ export function TopNav() {
                       </span>
                       <span
                         className={cn(
-                          "hidden font-display-en text-[8px] xl:inline",
+                          "hidden font-display-en text-[max(var(--min-font,0px),8px)] xl:inline",
                           active ? "text-[var(--gold-deep)]/80" : "text-[#cabd99]/80",
                         )}
                       >
@@ -137,7 +137,7 @@ export function TopNav() {
                 />
                 <span className="font-mono text-[12px] font-bold text-[#fff3ce]">
                   {resin.current}
-                  <span className="text-[10px] text-[#cabd99]">/{resin.max}</span>
+                  <span className="text-[max(var(--min-font,0px),10px)] text-[#cabd99]">/{resin.max}</span>
                 </span>
               </div>
             )}
@@ -185,14 +185,14 @@ export function TopNav() {
                   </span>
                   {mounted && user?.equippedTitle && (
                     <span
-                      className="hidden rounded-sm bg-[var(--gold-tint)] px-1 font-display text-[10px] font-semibold text-[var(--gold-deep)] xl:inline"
+                      className="hidden rounded-sm bg-[var(--gold-tint)] px-1 font-display text-[max(var(--min-font,0px),10px)] font-semibold text-[var(--gold-deep)] xl:inline"
                       title={user.equippedTitle.name}
                     >
                       {user.equippedTitle.emoji} {user.equippedTitle.name}
                     </span>
                   )}
                 </div>
-                <div className="font-display-en text-[9px] tracking-[0.18em] text-[#cabd99]">
+                <div className="font-display-en text-[max(var(--min-font,0px),9px)] tracking-[0.18em] text-[#cabd99]">
                   Lv.{mounted ? (user?.level ?? 1) : 1}
                 </div>
               </div>
@@ -237,7 +237,7 @@ function InboxButton() {
         >
           <div className="font-display text-[12px] font-semibold text-[var(--fg-strong)]">信箱 · Inbox</div>
           <div className="mt-1 text-[11px] text-[var(--fg-subtle)]">暂无新邮件。</div>
-          <div className="mt-2 border-t border-[var(--border)] pt-2 text-[10px] text-[var(--fg-subtle)]">
+          <div className="mt-2 border-t border-[var(--border)] pt-2 text-[max(var(--min-font,0px),10px)] text-[var(--fg-subtle)]">
             活动奖励 / 系统消息将在这里送达。
           </div>
         </div>
@@ -273,7 +273,7 @@ function NotificationsButton() {
         >
           <div className="font-display text-[12px] font-semibold text-[var(--fg-strong)]">通知 · Notifications</div>
           <div className="mt-1 text-[11px] text-[var(--fg-subtle)]">暂无新通知。</div>
-          <div className="mt-2 border-t border-[var(--border)] pt-2 text-[10px] text-[var(--fg-subtle)]">
+          <div className="mt-2 border-t border-[var(--border)] pt-2 text-[max(var(--min-font,0px),10px)] text-[var(--fg-subtle)]">
             升级 / 解锁成就 / 限时活动提醒会出现在此。
           </div>
         </div>

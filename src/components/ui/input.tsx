@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const baseField =
-  "flex w-full rounded-sm bg-white/70 px-3 py-2 text-sm text-[var(--fg-strong)] placeholder:text-[var(--fg-subtle)] border border-[var(--border-strong)]/60 transition-all focus:border-[var(--gold)] focus:shadow-[0_0_0_2px_var(--gold-tint)] focus:outline-none disabled:opacity-50";
+  "flex w-full rounded-lg bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--fg-strong)] placeholder:text-[var(--fg-subtle)] border border-[var(--border)] transition-colors hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:shadow-[var(--ring)] focus:outline-none disabled:opacity-50";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, type = "text", ...props }, ref) => (
@@ -23,7 +23,7 @@ export const Label = React.forwardRef<HTMLLabelElement, React.LabelHTMLAttribute
     <label
       ref={ref}
       className={cn(
-        "text-[11px] font-display-en font-semibold uppercase tracking-[0.2em] text-[var(--gold-deep)]",
+        "text-xs font-semibold text-[var(--fg-muted)]",
         className
       )}
       {...props}

@@ -1,0 +1,2858 @@
+{
+ "deskBoy": {
+  "file": "desk-boy",
+  "defs": {
+   "armWave": [
+    "comp",
+    1,
+    [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "erode",
+      2,
+      [
+       "diff",
+       "boy.png",
+       24
+      ]
+     ],
+     [
+      "left",
+      560
+     ],
+     [
+      "below",
+      600
+     ]
+    ]
+   ],
+   "armHand": [
+    "comp",
+    1,
+    [
+     "and",
+     [
+      "ref",
+      "armWave"
+     ],
+     [
+      "skin"
+     ]
+    ]
+   ],
+   "skinL": [
+    "comp",
+    1,
+    [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "skin"
+     ],
+     [
+      "box",
+      430,
+      980,
+      685,
+      1148
+     ]
+    ]
+   ],
+   "skinR": [
+    "comp",
+    1,
+    [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "skin"
+     ],
+     [
+      "box",
+      680,
+      980,
+      900,
+      1148
+     ]
+    ]
+   ],
+   "cuffL": [
+    "comp",
+    1,
+    [
+     "and",
+     [
+      "cream"
+     ],
+     [
+      "box",
+      360,
+      940,
+      560,
+      1065
+     ]
+    ]
+   ],
+   "cuffR": [
+    "comp",
+    1,
+    [
+     "and",
+     [
+      "cream"
+     ],
+     [
+      "box",
+      780,
+      940,
+      960,
+      1065
+     ]
+    ]
+   ],
+   "stringL": [
+    "box",
+    590,
+    835,
+    658,
+    1045
+   ],
+   "stringR": [
+    "box",
+    682,
+    835,
+    752,
+    1045
+   ],
+   "waveRim": [
+    "and",
+    [
+     "alphaOf",
+     "boy-wave.png",
+     8
+    ],
+    [
+     "not",
+     [
+      "alphaOf",
+      "boy-wave.png",
+      240
+     ]
+    ]
+   ]
+  },
+  "parts": [
+   {
+    "name": "body",
+    "source": "boy.png",
+    "z": 0,
+    "base": true,
+    "mask": [
+     "all"
+    ],
+    "pivot": [
+     655,
+     900
+    ]
+   },
+   {
+    "name": "armRaised",
+    "source": "boy-wave.png",
+    "z": 1,
+    "parent": "body",
+    "restAlpha": 0,
+    "mask": [
+     "and",
+     [
+      "sub",
+      [
+       "ref",
+       "armWave"
+      ],
+      [
+       "aboveComp",
+       "armHand",
+       -15,
+       [
+        "all"
+       ]
+      ]
+     ],
+     [
+      "not",
+      [
+       "and",
+       [
+        "dark",
+        110
+       ],
+       [
+        "not",
+        [
+         "dilate",
+         4,
+         [
+          "skin"
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     545,
+     990
+    ],
+    "stress": {
+     "rot": 0.25,
+     "x": 6,
+     "y": 6
+    },
+    "capDarkAbove": 900
+   },
+   {
+    "name": "sleeveWave",
+    "source": "boy-wave.png",
+    "z": 1.5,
+    "parent": "body",
+    "restAlpha": 0,
+    "mask": [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "box",
+      320,
+      880,
+      672,
+      1136
+     ]
+    ],
+    "pivot": [
+     540,
+     1000
+    ],
+    "stress": {}
+   },
+   {
+    "name": "boyRim",
+    "source": "boy.png",
+    "z": 1.4,
+    "parent": "body",
+    "carve": true,
+    "holeGrow": 0,
+    "mask": [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "dilate",
+      2,
+      [
+       "and",
+       [
+        "ref",
+        "waveRim"
+       ],
+       [
+        "box",
+        300,
+        850,
+        700,
+        1160
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     540,
+     1000
+    ],
+    "stress": {}
+   },
+   {
+    "name": "handL",
+    "source": "boy.png",
+    "z": 2,
+    "parent": "body",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "box",
+      370,
+      840,
+      710,
+      1150
+     ],
+     [
+      "alphaOf",
+      "boy-wave.png",
+      8
+     ]
+    ],
+    "mask": [
+     "and",
+     [
+      "or",
+      [
+       "ref",
+       "skinL"
+      ],
+      [
+       "and",
+       [
+        "dilate",
+        25,
+        [
+         "ref",
+         "skinL"
+        ]
+       ],
+       [
+        "ref",
+        "cuffL"
+       ]
+      ],
+      [
+       "and",
+       [
+        "alpha"
+       ],
+       [
+        "box",
+        390,
+        930,
+        600,
+        1018
+       ]
+      ]
+     ],
+     [
+      "not",
+      [
+       "dilate",
+       4,
+       [
+        "ref",
+        "skinR"
+       ]
+      ]
+     ],
+     [
+      "not",
+      [
+       "and",
+       [
+        "ref",
+        "stringL"
+       ],
+       [
+        "not",
+        [
+         "dilate",
+         3,
+         [
+          "skin"
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    "keepOut": [
+     "or",
+     [
+      "box",
+      595,
+      990,
+      655,
+      1040
+     ],
+     [
+      "box",
+      685,
+      990,
+      750,
+      1040
+     ]
+    ],
+    "pivot": [
+     490,
+     1000
+    ],
+    "stress": {
+     "rot": 0.12,
+     "y": 11
+    },
+    "fillBg": true,
+    "cap": 10,
+    "feather": 2
+   },
+   {
+    "name": "handR",
+    "source": "boy.png",
+    "z": 3,
+    "parent": "body",
+    "carve": true,
+    "fillRegion": [
+     "box",
+     660,
+     840,
+     1040,
+     1150
+    ],
+    "mask": [
+     "and",
+     [
+      "or",
+      [
+       "ref",
+       "skinR"
+      ],
+      [
+       "and",
+       [
+        "dilate",
+        25,
+        [
+         "ref",
+         "skinR"
+        ]
+       ],
+       [
+        "ref",
+        "cuffR"
+       ]
+      ],
+      [
+       "and",
+       [
+        "alpha"
+       ],
+       [
+        "box",
+        720,
+        930,
+        950,
+        1018
+       ]
+      ]
+     ],
+     [
+      "not",
+      [
+       "dilate",
+       4,
+       [
+        "ref",
+        "skinL"
+       ]
+      ]
+     ],
+     [
+      "not",
+      [
+       "and",
+       [
+        "ref",
+        "stringR"
+       ],
+       [
+        "not",
+        [
+         "dilate",
+         3,
+         [
+          "skin"
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    "keepOut": [
+     "or",
+     [
+      "box",
+      595,
+      990,
+      655,
+      1040
+     ],
+     [
+      "box",
+      685,
+      990,
+      750,
+      1040
+     ]
+    ],
+    "pivot": [
+     850,
+     1000
+    ],
+    "stress": {
+     "rot": 0.12,
+     "y": 11
+    },
+    "fillShared": true,
+    "fillBg": true,
+    "cap": 10,
+    "feather": 2
+   },
+   {
+    "name": "head",
+    "source": "boy.png",
+    "z": 4,
+    "parent": "body",
+    "carve": true,
+    "fillRegion": [
+     "box",
+     375,
+     742,
+     950,
+     800
+    ],
+    "mask": [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "above",
+      775
+     ]
+    ],
+    "pivot": [
+     660,
+     795
+    ],
+    "fillLuma": [
+     [
+      "or",
+      [
+       "part",
+       "eyeL"
+      ],
+      [
+       "part",
+       "eyeR"
+      ]
+     ],
+     [
+      "and",
+      [
+       "or",
+       [
+        "dilate",
+        14,
+        [
+         "part",
+         "eyeL"
+        ]
+       ],
+       [
+        "dilate",
+        14,
+        [
+         "part",
+         "eyeR"
+        ]
+       ]
+      ],
+      [
+       "not",
+       [
+        "or",
+        [
+         "dilate",
+         8,
+         [
+          "part",
+          "eyeL"
+         ]
+        ],
+        [
+         "dilate",
+         8,
+         [
+          "part",
+          "eyeR"
+         ]
+        ]
+       ]
+      ],
+      [
+       "alpha"
+      ],
+      [
+       "skin"
+      ]
+     ]
+    ],
+    "stress": {
+     "rot": 0.15,
+     "y": 12
+    }
+   },
+   {
+    "name": "eyeL",
+    "source": "boy.png",
+    "z": 5,
+    "parent": "head",
+    "carve": true,
+    "holeGrow": 6,
+    "fillRing": [
+     4,
+     8,
+     "skin"
+    ],
+    "fillRegion": [
+     "box",
+     530,
+     535,
+     660,
+     715
+    ],
+    "mask": [
+     "dilate",
+     2,
+     [
+      "comp",
+      1,
+      [
+       "erode",
+       4,
+       [
+        "and",
+        [
+         "alpha"
+        ],
+        [
+         "dark",
+         55
+        ],
+        [
+         "box",
+         545,
+         556,
+         635,
+         685
+        ]
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     588,
+     617
+    ],
+    "stress": {
+     "x": 5,
+     "sy": 0.1
+    },
+    "fillClone": [
+     0,
+     0,
+     "boy-sleep.png",
+     "skin"
+    ]
+   },
+   {
+    "name": "eyeR",
+    "source": "boy.png",
+    "z": 6,
+    "parent": "head",
+    "carve": true,
+    "holeGrow": 6,
+    "fillRing": [
+     4,
+     8,
+     "skin"
+    ],
+    "fillRegion": [
+     "box",
+     740,
+     535,
+     880,
+     715
+    ],
+    "mask": [
+     "dilate",
+     2,
+     [
+      "comp",
+      1,
+      [
+       "erode",
+       4,
+       [
+        "and",
+        [
+         "alpha"
+        ],
+        [
+         "dark",
+         55
+        ],
+        [
+         "box",
+         762,
+         556,
+         848,
+         685
+        ]
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     805,
+     617
+    ],
+    "stress": {
+     "x": -5,
+     "sy": 0.1
+    },
+    "fillClone": [
+     0,
+     0,
+     "boy-sleep.png",
+     "skin"
+    ]
+   },
+   {
+    "name": "handRaised",
+    "source": "boy-wave.png",
+    "z": 7,
+    "parent": "armRaised",
+    "restAlpha": 0,
+    "mask": [
+     "and",
+     [
+      "aboveComp",
+      "armHand",
+      25,
+      [
+       "ref",
+       "armWave"
+      ]
+     ],
+     [
+      "not",
+      [
+       "and",
+       [
+        "dark",
+        110
+       ],
+       [
+        "not",
+        [
+         "dilate",
+         4,
+         [
+          "skin"
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     380,
+     815
+    ],
+    "stress": {
+     "rot": 0.4
+    },
+    "capDarkAbove": 762
+   },
+   {
+    "name": "eyesClosed",
+    "source": "boy-sleep.png",
+    "z": 8,
+    "parent": "head",
+    "restAlpha": 0,
+    "mask": [
+     "or",
+     [
+      "dilate",
+      2,
+      [
+       "comp",
+       1,
+       [
+        "and",
+        [
+         "alpha"
+        ],
+        [
+         "dark",
+         95
+        ],
+        [
+         "box",
+         540,
+         628,
+         640,
+         678
+        ]
+       ]
+      ]
+     ],
+     [
+      "dilate",
+      2,
+      [
+       "comp",
+       1,
+       [
+        "and",
+        [
+         "alpha"
+        ],
+        [
+         "dark",
+         95
+        ],
+        [
+         "box",
+         755,
+         628,
+         850,
+         678
+        ]
+       ]
+      ]
+     ]
+    ],
+    "cap": 3,
+    "pivot": [
+     655,
+     620
+    ],
+    "stress": {}
+   }
+  ]
+ },
+ "lyingDog": {
+  "file": "lying-dog",
+  "parts": [
+   {
+    "name": "body",
+    "source": "dog.png",
+    "z": 0,
+    "base": true,
+    "mask": [
+     "all"
+    ],
+    "pivot": [
+     700,
+     800
+    ]
+   },
+   {
+    "name": "tail",
+    "source": "dog.png",
+    "z": 1,
+    "parent": "body",
+    "carve": true,
+    "holeGrow": 8,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      12,
+      [
+       "part",
+       "tail"
+      ]
+     ],
+     [
+      "box",
+      1050,
+      545,
+      1370,
+      720
+     ]
+    ],
+    "mask": [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "poly",
+      [
+       [
+        1055,
+        470
+       ],
+       [
+        1060,
+        385
+       ],
+       [
+        1095,
+        335
+       ],
+       [
+        1145,
+        300
+       ],
+       [
+        1195,
+        292
+       ],
+       [
+        1245,
+        300
+       ],
+       [
+        1285,
+        345
+       ],
+       [
+        1308,
+        400
+       ],
+       [
+        1320,
+        470
+       ],
+       [
+        1322,
+        560
+       ],
+       [
+        1330,
+        620
+       ],
+       [
+        1350,
+        650
+       ],
+       [
+        1362,
+        680
+       ],
+       [
+        1330,
+        700
+       ],
+       [
+        1280,
+        692
+       ],
+       [
+        1230,
+        652
+       ],
+       [
+        1180,
+        612
+       ],
+       [
+        1120,
+        572
+       ],
+       [
+        1075,
+        525
+       ],
+       [
+        1050,
+        500
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     1280,
+     660
+    ],
+    "stress": {
+     "rot": 0.35
+    },
+    "fillShared": true,
+    "feather": 2,
+    "cap": 8
+   },
+   {
+    "name": "pawL",
+    "source": "dog.png",
+    "z": 2,
+    "parent": "body",
+    "carve": true,
+    "fillRegion": [
+     "box",
+     180,
+     695,
+     510,
+     765
+    ],
+    "mask": [
+     "comp",
+     1,
+     [
+      "and",
+      [
+       "alpha"
+      ],
+      [
+       "light",
+       160
+      ],
+      [
+       "box",
+       180,
+       720,
+       515,
+       915
+      ]
+     ]
+    ],
+    "pivot": [
+     345,
+     760
+    ],
+    "stress": {
+     "rot": 0.08,
+     "y": 8
+    },
+    "fillShared": true
+   },
+   {
+    "name": "pawR",
+    "source": "dog.png",
+    "z": 3,
+    "parent": "body",
+    "carve": true,
+    "fillRegion": [
+     "box",
+     620,
+     730,
+     1000,
+     800
+    ],
+    "mask": [
+     "comp",
+     1,
+     [
+      "and",
+      [
+       "alpha"
+      ],
+      [
+       "light",
+       160
+      ],
+      [
+       "box",
+       620,
+       758,
+       1000,
+       930
+      ]
+     ]
+    ],
+    "pivot": [
+     800,
+     775
+    ],
+    "stress": {
+     "rot": 0.08,
+     "y": 8
+    },
+    "fillShared": true
+   },
+   {
+    "name": "head",
+    "source": "dog.png",
+    "z": 4,
+    "parent": "body",
+    "carve": true,
+    "fillRegion": [
+     "or",
+     [
+      "box",
+      140,
+      700,
+      1140,
+      840
+     ],
+     [
+      "box",
+      1095,
+      420,
+      1185,
+      800
+     ]
+    ],
+    "mask": [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "above",
+      758
+     ],
+     [
+      "or",
+      [
+       "left",
+       1125
+      ],
+      [
+       "and",
+       [
+        "left",
+        1180
+       ],
+       [
+        "below",
+        430
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     880,
+     690
+    ],
+    "stress": {
+     "rot": 0.14,
+     "y": 10
+    },
+    "fillShared": true,
+    "fillTint": [
+     [
+      "box",
+      140,
+      705,
+      1140,
+      780
+     ],
+     [
+      0.9,
+      0.78,
+      0.6
+     ]
+    ],
+    "feather": 2,
+    "cap": 10
+   },
+   {
+    "name": "earL",
+    "source": "dog.png",
+    "z": 5,
+    "parent": "head",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      12,
+      [
+       "part",
+       "earL"
+      ]
+     ],
+     [
+      "box",
+      330,
+      315,
+      620,
+      365
+     ]
+    ],
+    "mask": [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "box",
+      320,
+      10,
+      620,
+      350
+     ]
+    ],
+    "pivot": [
+     470,
+     325
+    ],
+    "stress": {
+     "rot": 0.38
+    },
+    "fillShared": true,
+    "feather": 2,
+    "cap": 8
+   },
+   {
+    "name": "earR",
+    "source": "dog.png",
+    "z": 6,
+    "parent": "head",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      12,
+      [
+       "part",
+       "earR"
+      ]
+     ],
+     [
+      "box",
+      760,
+      300,
+      1130,
+      355
+     ]
+    ],
+    "mask": [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "box",
+      760,
+      60,
+      1130,
+      340
+     ]
+    ],
+    "pivot": [
+     950,
+     305
+    ],
+    "stress": {
+     "rot": 0.38
+    },
+    "fillShared": true,
+    "feather": 2,
+    "cap": 8
+   }
+  ]
+ },
+ "gamer": {
+  "file": "gamer",
+  "parts": [
+   {
+    "name": "body",
+    "source": "gamer.webp",
+    "z": 0,
+    "base": true,
+    "mask": [
+     "all"
+    ],
+    "pivot": [
+     272,
+     500
+    ]
+   },
+   {
+    "name": "pad",
+    "source": "gamer.webp",
+    "z": 1,
+    "parent": "body",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      12,
+      [
+       "part",
+       "pad"
+      ]
+     ],
+     [
+      "box",
+      150,
+      465,
+      400,
+      555
+     ]
+    ],
+    "mask": [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "box",
+      150,
+      470,
+      400,
+      610
+     ]
+    ],
+    "pivot": [
+     275,
+     555
+    ],
+    "stress": {
+     "rot": 0.14,
+     "y": 4
+    },
+    "fillShared": true,
+    "cap": 8,
+    "feather": 2
+   },
+   {
+    "name": "head",
+    "source": "gamer.webp",
+    "z": 2,
+    "parent": "body",
+    "carve": true,
+    "fillRegion": [
+     "box",
+     120,
+     432,
+     430,
+     490
+    ],
+    "mask": [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "above",
+      447
+     ]
+    ],
+    "pivot": [
+     272,
+     470
+    ],
+    "stress": {
+     "rot": 0.1,
+     "y": 8
+    },
+    "fillShared": true,
+    "cap": 8,
+    "feather": 2
+   },
+   {
+    "name": "eyeL",
+    "source": "gamer.webp",
+    "z": 3,
+    "parent": "head",
+    "carve": true,
+    "fillRing": [
+     4,
+     8,
+     "skin"
+    ],
+    "fillRegion": [
+     "box",
+     185,
+     320,
+     270,
+     420
+    ],
+    "mask": [
+     "dilate",
+     2,
+     [
+      "comp",
+      1,
+      [
+       "erode",
+       3,
+       [
+        "and",
+        [
+         "alpha"
+        ],
+        [
+         "dark",
+         70
+        ],
+        [
+         "box",
+         195,
+         325,
+         255,
+         415
+        ]
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     227,
+     368
+    ],
+    "stress": {
+     "x": 5,
+     "sy": 0.1
+    },
+    "cap": 3
+   },
+   {
+    "name": "eyeR",
+    "source": "gamer.webp",
+    "z": 4,
+    "parent": "head",
+    "carve": true,
+    "fillRing": [
+     4,
+     8,
+     "skin"
+    ],
+    "fillRegion": [
+     "box",
+     320,
+     320,
+     405,
+     420
+    ],
+    "mask": [
+     "dilate",
+     2,
+     [
+      "comp",
+      1,
+      [
+       "erode",
+       3,
+       [
+        "and",
+        [
+         "alpha"
+        ],
+        [
+         "dark",
+         70
+        ],
+        [
+         "box",
+         325,
+         325,
+         395,
+         415
+        ]
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     362,
+     368
+    ],
+    "stress": {
+     "x": -5,
+     "sy": 0.1
+    },
+    "cap": 3
+   }
+  ]
+ },
+ "stretch": {
+  "file": "stretch",
+  "parts": [
+   {
+    "name": "body",
+    "source": "stretch.webp",
+    "z": 0,
+    "base": true,
+    "mask": [
+     "all"
+    ],
+    "pivot": [
+     372,
+     600
+    ]
+   },
+   {
+    "name": "armL",
+    "source": "stretch.webp",
+    "z": 1,
+    "parent": "body",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      8,
+      [
+       "part",
+       "armL"
+      ]
+     ],
+     [
+      "box",
+      125,
+      140,
+      315,
+      520
+     ]
+    ],
+    "mask": [
+     "comp",
+     1,
+     [
+      "and",
+      [
+       "alpha"
+      ],
+      [
+       "poly",
+       [
+        [
+         5,
+         145
+        ],
+        [
+         60,
+         140
+        ],
+        [
+         150,
+         155
+        ],
+        [
+         155,
+         235
+        ],
+        [
+         225,
+         445
+        ],
+        [
+         255,
+         485
+        ],
+        [
+         150,
+         480
+        ],
+        [
+         45,
+         430
+        ],
+        [
+         0,
+         380
+        ]
+       ]
+      ],
+      [
+       "not",
+       [
+        "and",
+        [
+         "dark",
+         110
+        ],
+        [
+         "box",
+         200,
+         140,
+         335,
+         340
+        ]
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     215,
+     455
+    ],
+    "stress": {
+     "rot": 0.75
+    },
+    "fillShared": true,
+    "cap": 4,
+    "feather": 2
+   },
+   {
+    "name": "armR",
+    "source": "stretch.webp",
+    "z": 2,
+    "parent": "body",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      8,
+      [
+       "part",
+       "armR"
+      ]
+     ],
+     [
+      "box",
+      430,
+      140,
+      610,
+      520
+     ]
+    ],
+    "mask": [
+     "comp",
+     1,
+     [
+      "and",
+      [
+       "alpha"
+      ],
+      [
+       "poly",
+       [
+        [
+         490,
+         445
+        ],
+        [
+         540,
+         290
+        ],
+        [
+         605,
+         145
+        ],
+        [
+         720,
+         140
+        ],
+        [
+         744,
+         235
+        ],
+        [
+         695,
+         295
+        ],
+        [
+         545,
+         500
+        ],
+        [
+         470,
+         450
+        ]
+       ]
+      ],
+      [
+       "not",
+       [
+        "and",
+        [
+         "dark",
+         110
+        ],
+        [
+         "box",
+         430,
+         140,
+         545,
+         330
+        ]
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     530,
+     445
+    ],
+    "stress": {
+     "rot": -0.75
+    },
+    "fillShared": true,
+    "cap": 4,
+    "feather": 2
+   },
+   {
+    "name": "head",
+    "source": "stretch.webp",
+    "z": 3,
+    "parent": "body",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      12,
+      [
+       "part",
+       "head"
+      ]
+     ],
+     [
+      "poly",
+      [
+       [
+        230,
+        438
+       ],
+       [
+        520,
+        438
+       ],
+       [
+        535,
+        470
+       ],
+       [
+        520,
+        495
+       ],
+       [
+        230,
+        495
+       ],
+       [
+        215,
+        470
+       ]
+      ]
+     ]
+    ],
+    "mask": [
+     "comp",
+     1,
+     [
+      "or",
+      [
+       "and",
+       [
+        "alpha"
+       ],
+       [
+        "above",
+        455
+       ],
+       [
+        "box",
+        150,
+        0,
+        575,
+        462
+       ]
+      ],
+      [
+       "and",
+       [
+        "alpha"
+       ],
+       [
+        "dark",
+        178
+       ],
+       [
+        "box",
+        470,
+        40,
+        700,
+        380
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     372,
+     470
+    ],
+    "stress": {
+     "rot": 0.08,
+     "y": 6
+    },
+    "fillShared": true,
+    "cap": 8,
+    "feather": 2
+   }
+  ]
+ },
+ "walker": {
+  "file": "walker",
+  "parts": [
+   {
+    "name": "torso",
+    "source": "walker.webp",
+    "z": 0,
+    "base": true,
+    "mask": [
+     "all"
+    ],
+    "pivot": [
+     225,
+     562
+    ]
+   },
+   {
+    "name": "legFar",
+    "source": "walker.webp",
+    "z": -2,
+    "parent": "torso",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      12,
+      [
+       "part",
+       "legFar"
+      ]
+     ],
+     [
+      "box",
+      95,
+      545,
+      225,
+      605
+     ]
+    ],
+    "mask": [
+     "and",
+     [
+      "below",
+      560
+     ],
+     [
+      "left",
+      222
+     ],
+     [
+      "not",
+      [
+       "poly",
+       [
+        [
+         95,
+         555
+        ],
+        [
+         222,
+         555
+        ],
+        [
+         222,
+         670
+        ],
+        [
+         202,
+         672
+        ],
+        [
+         174,
+         671
+        ],
+        [
+         147,
+         657
+        ],
+        [
+         124,
+         640
+        ],
+        [
+         107,
+         617
+        ],
+        [
+         95,
+         600
+        ]
+       ]
+      ]
+     ],
+     [
+      "not",
+      [
+       "dilate",
+       3,
+       [
+        "and",
+        [
+         "skin"
+        ],
+        [
+         "above",
+         620
+        ]
+       ]
+      ]
+     ],
+     [
+      "not",
+      [
+       "box",
+       40,
+       550,
+       100,
+       585
+      ]
+     ]
+    ],
+    "pivot": [
+     202,
+     562
+    ],
+    "stress": {
+     "rot": -0.9,
+     "y": -9
+    },
+    "fillShared": true,
+    "cap": 0,
+    "holeGrow": 2
+   },
+   {
+    "name": "legNear",
+    "source": "walker.webp",
+    "z": -1,
+    "parent": "torso",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      12,
+      [
+       "part",
+       "legNear"
+      ]
+     ],
+     [
+      "box",
+      215,
+      545,
+      340,
+      605
+     ]
+    ],
+    "mask": [
+     "and",
+     [
+      "below",
+      560
+     ],
+     [
+      "right",
+      222
+     ],
+     [
+      "not",
+      [
+       "poly",
+       [
+        [
+         345,
+         555
+        ],
+        [
+         222,
+         555
+        ],
+        [
+         222,
+         670
+        ],
+        [
+         239,
+         672
+        ],
+        [
+         267,
+         671
+        ],
+        [
+         294,
+         657
+        ],
+        [
+         317,
+         640
+        ],
+        [
+         334,
+         617
+        ],
+        [
+         345,
+         600
+        ]
+       ]
+      ]
+     ],
+     [
+      "not",
+      [
+       "dilate",
+       3,
+       [
+        "and",
+        [
+         "skin"
+        ],
+        [
+         "above",
+         620
+        ]
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     239,
+     562
+    ],
+    "stress": {
+     "rot": 0.95,
+     "y": -9
+    },
+    "fillShared": true,
+    "cap": 0,
+    "holeGrow": 2
+   },
+   {
+    "name": "armFar",
+    "source": "walker.webp",
+    "z": 3,
+    "parent": "torso",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      12,
+      [
+       "part",
+       "armFar"
+      ]
+     ],
+     [
+      "box",
+      75,
+      390,
+      230,
+      540
+     ]
+    ],
+    "mask": [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "poly",
+      [
+       [
+        80,
+        395
+       ],
+       [
+        205,
+        390
+       ],
+       [
+        210,
+        445
+       ],
+       [
+        165,
+        480
+       ],
+       [
+        155,
+        575
+       ],
+       [
+        55,
+        570
+       ],
+       [
+        18,
+        460
+       ],
+       [
+        50,
+        405
+       ]
+      ]
+     ],
+     [
+      "not",
+      [
+       "box",
+       118,
+       545,
+       220,
+       640
+      ]
+     ],
+     [
+      "not",
+      [
+       "box",
+       130,
+       375,
+       225,
+       418
+      ]
+     ]
+    ],
+    "pivot": [
+     160,
+     415
+    ],
+    "stress": {
+     "rot": 0.45
+    },
+    "fillShared": true,
+    "cap": 0,
+    "feather": 2,
+    "hole": [
+     "or",
+     [
+      "poly",
+      [
+       [
+        80,
+        395
+       ],
+       [
+        205,
+        390
+       ],
+       [
+        210,
+        445
+       ],
+       [
+        165,
+        480
+       ],
+       [
+        155,
+        575
+       ],
+       [
+        55,
+        570
+       ],
+       [
+        18,
+        460
+       ],
+       [
+        50,
+        405
+       ]
+      ]
+     ],
+     [
+      "box",
+      18,
+      440,
+      80,
+      565
+     ]
+    ]
+   },
+   {
+    "name": "armNear",
+    "source": "walker.webp",
+    "z": 4,
+    "parent": "torso",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      12,
+      [
+       "part",
+       "armNear"
+      ]
+     ],
+     [
+      "box",
+      290,
+      385,
+      460,
+      520
+     ]
+    ],
+    "mask": [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "poly",
+      [
+       [
+        330,
+        390
+       ],
+       [
+        420,
+        385
+       ],
+       [
+        463,
+        415
+       ],
+       [
+        463,
+        540
+       ],
+       [
+        420,
+        545
+       ],
+       [
+        355,
+        520
+       ],
+       [
+        335,
+        465
+       ],
+       [
+        325,
+        430
+       ]
+      ]
+     ],
+     [
+      "not",
+      [
+       "box",
+       300,
+       480,
+       470,
+       640
+      ]
+     ],
+     [
+      "not",
+      [
+       "box",
+       310,
+       370,
+       470,
+       408
+      ]
+     ],
+     [
+      "not",
+      [
+       "box",
+       318,
+       375,
+       356,
+       468
+      ]
+     ]
+    ],
+    "pivot": [
+     345,
+     410
+    ],
+    "stress": {
+     "rot": -0.45
+    },
+    "fillShared": true,
+    "cap": 0,
+    "feather": 2
+   },
+   {
+    "name": "head",
+    "source": "walker.webp",
+    "z": 5,
+    "parent": "torso",
+    "carve": true,
+    "fillRegion": [
+     "box",
+     120,
+     380,
+     400,
+     432
+    ],
+    "mask": [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "above",
+      392
+     ]
+    ],
+    "pivot": [
+     255,
+     425
+    ],
+    "stress": {
+     "rot": 0.07,
+     "y": 6
+    },
+    "fillShared": true,
+    "cap": 6,
+    "feather": 2
+   }
+  ]
+ },
+ "trotDog": {
+  "file": "trot-dog",
+  "parts": [
+   {
+    "name": "body",
+    "source": "trotting-dog.webp",
+    "z": 0,
+    "base": true,
+    "mask": [
+     "all"
+    ],
+    "pivot": [
+     300,
+     400
+    ]
+   },
+   {
+    "name": "tail",
+    "source": "trotting-dog.webp",
+    "z": 1,
+    "parent": "body",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      12,
+      [
+       "part",
+       "tail"
+      ]
+     ],
+     [
+      "box",
+      60,
+      235,
+      190,
+      330
+     ]
+    ],
+    "mask": [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "poly",
+      [
+       [
+        0,
+        135
+       ],
+       [
+        150,
+        135
+       ],
+       [
+        168,
+        240
+       ],
+       [
+        162,
+        300
+       ],
+       [
+        120,
+        325
+       ],
+       [
+        30,
+        320
+       ],
+       [
+        0,
+        305
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     145,
+     300
+    ],
+    "stress": {
+     "rot": 0.4
+    },
+    "fillShared": true,
+    "cap": 6,
+    "feather": 1
+   },
+   {
+    "name": "legBack",
+    "source": "trotting-dog.webp",
+    "z": 2,
+    "parent": "body",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      12,
+      [
+       "part",
+       "legBack"
+      ]
+     ],
+     [
+      "box",
+      60,
+      385,
+      175,
+      440
+     ]
+    ],
+    "mask": [
+     "comp",
+     1,
+     [
+      "and",
+      [
+       "alpha"
+      ],
+      [
+       "poly",
+       [
+        [
+         55,
+         390
+        ],
+        [
+         160,
+         390
+        ],
+        [
+         175,
+         470
+        ],
+        [
+         160,
+         505
+        ],
+        [
+         70,
+         505
+        ],
+        [
+         55,
+         455
+        ]
+       ]
+      ],
+      [
+       "not",
+       [
+        "and",
+        [
+         "dark",
+         115
+        ],
+        [
+         "box",
+         130,
+         380,
+         180,
+         510
+        ]
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     115,
+     400
+    ],
+    "stress": {
+     "rot": 0.35,
+     "y": -6
+    },
+    "fillShared": true,
+    "cap": 6,
+    "feather": 1
+   },
+   {
+    "name": "legFront",
+    "source": "trotting-dog.webp",
+    "z": 3,
+    "parent": "body",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      12,
+      [
+       "part",
+       "legFront"
+      ]
+     ],
+     [
+      "box",
+      370,
+      350,
+      495,
+      415
+     ]
+    ],
+    "mask": [
+     "comp",
+     1,
+     [
+      "and",
+      [
+       "alpha"
+      ],
+      [
+       "poly",
+       [
+        [
+         370,
+         350
+        ],
+        [
+         450,
+         340
+        ],
+        [
+         500,
+         390
+        ],
+        [
+         490,
+         470
+        ],
+        [
+         420,
+         470
+        ],
+        [
+         390,
+         420
+        ]
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     400,
+     365
+    ],
+    "stress": {
+     "rot": -0.35,
+     "y": -6
+    },
+    "fillShared": true,
+    "cap": 6,
+    "feather": 1
+   },
+   {
+    "name": "head",
+    "source": "trotting-dog.webp",
+    "z": 4,
+    "parent": "body",
+    "carve": true,
+    "fillRegion": [
+     "or",
+     [
+      "and",
+      [
+       "dilate",
+       12,
+       [
+        "part",
+        "head"
+       ]
+      ],
+      [
+       "box",
+       330,
+       345,
+       575,
+       392
+      ]
+     ],
+     [
+      "or",
+      [
+       "and",
+       [
+        "dilate",
+        12,
+        [
+         "part",
+         "head"
+        ]
+       ],
+       [
+        "box",
+        305,
+        180,
+        345,
+        382
+       ]
+      ],
+      [
+       "and",
+       [
+        "dilate",
+        12,
+        [
+         "part",
+         "head"
+        ]
+       ],
+       [
+        "box",
+        185,
+        140,
+        545,
+        205
+       ]
+      ]
+     ]
+    ],
+    "mask": [
+     "or",
+     [
+      "and",
+      [
+       "alpha"
+      ],
+      [
+       "box",
+       185,
+       0,
+       540,
+       178
+      ]
+     ],
+     [
+      "and",
+      [
+       "alpha"
+      ],
+      [
+       "poly",
+       [
+        [
+         335,
+         150
+        ],
+        [
+         575,
+         145
+        ],
+        [
+         575,
+         383
+        ],
+        [
+         470,
+         362
+        ],
+        [
+         360,
+         362
+        ],
+        [
+         335,
+         335
+        ]
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     450,
+     330
+    ],
+    "stress": {
+     "rot": 0.12,
+     "y": 6
+    },
+    "fillShared": true,
+    "cap": 6,
+    "feather": 1
+   },
+   {
+    "name": "earL",
+    "source": "trotting-dog.webp",
+    "z": 5,
+    "parent": "head",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      12,
+      [
+       "part",
+       "earL"
+      ]
+     ],
+     [
+      "box",
+      200,
+      140,
+      340,
+      182
+     ]
+    ],
+    "mask": [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "poly",
+      [
+       [
+        195,
+        150
+       ],
+       [
+        215,
+        60
+       ],
+       [
+        245,
+        5
+       ],
+       [
+        290,
+        30
+       ],
+       [
+        325,
+        130
+       ],
+       [
+        325,
+        160
+       ],
+       [
+        195,
+        165
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     255,
+     150
+    ],
+    "stress": {
+     "rot": 0.3
+    },
+    "fillShared": true,
+    "cap": 6,
+    "feather": 1
+   },
+   {
+    "name": "earR",
+    "source": "trotting-dog.webp",
+    "z": 6,
+    "parent": "head",
+    "carve": true,
+    "fillRegion": [
+     "and",
+     [
+      "dilate",
+      12,
+      [
+       "part",
+       "earR"
+      ]
+     ],
+     [
+      "box",
+      385,
+      145,
+      540,
+      188
+     ]
+    ],
+    "mask": [
+     "and",
+     [
+      "alpha"
+     ],
+     [
+      "poly",
+      [
+       [
+        380,
+        155
+       ],
+       [
+        415,
+        40
+       ],
+       [
+        455,
+        5
+       ],
+       [
+        510,
+        50
+       ],
+       [
+        545,
+        150
+       ],
+       [
+        545,
+        175
+       ],
+       [
+        380,
+        170
+       ]
+      ]
+     ]
+    ],
+    "pivot": [
+     455,
+     155
+    ],
+    "stress": {
+     "rot": -0.3
+    },
+    "fillShared": true,
+    "cap": 6,
+    "feather": 1
+   }
+  ]
+ }
+}

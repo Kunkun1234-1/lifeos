@@ -1,17 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import * as Dialog from "@radix-ui/react-dialog";
+import { Sheet, SheetContent, SheetHeader } from "@/components/ui/sheet";
 import {
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  ListChecks,
+  ListTodo,
   MoreHorizontal,
   Pencil,
+  Play,
   Plus,
   Trash2,
+  TriangleAlert,
   X,
 } from "lucide-react";
 import { AreaSelect } from "@/components/area-select";
@@ -46,12 +53,12 @@ type CompletedGroupKey = "today" | "week" | "month" | "earlier";
 
 const COMPLETED_PAGE_SIZE = 20;
 
-const VIEW_TABS: Array<{ id: ViewTab; label: string }> = [
-  { id: "mine", label: "我的任务" },
-  { id: "schedule", label: "日程视图" },
-  { id: "week", label: "周视图" },
-  { id: "month", label: "月视图" },
-  { id: "projects", label: "项目视图" },
+const VIEW_TABS: Array<{ id: ViewTab; label: string; short: string }> = [
+  { id: "mine", label: "我的任务", short: "列表" },
+  { id: "schedule", label: "日程视图", short: "日程" },
+  { id: "week", label: "周视图", short: "周" },
+  { id: "month", label: "月视图", short: "月" },
+  { id: "projects", label: "项目视图", short: "项目" },
 ];
 
 const TYPE_CATEGORIES: Array<{ id: TypeId; label: string; icon: string }> = [
@@ -209,6 +216,7 @@ function Ring({ value, label, color }: { value: number; label: string; color: st
   const c = 2 * Math.PI * r;
   const pct = Math.max(0, Math.min(100, value));
   const offset = c * (1 - pct / 100);
+
   return (
     <div className={styles.ringWrap}>
       <div className={styles.ring}>
@@ -242,6 +250,7 @@ export default function TasksPage() {
   const create = useCreateTask();
 
   const [view, setView] = useState<ViewTab>("mine");
+  const viewTabsRef = useRef<HTMLDivElement>(null);
   const [typeId, setTypeId] = useState<TypeId>("all");
   const [areaFilter, setAreaFilter] = useState<AreaFilter>("all");
   const [priorities, setPriorities] = useState<PriorityFilter>(new Set([1, 2, 3]));
@@ -256,6 +265,8 @@ export default function TasksPage() {
   const [menuId, setMenuId] = useState<string | null>(null);
   const [todayDoneOpen, setTodayDoneOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [ltActionsEl, setLtActionsEl] = useState<HTMLElement | null>(null);
   const [completedVisibleCount, setCompletedVisibleCount] = useState(COMPLETED_PAGE_SIZE);
 
   const today = todayYMD();
@@ -316,7 +327,7 @@ export default function TasksPage() {
       return ymd >= startOfWeekYMD(today) && ymd <= endOfWeekYMD(today);
     }).length;
 
-    return { inProgress, todo, weekDone, overdue, todayRate, weekRate };
+    return { inProgress, todo, weekDone, overdue, todayRate, weekRate, todayDone, todayTotal: dueToday.length };
   }, [tasks, today]);
 
   /** 侧栏筛选后的任务（不含顶栏视图时间窗） */
@@ -465,6 +476,12 @@ export default function TasksPage() {
     if (next !== "mine") setCursorDate(today);
   };
 
+  useEffect(() => {
+    viewTabsRef.current
+      ?.querySelector('[class*="viewTabActive"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [view]);
+
   const selectType = (next: TypeId) => {
     setTypeId(next);
     setStatusFilter("all");
@@ -533,6 +550,17 @@ export default function TasksPage() {
     setBulk(false);
   };
 
+  const activeFilterCount =
+    (typeId !== "all" ? 1 : 0) +
+    (areaFilter !== "all" ? 1 : 0) +
+    (priorities.size !== 3 ? 1 : 0) +
+    (statusFilter !== "all" ? 1 : 0) +
+    (dueFilter !== "all" ? 1 : 0);
+
+  useEffect(() => {
+    setLtActionsEl(document.getElementById("lifeos-large-title-actions"));
+  }, [view]);
+
   const addRecommendation = async (rec: (typeof RECOMMENDATIONS)[number]) => {
     await create.mutateAsync({
       title: rec.title,
@@ -544,50 +572,9 @@ export default function TasksPage() {
     });
   };
 
-  return (
-    <div className={styles.page} data-view={view}>
-      <div className={styles.toolbar}>
-        <div className={styles.viewTabs}>
-          {VIEW_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              className={view === tab.id ? styles.viewTabActive : styles.viewTab}
-              onClick={() => switchView(tab.id)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-        {view !== "projects" ? <div className={styles.toolbarActions}>
-          <button type="button" className={styles.btnPrimary} onClick={() => setCreating(true)}>
-            <Plus size={14} /> 添加任务
-          </button>
-          <button
-            type="button"
-            className={styles.btnGhost}
-            onClick={() => {
-              setBulk((v) => !v);
-              setSelected(new Set());
-            }}
-          >
-            {bulk ? "退出批量" : "批量管理"}
-          </button>
-          {bulk && selected.size > 0 ? (
-            <button type="button" className={styles.btnPrimary} onClick={bulkComplete}>
-              完成选中 ({selected.size})
-            </button>
-          ) : null}
-        </div> : null}
-      </div>
-
-      <div className={styles.layout}>
-        {view !== "projects" ? <aside className={`${styles.panel} ${styles.leftPanel}`} data-open={filtersOpen}>
-          <button type="button" className={styles.mobileFilterToggle} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>
-            筛选任务 {filtersOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-          </button>
-          <div className={styles.filterContent}>
-          <h2 className={styles.sectionTitle}>任务类型</h2>
+  const renderFilterBody = () => (
+    <>
+      <h2 className={styles.sectionTitle}>任务类型</h2>
           <ul className={styles.catList}>
             {TYPE_CATEGORIES.map((c) => (
               <li key={c.id}>
@@ -663,7 +650,7 @@ export default function TasksPage() {
               [
                 { p: 1, label: "高", color: "#c5554a" },
                 { p: 2, label: "中", color: "#c9a227" },
-                { p: 3, label: "低", color: "#249d6d" },
+                { p: 3, label: "低", color: "var(--accent)" },
               ] as const
             ).map((item) => (
               <label key={item.p} className={styles.priorityItem}>
@@ -713,32 +700,142 @@ export default function TasksPage() {
               </select>
             </label>
           </div>
+    </>
+  );
+
+  return (
+    <div className={styles.page} data-view={view}>
+      <div className={styles.toolbar}>
+        <div className={`${styles.viewTabs} wallpaper-chip`} ref={viewTabsRef}>
+          {VIEW_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={view === tab.id ? styles.viewTabActive : styles.viewTab}
+              onClick={() => switchView(tab.id)}
+            >
+              <span className={styles.viewTabFull}>{tab.label}</span>
+              <span className={styles.viewTabShort}>{tab.short}</span>
+            </button>
+          ))}
+        </div>
+        {view !== "projects" ? <div className={styles.toolbarActions}>
+          <button type="button" className={`${styles.btnPrimary} ${styles.desktopOnly}`} onClick={() => setCreating(true)}>
+            <Plus size={14} /> 添加任务
+          </button>
+          <button
+            type="button"
+            className={`${styles.btnGhost} ${styles.desktopOnly}`}
+            onClick={() => {
+              setBulk((v) => !v);
+              setSelected(new Set());
+            }}
+          >
+            {bulk ? "退出批量" : "批量管理"}
+          </button>
+          <button
+            type="button"
+            className={`${styles.iconBtn} ${styles.mobileOnly}`}
+            aria-label="添加任务"
+            title="添加任务"
+            onClick={() => setCreating(true)}
+          >
+            <Plus size={16} />
+          </button>
+          <button
+            type="button"
+            className={`${styles.iconBtn} ${styles.mobileOnly}`}
+            aria-label={bulk ? "退出批量" : "批量管理"}
+            title={bulk ? "退出批量" : "批量管理"}
+            onClick={() => {
+              setBulk((v) => !v);
+              setSelected(new Set());
+            }}
+          >
+            <ListChecks size={16} />
+          </button>
+          {bulk && selected.size > 0 ? (
+            <button type="button" className={styles.btnPrimary} onClick={bulkComplete}>
+              完成选中 ({selected.size})
+            </button>
+          ) : null}
+        </div> : null}
+      </div>
+
+      <div className={styles.layout}>
+        {view !== "projects" ? <aside className={`${styles.panel} ${styles.leftPanel}`} data-open={filtersOpen}>
+          <button type="button" className={styles.mobileFilterToggle} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>
+            筛选任务 {filtersOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+          <div className={styles.filterContent}>
+          {renderFilterBody()}
           </div>
         </aside> : null}
+
+        {view !== "projects" ? (
+          <div className={styles.iosFilterRow}>
+            <button
+              type="button"
+              className={styles.filterPill}
+              onClick={() => setFilterSheetOpen(true)}
+            >
+              筛选{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ""}
+            </button>
+          </div>
+        ) : null}
+
+        <Sheet open={filterSheetOpen} onOpenChange={setFilterSheetOpen}>
+          <SheetContent
+            className={styles.filterDialog}
+            header={
+              <SheetHeader
+                title="筛选"
+                right={
+                  <button type="button" className={styles.sheetDone} onClick={() => setFilterSheetOpen(false)}>完成</button>
+                }
+              />
+            }
+          >
+            <div className={styles.filterSheetBody}>{renderFilterBody()}</div>
+          </SheetContent>
+        </Sheet>
 
         <main className={styles.center}>
           {view === "mine" ? (
             <section className={`${styles.panel} ${styles.overview}`}>
               <div className={styles.statRow}>
-                <div className={styles.statCard} data-tone="green">
+                <div className={styles.statCard} data-tone="green" role="button" tabIndex={0}
+                  onClick={() => setStatusFilter("IN_PROGRESS")}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setStatusFilter("IN_PROGRESS"); } }}>
+                  <span className={styles.statIcon}><Play size={15} /></span>
                   <div className={styles.statLabel}>进行中</div>
                   <div className={styles.statValue}>{overview.inProgress}</div>
                 </div>
-                <div className={styles.statCard} data-tone="blue">
+                <div className={styles.statCard} data-tone="blue" role="button" tabIndex={0}
+                  onClick={() => setStatusFilter("TODO")}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setStatusFilter("TODO"); } }}>
+                  <span className={styles.statIcon}><ListTodo size={15} /></span>
                   <div className={styles.statLabel}>待开始</div>
                   <div className={styles.statValue}>{overview.todo}</div>
                 </div>
-                <div className={styles.statCard} data-tone="purple">
+                <div className={styles.statCard} data-tone="purple" role="button" tabIndex={0}
+                  onClick={() => setStatusFilter("DONE")}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setStatusFilter("DONE"); } }}>
+                  <span className={styles.statIcon}><CheckCircle2 size={15} /></span>
                   <div className={styles.statLabel}>本周完成</div>
                   <div className={styles.statValue}>{overview.weekDone}</div>
                 </div>
-                <div className={styles.statCard} data-tone="red">
+                <div className={styles.statCard} data-tone="red" role="button" tabIndex={0}
+                  onClick={() => setDueFilter("overdue")}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDueFilter("overdue"); } }}>
+                  <span className={styles.statIcon}><TriangleAlert size={15} /></span>
                   <div className={styles.statLabel}>已逾期</div>
                   <div className={styles.statValue}>{overview.overdue}</div>
                 </div>
               </div>
+              <div className={styles.iosFootnote}>今日 {overview.todayDone}/{overview.todayTotal} 已完成</div>
               <div className={styles.rings}>
-                <Ring value={overview.todayRate} label="今日完成度" color="#249d6d" />
+                <Ring value={overview.todayRate} label="今日完成度" color="var(--accent)" />
                 <Ring value={overview.weekRate} label="本周完成度" color="#5b9ec9" />
               </div>
             </section>
@@ -1005,7 +1102,7 @@ export default function TasksPage() {
                               <span className={styles.weekTaskStatus}>{task.status === "DONE" ? "✓ 已完成" : task.status === "IN_PROGRESS" ? "◉ 进行中" : task.status === "REVIEW" ? "◎ 待验收" : task.status === "CANCELED" ? "已取消" : "○ 待开始"}</span>
                             </button>
                           ))}
-                          {dayTasks.length === 0 ? <div className={styles.weekEmpty}>暂无到期任务</div> : null}
+                          {dayTasks.length === 0 ? <div className={styles.weekEmpty}>空闲</div> : null}
                         </div>
                       </section>
                     );
@@ -1136,6 +1233,30 @@ export default function TasksPage() {
       {editing ? (
         <TaskModal title="任务详情" desc="查看并编辑任务内容、奖励与截止日期。" task={editing} onClose={() => setEditing(null)} />
       ) : null}
+
+      {ltActionsEl ? createPortal(
+        <>
+          <button
+            type="button"
+            className={styles.iosAddBtn}
+            aria-label="添加任务"
+            onClick={() => setCreating(true)}
+          >
+            <Plus size={20} />
+          </button>
+          <button
+            type="button"
+            className={styles.iosSelectBtn}
+            onClick={() => {
+              setBulk((v) => !v);
+              setSelected(new Set());
+            }}
+          >
+            {bulk ? "完成" : "选择"}
+          </button>
+        </>,
+        ltActionsEl,
+      ) : null}
     </div>
   );
 }
@@ -1181,14 +1302,14 @@ function TaskListBody({
         const pct = progressOf(task);
         const urgent = isOverdue(task, today) || dueYmd(task) === today;
         return (
-          <div key={task.id} className={styles.taskRow}>
+          <div key={task.id} className={styles.taskRow} data-done={task.status === "DONE" ? "true" : undefined}>
             <div className={styles.taskMain}>
               {bulk ? (
                 <input
                   type="checkbox"
                   checked={selected.has(task.id)}
                   onChange={() => onToggleSelect(task.id)}
-                  style={{ accentColor: "#249d6d" }}
+                  style={{ accentColor: "var(--accent)" }}
                 />
               ) : null}
               <button
@@ -1209,18 +1330,27 @@ function TaskListBody({
                       ))}
                     </div>
                   </div>
+                  <div className={styles.iosSub}>
+                    {tags.map((tag) => (
+                      <span key={tag.label}>{tag.label}</span>
+                    ))}
+                    <span>{priorityLabel(task.priority)}</span>
+                    <span className={urgent ? styles.iosSubDanger : undefined}>
+                      {formatDue(task, today)}
+                    </span>
+                  </div>
                   {task.notes ? <p className={styles.taskNotes}>{task.notes}</p> : null}
                 </div>
               </button>
             </div>
 
-            <div>
+            <div onClick={() => onEdit(task)}>
               <span className={styles.prioBadge} data-level={task.priority}>
                 {priorityLabel(task.priority)}
               </span>
             </div>
 
-            <div className={styles.progressCell}>
+            <div className={styles.progressCell} onClick={() => onEdit(task)}>
               <div className={styles.progressTrack}>
                 <div className={styles.progressFill} style={{ width: `${pct}%` }} />
               </div>
@@ -1231,6 +1361,7 @@ function TaskListBody({
               className={
                 dateMode === "due" && urgent ? styles.dueTextUrgent : styles.dueText
               }
+              onClick={() => onEdit(task)}
             >
               {dateMode === "completed"
                 ? formatCompletedAt(task, today)
@@ -1387,6 +1518,8 @@ function TaskModal({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [formValid, setFormValid] = useState(false);
+  const saveRef = useRef<HTMLButtonElement>(null);
   const requestClose = () => {
     if (saving) return;
     if (dirty) setConfirmDiscard(true);
@@ -1394,10 +1527,32 @@ function TaskModal({
   };
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open) requestClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={styles.modalBackdrop} />
-        <Dialog.Content className={styles.modal}>
+    <Sheet open onOpenChange={(open) => { if (!open) requestClose(); }}>
+      <SheetContent
+        className={styles.modal}
+        onOpenChange={(open) => { if (!open) requestClose(); }}
+        header={
+          <SheetHeader
+            className={styles.sheetHeaderRow}
+            title={title}
+            left={
+              <button type="button" className={styles.sheetCancel} disabled={saving} onClick={requestClose}>
+                取消
+              </button>
+            }
+            right={
+              <button
+                type="button"
+                className={styles.sheetSave}
+                disabled={saving || !formValid}
+                onClick={() => saveRef.current?.click()}
+              >
+                {saving ? "保存中…" : "保存"}
+              </button>
+            }
+          />
+        }
+      >
           <div className={styles.modalHeader}>
             <div className={styles.modalHeaderRow}>
               <Dialog.Title className={styles.modalTitle}>{title}</Dialog.Title>
@@ -1412,10 +1567,12 @@ function TaskModal({
             initialProjectId={initialProjectId}
             initialAreaId={initialAreaId}
             saving={saving}
+            saveRef={saveRef}
             onDone={onClose}
             onRequestClose={requestClose}
             onDirtyChange={setDirty}
             onSavingChange={setSaving}
+            onMetaChange={setFormValid}
           />
           {confirmDiscard ? (
             <div className={styles.discardPrompt} role="alert">
@@ -1426,21 +1583,22 @@ function TaskModal({
               </div>
             </div>
           ) : null}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </SheetContent>
+    </Sheet>
   );
 }
 
-function TaskForm({ task, initialProjectId, initialAreaId, saving, onDone, onRequestClose, onDirtyChange, onSavingChange }: {
+function TaskForm({ task, initialProjectId, initialAreaId, saving, saveRef, onDone, onRequestClose, onDirtyChange, onSavingChange, onMetaChange }: {
   task?: TaskDTO;
   initialProjectId?: string;
   initialAreaId?: string | null;
   saving: boolean;
+  saveRef?: RefObject<HTMLButtonElement | null>;
   onDone: () => void;
   onRequestClose: () => void;
   onDirtyChange: (dirty: boolean) => void;
   onSavingChange: (saving: boolean) => void;
+  onMetaChange?: (valid: boolean) => void;
 }) {
   const [title, setTitle] = useState(task?.title ?? "");
   const [notes, setNotes] = useState(task?.notes ?? "");
@@ -1469,6 +1627,10 @@ function TaskForm({ task, initialProjectId, initialAreaId, saving, onDone, onReq
       goldReward !== (task?.goldReward ?? 5),
     );
   }, [title, notes, areaId, projectId, milestoneId, priority, dueDate, xpReward, goldReward, task, initialProjectId, initialAreaId, onDirtyChange]);
+
+  useEffect(() => {
+    onMetaChange?.(Boolean(title.trim()));
+  }, [title, onMetaChange]);
 
   const create = useCreateTask();
   const update = useUpdateTask();
@@ -1586,6 +1748,7 @@ function TaskForm({ task, initialProjectId, initialAreaId, saving, onDone, onReq
         </button>
         <button
           type="button"
+          ref={saveRef}
           className={styles.btnPrimary}
           disabled={pending || !title.trim()}
           onClick={submit}

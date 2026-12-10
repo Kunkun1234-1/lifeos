@@ -303,7 +303,7 @@ export function PlanningMap({
           className={styles.miniMap}
           nodeColor={(node) => {
             const kind = (node.data as PlanningNodeData).kind;
-            return kind === "goal" ? "#2d7b62" : kind === "project" ? "#b68838" : kind === "milestone" ? "#597da2" : "#9d8f72";
+            return kind === "goal" ? "#2d7b62" : kind === "project" ? "var(--gold)" : kind === "milestone" ? "#597da2" : "#a9bf72";
           }}
           maskColor="rgba(255, 250, 240, 0.72)"
           pannable

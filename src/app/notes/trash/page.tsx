@@ -1,7 +1,4 @@
-"use client";
-
-import { NotesWorkspace } from "@/components/notes/notes-workspace";
-
+// The persistent notes layout owns the workspace.
 export default function NotesTrashPage() {
-  return <NotesWorkspace initialTrash />;
+  return null;
 }

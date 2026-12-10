@@ -1,7 +1,49 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import styles from "./item-gallery.module.css";
+
+/**
+ * Phone bottom-sheet behaviour for the gallery detail panel (≤720px).
+ * `open` only becomes true via `show()` on card tap — never on load; while
+ * open the body scroll is locked and Escape closes. Apply
+ * `styles.detailSheet` to the `.detail` aside when `narrow && open`, and
+ * render `styles.sheetBackdrop` behind it.
+ */
+export function useItemSheet() {
+  const [narrow, setNarrow] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 720px)");
+    const update = () => setNarrow(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (!open || !narrow) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open, narrow]);
+
+  useEffect(() => {
+    if (!open || !narrow) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, narrow]);
+
+  const show = useCallback(() => setOpen(true), []);
+  const hide = useCallback(() => setOpen(false), []);
+  return { narrow, open, show, hide };
+}
 
 type GalleryRarity = "common" | "good" | "rare" | "epic" | "legendary";
 

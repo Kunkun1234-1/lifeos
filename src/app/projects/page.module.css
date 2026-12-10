@@ -1,0 +1,98 @@
+
+/* ===== iOS mobile (≤720px) — grouped project rows ===== */
+@media (max-width: 720px) {
+  .rowWrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin: 0 16px;
+    background: var(--bg-card);
+  }
+
+  .rowWrap:first-of-type {
+    border-radius: 18px 18px 0 0;
+  }
+
+  .rowWrap:nth-last-of-type(2) {
+    border-radius: 0 0 18px 18px;
+  }
+
+  .row {
+    display: flex;
+    min-height: 44px;
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+    padding: 11px 0 11px 16px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .rowWrap::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 16px;
+    height: 0.5px;
+    background: rgba(60, 60, 67, 0.18);
+  }
+
+  .rowWrap:nth-last-of-type(2)::after {
+    display: none;
+  }
+
+  .rowMain {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .rowTitle {
+    overflow: hidden;
+    font-size: 17px;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rowSub {
+    font-size: 13px;
+    color: var(--fg-muted);
+  }
+
+  .rowTrack {
+    display: block;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: rgba(118, 118, 128, 0.16);
+  }
+
+  .rowFill {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+
+  .rowRewards {
+    font-size: 13px;
+    color: var(--gold-deep);
+  }
+
+  .rowMore {
+    position: relative;
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 auto;
+    place-items: center;
+    margin-right: 4px;
+    border: 0;
+    background: transparent;
+    color: var(--fg-muted);
+  }
+}

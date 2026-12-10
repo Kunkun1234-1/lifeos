@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   Archive,
@@ -33,9 +34,10 @@ import {
 } from "@/hooks/queries";
 import type { RewardCategory, RewardItemDTO } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { ItemDetailHero, ItemTile, rewardGalleryRarity } from "@/components/item-gallery";
+import { ItemDetailHero, ItemTile, rewardGalleryRarity, useItemSheet } from "@/components/item-gallery";
 import gallery from "@/components/item-gallery.module.css";
 import styles from "./page.module.css";
+import { LargeTitleActions } from "@/components/ios/large-title-actions";
 
 type CategoryFilter = "all" | RewardCategory;
 type SortMode = "recommended" | "money-low" | "gold-low" | "newest";
@@ -75,6 +77,8 @@ export default function RewardsPage() {
   const [editing, setEditing] = useState<RewardItemDTO | "new" | null>(null);
   const [purchasing, setPurchasing] = useState<RewardItemDTO | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const sheet = useItemSheet();
+  const sheetOpen = sheet.narrow && sheet.open;
 
   const gold = user?.currency.gold ?? 0;
   const flexibleBalance =
@@ -125,6 +129,16 @@ export default function RewardsPage() {
 
   return (
     <div className={cn(styles.page, gallery.page)}>
+      <LargeTitleActions>
+        <button
+          type="button"
+          className="ios-add-btn"
+          aria-label="新建商品"
+          onClick={() => setEditing("new")}
+        >
+          <Plus size={18} />
+        </button>
+      </LargeTitleActions>
       <div className={cn(styles.topBar, gallery.topBar)}>
         <div className={styles.tabs} role="tablist" aria-label="商品分类">
           {CATEGORY_TABS.map((tab) => (
@@ -183,7 +197,7 @@ export default function RewardsPage() {
             </span>
             <button
               type="button"
-              className={styles.addBtn}
+              className={cn(styles.addBtn, "ios-hide-mobile")}
               onClick={() => setEditing("new")}
             >
               <Plus size={15} />
@@ -224,13 +238,38 @@ export default function RewardsPage() {
                     key={reward.id}
                     reward={reward}
                     selected={reward.id === selectedId}
-                    onClick={() => setSelectedId(reward.id)}
+                    onClick={() => {
+                      setSelectedId(reward.id);
+                      sheet.show();
+                    }}
                   />
                 ))
               )}
             </div>
           </section>
 
+          {sheetOpen
+            ? createPortal(
+                <>
+                  <button
+                    type="button"
+                    className={gallery.sheetBackdrop}
+                    aria-label="关闭详情"
+                    onClick={sheet.hide}
+                  />
+                  <DetailPanel
+                    detailClassName={gallery.detailSheet}
+                    onCloseSheet={sheet.hide}
+                    reward={selected}
+                    gold={gold}
+                    money={flexibleBalance}
+                    onEdit={() => selected && setEditing(selected)}
+                    onPurchase={() => selected && setPurchasing(selected)}
+                  />
+                </>,
+                document.body,
+              )
+            : null}
           <DetailPanel
             reward={selected}
             gold={gold}
@@ -323,16 +362,20 @@ function DetailPanel({
   money,
   onEdit,
   onPurchase,
+  detailClassName,
+  onCloseSheet,
 }: {
   reward: RewardItemDTO | null;
   gold: number;
   money: number;
   onEdit: () => void;
   onPurchase: () => void;
+  detailClassName?: string;
+  onCloseSheet?: () => void;
 }) {
   if (!reward) {
     return (
-      <aside className={gallery.detail} aria-label="商品详情">
+      <aside className={cn(gallery.detail, detailClassName)} aria-label="商品详情">
         <div className={styles.detailEmpty}>选择一件商品查看详情。</div>
       </aside>
     );
@@ -344,21 +387,34 @@ function DetailPanel({
   const canPurchase = moneyShort === 0 && goldShort === 0;
 
   return (
-    <aside className={gallery.detail} aria-label="商品详情">
+    <aside className={cn(gallery.detail, detailClassName)} aria-label="商品详情">
       <ItemDetailHero
         title={reward.name}
         subtitle={`${CATEGORY_LABEL[reward.category]} · ${tier.label}`}
         rarity={rewardGalleryRarity(reward.tier)}
         action={
-          <button
-            type="button"
-            className={styles.detailEdit}
-            onClick={onEdit}
-            title="编辑商品"
-            aria-label="编辑商品"
-          >
-            <Pencil size={14} />
-          </button>
+          <>
+            <button
+              type="button"
+              className={styles.detailEdit}
+              onClick={onEdit}
+              title="编辑商品"
+              aria-label="编辑商品"
+            >
+              <Pencil size={14} />
+            </button>
+            {onCloseSheet ? (
+              <button
+                type="button"
+                className={styles.detailEdit}
+                onClick={onCloseSheet}
+                title="关闭详情"
+                aria-label="关闭详情"
+              >
+                <X size={14} />
+              </button>
+            ) : null}
+          </>
         }
       >
           {reward.imageUrl ? (

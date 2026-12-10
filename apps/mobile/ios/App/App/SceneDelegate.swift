@@ -12,9 +12,20 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
+
+        #if DEBUG
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            CompanionRenderDebug.renderIfRequested()
+        }
+        #endif
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        // lifeos://companion (Live Activity widgetURL) → open the web sheet.
+        if URLContexts.contains(where: { $0.url.scheme == "lifeos" && $0.url.host == "companion" }) {
+            CompanionEngine.shared.notifyOpenRequested()
+        }
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
     }
 

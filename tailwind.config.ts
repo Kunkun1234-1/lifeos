@@ -5,6 +5,7 @@ const config: Config = {
     "./src/**/*.{ts,tsx,js,jsx,mdx}",
   ],
   darkMode: "class",
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       colors: {
@@ -12,10 +13,12 @@ const config: Config = {
         "bg-raised": "var(--bg-raised)",
         "bg-card": "var(--bg-card)",
         "bg-elevated": "var(--bg-elevated)",
+        "bg-sunken": "var(--bg-sunken)",
         fg: "var(--fg)",
         "fg-muted": "var(--fg-muted)",
         "fg-subtle": "var(--fg-subtle)",
         border: "var(--border)",
+        "border-soft": "var(--border-soft)",
         "border-strong": "var(--border-strong)",
         accent: "var(--accent)",
         "accent-strong": "var(--accent-strong)",

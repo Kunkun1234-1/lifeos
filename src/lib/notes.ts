@@ -203,8 +203,10 @@ export async function wouldCreateNoteCycle(
 /** Build nested tree from a flat node list (sorted by position). */
 export function buildNoteForest(nodes: NoteTreeNodeDTO[]): NoteTreeNodeDTO[] {
   const byParent = new Map<string | null, NoteTreeNodeDTO[]>();
+  const visibleIds = new Set(nodes.map((node) => node.id));
   for (const node of nodes) {
-    const key = node.parentId;
+    // A filtered/archived parent must not make an otherwise visible note disappear.
+    const key = node.parentId && visibleIds.has(node.parentId) ? node.parentId : null;
     const list = byParent.get(key) ?? [];
     list.push({ ...node, children: [] });
     byParent.set(key, list);
@@ -237,9 +239,12 @@ export function countNoteDescendants(
     childrenOf.set(n.parentId, list);
   }
   let count = 0;
+  const seen = new Set([rootId]);
   const stack = [...(childrenOf.get(rootId) ?? [])];
   while (stack.length) {
     const id = stack.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
     count += 1;
     const kids = childrenOf.get(id);
     if (kids) stack.push(...kids);

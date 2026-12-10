@@ -23,6 +23,9 @@ const authMiddleware = auth((req) => {
   const path = req.nextUrl.pathname;
   const isPublic =
     path === "/login" ||
+    path === "/desktop-pet" ||
+    path.startsWith("/vditor") ||
+    path === "/api/desktop-pet/download" ||
     path.startsWith("/api/auth") ||
     path.startsWith("/api/native-auth") ||
     path === "/.well-known/apple-app-site-association" ||
@@ -32,8 +35,10 @@ const authMiddleware = auth((req) => {
     path === "/oauth/token" ||
     path.startsWith("/_next") ||
     path.startsWith("/art-packs") ||
+    path.startsWith("/themes") ||
     isLegacyArtPath(path) ||
     path.startsWith("/gacha/audio") ||
+    path.startsWith("/music") ||
     path.startsWith("/uploads") ||
     path === "/favicon.ico" ||
     ["/manifest.webmanifest", "/sw.js", "/pwa/offline.html", "/pwa/icon-180.png", "/pwa/icon-192.png", "/pwa/icon-512.png"].includes(path);

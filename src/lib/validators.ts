@@ -89,6 +89,10 @@ export const UserUpdateSchema = z.object({
   region: z.string().max(60).optional().nullable(),
   motto: z.string().max(280).optional().nullable(),
   onboarded: z.boolean().optional(),
+  preferences: z
+    .object({ theme: z.unknown().optional(), companion: z.unknown().optional() })
+    .passthrough()
+    .optional(),
 });
 
 // ---------- Custom Achievements / Events ----------

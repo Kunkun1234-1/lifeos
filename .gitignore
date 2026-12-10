@@ -13,6 +13,7 @@ node_modules/
 # testing
 /coverage
 /.playwright-cli/
+/.mobile-audit/
 
 # next.js
 /.next/
@@ -55,3 +56,15 @@ next-env.d.ts
 
 # Generated art drafts; approved source assets live in public/art-packs.
 /output/imagegen/
+
+# Local theme-pack test fixtures
+/public/themes/test/
+
+# Local desktop release bundles
+/dist/desktop/
+/dist/macos/
+
+/apps/desktop/native/bin/
+
+# Vditor editor assets copied by scripts/copy-vditor-assets.mjs
+/public/vditor/

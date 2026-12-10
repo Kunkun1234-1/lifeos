@@ -34,8 +34,8 @@ export default function TitlesPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-6 px-8 py-8">
-      <div className="flex items-end justify-between gap-6">
+    <div className="ios-flat-card mx-auto max-w-[1200px] space-y-6 px-4 py-5 sm:px-8 sm:py-8">
+      <div className="ios-page-head flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
         <div>
           <div className="section-label">
             <span className="cn text-2xl">称号</span>
@@ -51,7 +51,7 @@ export default function TitlesPage() {
             {data?.unlockedCount ?? 0}
             <span className="text-base">/{data?.totalCount ?? 0}</span>
           </div>
-          <div className="font-display-en text-[9px] tracking-[0.25em] text-[var(--gold-deep)]">
+          <div className="font-display-en text-[max(var(--min-font,0px),9px)] tracking-[0.25em] text-[var(--gold-deep)]">
             UNLOCKED
           </div>
         </div>
@@ -59,7 +59,7 @@ export default function TitlesPage() {
 
       {/* Currently equipped */}
       <div className="panel-ink ornate rounded-sm p-5">
-        <div className="font-display-en text-[10px] uppercase tracking-[0.25em] text-[var(--gold-pale)]">
+        <div className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.25em] text-[var(--gold-pale)]">
           Currently Equipped
         </div>
         {equipped ? (
@@ -70,7 +70,7 @@ export default function TitlesPage() {
                 <div className="font-display text-xl font-bold text-[var(--fg-on-ink)]">
                   {equipped.name}
                 </div>
-                <div className="font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--gold-pale)]/80">
+                <div className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--gold-pale)]/80">
                   {TIER_LABEL[equipped.tier]} TIER · {equipped.tier}
                 </div>
               </div>
@@ -112,7 +112,7 @@ export default function TitlesPage() {
                 {TIER_LABEL[tier]}阶
               </h3>
               <span
-                className="font-display-en text-[10px] uppercase tracking-[0.25em]"
+                className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.25em]"
                 style={{ color: TIER_COLOR[tier] }}
               >
                 · {tier} · {grouped[tier].filter((x) => x.unlocked).length}/{grouped[tier].length}
@@ -177,7 +177,7 @@ function TitleCard({
           <div className="font-display text-[15px] font-bold leading-snug text-[var(--fg-strong)]">
             {locked ? "??? · " + title.tier : title.name}
           </div>
-          <div className="mt-0.5 font-display-en text-[9px] uppercase tracking-[0.22em] text-[var(--gold-deep)]">
+          <div className="mt-0.5 font-display-en text-[max(var(--min-font,0px),9px)] uppercase tracking-[0.22em] text-[var(--gold-deep)]">
             {TIER_LABEL[title.tier]} · {title.tier}
           </div>
         </div>
@@ -185,7 +185,7 @@ function TitleCard({
       <p className="mt-2 text-[12px] leading-relaxed text-[var(--fg-muted)]">
         {title.description}
       </p>
-      <div className="mt-3 flex items-center gap-2 border-t border-[var(--border)] pt-2 text-[10px]">
+      <div className="mt-3 flex items-center gap-2 border-t border-[var(--border)] pt-2 text-[max(var(--min-font,0px),10px)]">
         <span className="font-display-en uppercase tracking-[0.18em] text-[var(--fg-subtle)]">
           来自成就
         </span>

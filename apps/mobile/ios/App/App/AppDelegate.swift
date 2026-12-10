@@ -7,8 +7,34 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        UNUserNotificationCenter.current().delegate = self
+        applyCompanionDebugArgs()
         return true
+    }
+
+    /// DEBUG launch arguments for the companion timer (see apps/mobile/README.md):
+    /// -companionDemo running|paused|finished|ending15, -companionIntent toggle|reset|switch.
+    private func applyCompanionDebugArgs() {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-companionDemo"), i + 1 < args.count {
+            let mode = args[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                CompanionEngine.shared.applyDemo(mode)
+            }
+        }
+        if let i = args.firstIndex(of: "-companionIntent"), i + 1 < args.count {
+            let action = args[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                switch action {
+                case "toggle": CompanionEngine.shared.toggle()
+                case "reset":  CompanionEngine.shared.reset()
+                case "switch": CompanionEngine.shared.switchPhase()
+                default: break
+                }
+            }
+        }
+        #endif
     }
 
     func applicationWillResignActive(_ application: UIApplication) {
@@ -40,5 +66,24 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                                           sessionRole: connectingSceneSession.role)
         config.delegateClass = SceneDelegate.self
         return config
+    }
+}
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    // The web layer shows its own in-app banner when a phase finishes; suppress
+    // the system banner while the app is foreground.
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([])
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        if response.notification.request.identifier == CompanionEngine.endNotificationId {
+            CompanionEngine.shared.notifyOpenRequested()
+        }
+        completionHandler()
     }
 }

@@ -52,8 +52,8 @@ export default function PrinciplesPage() {
   }, {});
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-6 px-8 py-8">
-      <div className="flex items-end justify-between">
+    <div className="ios-flat-card mx-auto max-w-[1200px] space-y-6 px-4 py-5 sm:px-8 sm:py-8">
+      <div className="ios-page-head flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="section-label">
             <span className="cn text-2xl">原则库</span>
@@ -109,7 +109,7 @@ export default function PrinciplesPage() {
                 <h3 className="font-display text-lg font-bold text-[var(--fg-strong)]">
                   {CATEGORY_LABEL[category]}
                 </h3>
-                <span className="font-display-en text-[10px] uppercase tracking-[0.22em] text-[var(--gold-deep)]">
+                <span className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.22em] text-[var(--gold-deep)]">
                   · {category} · {grouped[category].length}
                 </span>
                 <div className="h-px flex-1 bg-gradient-to-r from-[var(--gold)]/30 to-transparent" />
@@ -151,7 +151,7 @@ function NewPrincipleForm({ onDone }: { onDone: () => void }) {
     <div className="panel-cream framed rounded-sm p-5">
       <div className="mb-3 section-label">
         <span className="cn text-base">新增原则</span>
-        <span className="en text-[10px]">New Principle</span>
+        <span className="en text-[max(var(--min-font,0px),10px)]">New Principle</span>
       </div>
       <div className="grid gap-4">
         <div className="grid grid-cols-[64px_1fr] gap-3">
@@ -260,7 +260,7 @@ function PrincipleCard({ principle }: { principle: PrincipleDTO }) {
               {principle.title}
             </h3>
           )}
-          <div className="mt-1 flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-[var(--fg-subtle)]">
+          <div className="mt-1 flex items-center gap-2 text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--fg-subtle)]">
             <ScrollText size={11} className="text-[var(--gold-deep)]" />
             <span>{principle.source ?? "Personal"}</span>
             {principle.usageCount > 0 && (

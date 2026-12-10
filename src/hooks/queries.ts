@@ -82,6 +82,7 @@ export const qk = {
 
 type QueryOptions = {
   enabled?: boolean;
+  staleTime?: number;
 };
 
 function invalidateDashboard(qc: ReturnType<typeof useQueryClient>) {
@@ -804,6 +805,7 @@ export const useAssets = (options: QueryOptions = {}) =>
     queryKey: qk.assets,
     queryFn: () => api<AssetsSnapshotDTO>("/api/assets"),
     enabled: options.enabled,
+    staleTime: options.staleTime,
   });
 
 export const useWalletTransactions = (

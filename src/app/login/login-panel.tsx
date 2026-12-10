@@ -121,7 +121,7 @@ export default function LoginPanel({
   return (
     <div className="mt-7">
       {/* 用户名 + 密码 */}
-      <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-[var(--bg-sunken,rgba(60,60,67,0.08))] p-1 text-sm font-semibold">
+      <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-[var(--bg-sunken)] p-1 text-sm font-semibold">
         <button
           type="button"
           onClick={() => setMode("login")}
@@ -240,7 +240,7 @@ export default function LoginPanel({
               className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-strong)] bg-transparent text-xs font-medium text-[var(--fg-muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent-strong)] disabled:opacity-60"
             >
               <span>Dev login (skips OAuth)</span>
-              <span className="rounded-full bg-[var(--bg-sunken,rgba(60,60,67,0.08))] px-2 py-0.5 text-[max(var(--min-font,0px),10px)] font-semibold text-[var(--fg-subtle)]">
+              <span className="rounded-full bg-[var(--bg-sunken)] px-2 py-0.5 text-[max(var(--min-font,0px),10px)] font-semibold text-[var(--fg-subtle)]">
                 开发模式
               </span>
             </button>

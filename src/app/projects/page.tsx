@@ -2,9 +2,13 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Plus, Trash2, Check, Pause, Play, Hammer, Pencil, X, ArrowUpRight } from "lucide-react";
+import { Plus, Trash2, Check, Pause, Play, Hammer, Pencil, X, ArrowUpRight, MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { LargeTitleActions } from "@/components/ios/large-title-actions";
+import { ActionSheet } from "@/components/ios/action-sheet";
+import styles from "./page.module.css";
+import { useRouter } from "next/navigation";
 import { Input, Textarea, Label, Select } from "@/components/ui/input";
 import { AreaSelect } from "@/components/area-select";
 import {
@@ -41,25 +45,47 @@ export default function ProjectsPage() {
   const filtered = filterProjectsByStatus(projects ?? [], filter);
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-6 px-8 py-8">
-      <div className="flex items-end justify-between">
+    <div className="mx-auto max-w-[1200px] space-y-6 px-4 py-5 sm:px-8 sm:py-8">
+      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="section-label">
+          <div className="section-label ios-hide-mobile">
             <span className="cn text-2xl">项目</span>
             <span className="en text-[11px]">Projects · PARA-P</span>
           </div>
-          <div className="mt-2 h-px bg-gradient-to-r from-[var(--gold)] via-[var(--gold)]/40 to-transparent" />
-          <p className="mt-3 max-w-xl text-sm text-[var(--fg-muted)]">
+          <div className="ios-hide-mobile mt-2 h-px bg-gradient-to-r from-[var(--gold)] via-[var(--gold)]/40 to-transparent" />
+          <p className="ios-hide-mobile mt-3 max-w-xl text-sm text-[var(--fg-muted)]">
             有终点、有产出的短期努力。挂接到 Area / Goal，下挂多个 Task。
           </p>
         </div>
-        <Button onClick={() => setShowForm((v) => !v)}>
+        <Button className="ios-hide-mobile" onClick={() => setShowForm((v) => !v)}>
           <Plus size={16} />
           {showForm ? "Close" : "New Project"}
         </Button>
       </div>
+      <LargeTitleActions>
+        <button
+          type="button"
+          className="ios-add-btn"
+          aria-label="New Project"
+          onClick={() => setShowForm(true)}
+        >
+          <Plus size={18} />
+        </button>
+      </LargeTitleActions>
 
-      <div className="flex gap-2">
+      <div className="ios-segmented ios-mobile-only">
+        {PROJECT_STATUS_FILTERS.map(({ value: f, label }) => (
+          <button
+            key={f}
+            type="button"
+            data-selected={filter === f}
+            onClick={() => setFilter(f)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="ios-hide-mobile flex gap-2">
         {PROJECT_STATUS_FILTERS.map(({ value: f, label }) => (
           <Button
             key={f}
@@ -132,7 +158,7 @@ function NewProjectForm({ onDone }: { onDone: () => void }) {
     <div className="panel-cream framed rounded-sm p-5">
       <div className="mb-3 section-label">
         <span className="cn text-base">新项目</span>
-        <span className="en text-[10px]">New Project</span>
+        <span className="en text-[max(var(--min-font,0px),10px)]">New Project</span>
       </div>
       <div className="grid gap-4">
         <div className="grid gap-1.5">
@@ -204,7 +230,9 @@ function NewProjectForm({ onDone }: { onDone: () => void }) {
 function ProjectCard({ project }: { project: ProjectDTO }) {
   const update = useUpdateProject();
   const remove = useDeleteProject();
+  const router = useRouter();
   const [editing, setEditing] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const isDone = project.status === "done";
   const isPaused = project.status === "paused";
@@ -219,17 +247,79 @@ function ProjectCard({ project }: { project: ProjectDTO }) {
     );
   }
 
+  const sheetActions = [
+    { label: "概况", onSelect: () => router.push(`/projects/${project.id}`) },
+    ...(isDone
+      ? []
+      : isPaused
+        ? [{ label: "继续", onSelect: () => update.mutate({ id: project.id, body: { status: "active" } }) }]
+        : [{ label: "暂停", onSelect: () => update.mutate({ id: project.id, body: { status: "paused" } }) }]),
+    ...(!isDone
+      ? [
+          { label: "完成", onSelect: () => update.mutate({ id: project.id, body: { status: "done" } }) },
+          { label: "编辑", onSelect: () => setEditing(true) },
+        ]
+      : []),
+    {
+      label: "删除",
+      destructive: true,
+      onSelect: () => {
+        if (confirm("Delete this project?")) remove.mutate(project.id);
+      },
+    },
+  ];
+
   return (
-    <div className={`panel-cream framed rounded-sm p-5 ${isDone ? "opacity-70" : ""}`}>
+    <>
+      <div className={`ios-mobile-only ${styles.rowWrap}`}>
+        <Link
+          href={`/projects/${project.id}`}
+          className={styles.row}
+          aria-label={`打开项目：${project.title}`}
+        >
+          <span className={styles.rowMain}>
+            <span className={styles.rowTitle}>{project.title}</span>
+            <span className={styles.rowSub}>
+              {STATUS_LABEL[project.status]} · {project.taskDoneCount}/{project.taskCount} 任务
+            </span>
+            {project.taskCount > 0 ? (
+              <span className={styles.rowTrack} aria-hidden>
+                <span
+                  className={styles.rowFill}
+                  style={{ width: `${taskProgress * 100}%` }}
+                />
+              </span>
+            ) : null}
+            <span className={styles.rowRewards}>
+              +{project.xpReward} XP · +{project.goldReward} 金币 · +{project.gemsReward} 💎
+            </span>
+          </span>
+        </Link>
+        <button
+          type="button"
+          className={styles.rowMore}
+          aria-label={`${project.title} 操作`}
+          onClick={() => setSheetOpen(true)}
+        >
+          <MoreHorizontal size={20} />
+        </button>
+        <ActionSheet
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+          title={project.title}
+          actions={sheetActions}
+        />
+      </div>
+      <div className={`panel-cream framed rounded-sm p-5 ios-hide-mobile ${isDone ? "opacity-70" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <Hammer size={14} className="shrink-0 text-[var(--gold-deep)]" />
-            <span className={`rounded-sm px-1.5 text-[10px] uppercase tracking-widest ${STATUS_TONE[project.status]}`}>
+            <span className={`rounded-sm px-1.5 text-[max(var(--min-font,0px),10px)] uppercase tracking-widest ${STATUS_TONE[project.status]}`}>
               {STATUS_LABEL[project.status]}
             </span>
             {project.area && (
-              <span className="text-[10px] uppercase tracking-[0.2em] text-[var(--fg-subtle)]">
+              <span className="text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.2em] text-[var(--fg-subtle)]">
                 {project.area.icon} {project.area.name}
               </span>
             )}
@@ -255,7 +345,7 @@ function ProjectCard({ project }: { project: ProjectDTO }) {
 
       {project.taskCount > 0 && (
         <div className="mt-3">
-          <div className="flex items-baseline justify-between text-[10px]">
+          <div className="flex items-baseline justify-between text-[max(var(--min-font,0px),10px)]">
             <span className="font-display-en uppercase tracking-[0.18em] text-[var(--fg-muted)]">
               Tasks
             </span>
@@ -275,7 +365,7 @@ function ProjectCard({ project }: { project: ProjectDTO }) {
         </div>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[max(var(--min-font,0px),10px)] font-mono">
         <span className="rounded-sm bg-[var(--gold-tint)] px-1.5 py-0.5 text-[var(--gold-deep)]">
           +{project.xpReward}XP
         </span>
@@ -347,6 +437,7 @@ function ProjectCard({ project }: { project: ProjectDTO }) {
         </Button>
       </div>
     </div>
+    </>
   );
 }
 
@@ -395,7 +486,7 @@ function ProjectEditForm({
       <div className="flex items-center justify-between">
         <div className="section-label">
           <span className="cn text-sm">编辑项目</span>
-          <span className="en text-[10px]">Edit Project</span>
+          <span className="en text-[max(var(--min-font,0px),10px)]">Edit Project</span>
         </div>
         <Button size="icon" variant="ghost" onClick={onDone} title="Cancel">
           <X size={14} />

@@ -1,22 +1,22 @@
 /* Inventory filters, item information and shortcut controls. */
 
 .page {
-  --inv-cream: #f7f7ed;
-  --inv-paper: #fffef6;
-  --inv-raised: #fbfbf1;
-  --inv-green: #249d6d;
-  --inv-green-deep: #096149;
-  --inv-green-ink: #063b2f;
-  --inv-gold: #b9ca31;
-  --inv-gold-deep: #668b27;
-  --inv-gold-pale: #edf38b;
+  --inv-cream: var(--bg-page);
+  --inv-paper: var(--bg-card);
+  --inv-raised: var(--bg-raised);
+  --inv-green: var(--accent);
+  --inv-green-deep: var(--accent-strong);
+  --inv-green-ink: var(--bg-panel-ink);
+  --inv-gold: var(--gold);
+  --inv-gold-deep: var(--gold-deep);
+  --inv-gold-pale: var(--gold-pale);
   --inv-border: #d9dcc3;
   --inv-border-soft: #e8ead8;
   --inv-fg: #34423b;
   --inv-fg-strong: #15231c;
   --inv-fg-muted: #65736c;
   --inv-rare: #3b82c4;
-  --inv-good: #249d6d;
+  --inv-good: var(--accent);
   --inv-epic: #8b6bb8;
   --inv-common: #8a918c;
   --inv-legend: #c9902c;
@@ -52,7 +52,7 @@
   border-radius: 8px;
   color: var(--inv-green-deep);
   background: transparent;
-  font-family: var(--font-display-cn), "Songti SC", "PingFang SC", sans-serif;
+  font-family: var(--font-display-cn);
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -75,7 +75,7 @@
 .tabActive {
   color: #fff;
   background: var(--inv-green);
-  box-shadow: 0 2px 8px rgba(36, 157, 109, 0.28);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 .tabActive::after {
@@ -120,7 +120,7 @@
 }
 
 .searchInput:focus {
-  outline: 2px solid rgba(36, 157, 109, 0.35);
+  outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
   outline-offset: 1px;
 }
 
@@ -141,7 +141,7 @@
 }
 
 .raritySelect:focus {
-  outline: 2px solid rgba(36, 157, 109, 0.35);
+  outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
   outline-offset: 1px;
 }
 
@@ -193,11 +193,14 @@
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(36, 157, 109, 0.25);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
-.capacityBtn:hover {
+@media (hover: hover) and (pointer: fine) {
+
+  .capacityBtn:hover {
   background: var(--inv-green-deep);
+  }
 }
 
 .empty,
@@ -208,7 +211,7 @@
   border: 1px dashed #c5c9a8;
   border-radius: 10px;
   color: var(--inv-fg-muted);
-  background: rgba(255, 254, 246, 0.7);
+  background: color-mix(in srgb, var(--bg-card) 70%, transparent);
   text-align: center;
   font-size: 14px;
 }
@@ -245,9 +248,12 @@
   cursor: pointer;
 }
 
-.detailLock:hover {
+@media (hover: hover) and (pointer: fine) {
+
+  .detailLock:hover {
   color: var(--inv-green-deep);
   border-color: var(--inv-green);
+  }
 }
 
 .detailStats {
@@ -392,13 +398,14 @@
 
 .btnSort {
   color: var(--inv-fg);
-  background: #e8e8e0;
+  background: var(--bg-sunken);
 }
 
-.btnUse:hover,
-.btnEquip:hover,
-.btnSort:hover {
+@media (hover: hover) and (pointer: fine) {
+
+  .btnUse:hover, .btnEquip:hover, .btnSort:hover {
   filter: brightness(0.96);
+  }
 }
 
 .btnUse:disabled,
@@ -457,7 +464,7 @@
   border: 1px solid var(--inv-border);
   border-radius: 50%;
   color: var(--inv-fg-muted);
-  font-size: 10px;
+  font-size: max(var(--min-font, 0px), 10px);
   font-weight: 700;
   line-height: 1;
 }
@@ -523,18 +530,21 @@
   border: 1.5px solid var(--inv-border);
   border-radius: 10px;
   color: inherit;
-  background: #fff;
+  background: var(--bg-card);
   cursor: pointer;
   transition: border-color 140ms ease;
 }
 
-.slot:hover {
-  border-color: rgba(36, 157, 109, 0.55);
+@media (hover: hover) and (pointer: fine) {
+
+  .slot:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  }
 }
 
 .slotActive {
   border-color: var(--inv-green);
-  box-shadow: 0 0 0 1px rgba(36, 157, 109, 0.25);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
 .slotIndex {
@@ -548,7 +558,7 @@
   border-radius: 50%;
   color: var(--inv-fg-muted);
   background: var(--inv-cream);
-  font-size: 10px;
+  font-size: max(var(--min-font, 0px), 10px);
   font-weight: 700;
 }
 
@@ -599,7 +609,7 @@
   right: 6px;
   color: var(--inv-fg-muted);
   font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 10px;
+  font-size: max(var(--min-font, 0px), 10px);
   font-weight: 700;
 }
 
@@ -609,10 +619,10 @@
   flex-direction: column;
   gap: 12px;
   padding: 14px 16px 16px;
-  border: 1px solid rgba(36, 157, 109, 0.22);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
   border-radius: 12px;
   background:
-    linear-gradient(180deg, rgba(36, 157, 109, 0.08), rgba(255, 254, 246, 0.95)),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 8%, transparent), rgba(255, 254, 246, 0.95)),
     var(--inv-paper);
 }
 
@@ -638,7 +648,7 @@
   flex: 0 0 auto;
   overflow: hidden;
   border-radius: 10px;
-  background: rgba(255, 254, 246, 0.8);
+  background: color-mix(in srgb, var(--bg-card) 80%, transparent);
 }
 
 .tipsAvatar img {
@@ -662,7 +672,7 @@
   width: 100%;
   height: 40px;
   margin-top: auto;
-  border: 1px solid rgba(185, 202, 49, 0.55);
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
   border-radius: 8px;
   color: var(--inv-fg-strong);
   background: linear-gradient(180deg, #f4efb0, #e8df7a);
@@ -673,8 +683,18 @@
   transition: filter 140ms ease;
 }
 
-.shopBtn:hover {
+@supports (color: hsl(from red calc(h + 1) s l)) {
+
+  .shopBtn {
+    background: linear-gradient(180deg, hsl(from var(--gold-pale) calc(h - 8) calc(s - 6) calc(l + 7)), hsl(from var(--gold-pale) calc(h - 8) calc(s - 11) calc(l - 5)));
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+  .shopBtn:hover {
   filter: brightness(0.98);
+  }
 }
 
 /* Dialog (reward actions) */
@@ -730,8 +750,11 @@
   cursor: pointer;
 }
 
-.dialogClose:hover {
-  background: rgba(185, 202, 49, 0.15);
+@media (hover: hover) and (pointer: fine) {
+
+  .dialogClose:hover {
+  background: color-mix(in srgb, var(--gold) 15%, transparent);
+  }
 }
 
 .dialogNote {
@@ -741,7 +764,7 @@
   border: 1px solid var(--inv-border);
   border-radius: 8px;
   color: var(--inv-fg);
-  background: #fff;
+  background: var(--bg-card);
   font-size: 13px;
   resize: vertical;
 }
@@ -772,7 +795,7 @@
 .dialogCancel {
   border: 1px solid var(--inv-border);
   color: var(--inv-fg);
-  background: #fff;
+  background: var(--bg-card);
 }
 
 .dialogConfirm {
@@ -783,4 +806,294 @@
 
 .dialogConfirmDanger {
   background: #c5554a;
+}
+
+@media (max-width: 620px) {
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { white-space: nowrap; }
+
+  .filterLeft {
+    width: 100%;
+  }
+
+  .searchInput {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+
+:global(html[data-wallpaper="on"]) :where(.filterStrip, .detailLock, .hotbar, .dialogPanel) {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* ---------- Mobile inventory (≤720px) ----------
+   Compact one-line filters, 6-slot hotbar row, slim tips card. The grid and
+   detail sheet live in item-gallery.module.css. Desktop untouched. */
+@media (max-width: 720px) {
+  .topBar {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .filterStrip {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  /* Search on row 1; rarity + 仅可用 + capacity + reset share row 2. */
+  .filterLeft,
+  .filterRight {
+    display: contents;
+  }
+
+  .searchInput {
+    flex: 1 1 100%;
+    width: auto;
+    height: 36px;
+  }
+
+  .raritySelect {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 36px;
+  }
+
+  .usableCheck {
+    flex: 0 0 auto;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .capacity {
+    margin-left: auto;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .capacityBtn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .bottomRow {
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  /* Hotbar: 6 compact slots in one row. */
+  .hotbar {
+    padding: 10px 10px 12px;
+  }
+
+  .hotbarHead {
+    gap: 6px;
+  }
+
+  .presetRow {
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .presetBtn {
+    min-height: 32px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
+  .presetEdit {
+    width: 32px;
+    height: 32px;
+  }
+
+  .hotbarSlots {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .slot {
+    min-height: 56px;
+    gap: 2px;
+    padding: 4px 2px;
+  }
+
+  .slotIndex {
+    width: 12px;
+    height: 12px;
+    font-size: max(var(--min-font, 0px), 8px);
+  }
+
+  .slotIcon {
+    width: 30px;
+    height: 30px;
+    font-size: 18px;
+  }
+
+  .slotIcon img {
+    width: 28px !important;
+    height: 28px !important;
+  }
+
+  .slotName {
+    font-size: max(var(--min-font, 0px), 10px);
+  }
+
+  .slotQty {
+    font-size: max(var(--min-font, 0px), 9px);
+  }
+
+  /* Tips becomes a single compact row card. */
+  .tips {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .tipsTitle {
+    display: none;
+  }
+
+  .tipsBody {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .tipsAvatar {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 auto;
+  }
+
+  .tipsCopy {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.45;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .shopBtn {
+    flex: 0 0 auto;
+    min-height: 36px;
+  }
+}
+
+/* ===== iOS mobile (≤720px) ===== */
+@media (max-width: 720px) {
+  .tabs {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 0;
+    border-radius: 9px;
+    background: rgba(118, 118, 128, 0.12);
+    isolation: isolate;
+  }
+
+  .tab {
+    position: relative;
+    flex: 1 1 0;
+    height: 44px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .tab::before {
+    content: "";
+    position: absolute;
+    inset: 5px 1px;
+    z-index: -1;
+    border-radius: 7px;
+    background: var(--bg-card);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04);
+    opacity: 0;
+  }
+
+  .tabActive {
+    color: var(--fg);
+  }
+
+  .tabActive::before {
+    opacity: 1;
+  }
+
+  .filterStrip {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .searchInput {
+    height: 36px;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(118, 118, 128, 0.12);
+    font-size: 17px;
+  }
+
+  .raritySelect {
+    flex: 0 0 auto;
+    min-width: 92px;
+    height: 36px;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(118, 118, 128, 0.12);
+    font-size: 15px;
+  }
+
+  .usableCheck {
+    min-height: 44px;
+    font-size: 15px;
+  }
+
+  .capacity {
+    font-size: 13px;
+    color: var(--fg-muted);
+  }
+
+  .capacityBtn {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+  }
+
+  .hotbar,
+  .tips {
+    border: 0;
+    border-radius: 18px;
+    background: var(--bg-card);
+    box-shadow: none;
+  }
+
+  html[data-wallpaper="on"] .hotbar,
+  html[data-wallpaper="on"] .tips {
+    background: color-mix(in srgb, var(--bg-card) 82%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .tips {
+    font-size: 13px;
+  }
 }

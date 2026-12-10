@@ -93,8 +93,8 @@ export function ImagePicker({
             </button>
           )}
         </div>
-        <div className="text-[9px] text-[var(--fg-subtle)]">{hint}</div>
-        {err && <div className="text-[10px] text-[var(--danger)]">{err}</div>}
+        <div className="text-[max(var(--min-font,0px),9px)] text-[var(--fg-subtle)]">{hint}</div>
+        {err && <div className="text-[max(var(--min-font,0px),10px)] text-[var(--danger)]">{err}</div>}
       </div>
     </div>
   );

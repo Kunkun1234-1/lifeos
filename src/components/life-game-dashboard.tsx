@@ -32,6 +32,7 @@ import {
   useTasks,
   useUser,
 } from "@/hooks/queries";
+import { useThemePortrait } from "@/stores/theme";
 import type { CommissionItem } from "@/lib/commissions";
 import type { GoalDTO, TaskDTO } from "@/lib/types";
 import { buildEntries } from "@/app/routines/schedule-model";
@@ -77,6 +78,7 @@ export function LifeGameDashboard() {
 function CharacterProfile() {
   const dashboard = useDashboardData();
   const { data: queryUser } = useUser({ enabled: !dashboard.active });
+  const portrait = useThemePortrait();
   const user = dashboard.data?.user ?? queryUser;
   const xp = user?.xpByArea ?? {};
   const statRows = DIMENSIONS.slice(0, 5);
@@ -85,7 +87,8 @@ function CharacterProfile() {
     <section className={`${styles.panel} ${styles.profile}`} aria-label="角色档案">
       <Image
         className={styles.profileArt}
-        src="/art-packs/legacy-lifeos/life-game/profile-panel-v2.png"
+        src={portrait.src}
+        style={{ objectPosition: portrait.objectPosition }}
         alt="角色立绘"
         fill
         sizes="270px"

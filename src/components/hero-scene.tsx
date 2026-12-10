@@ -137,7 +137,7 @@ export function HeroScene() {
 
       {/* Top-right age / date overlay */}
       <div
-        className="absolute right-5 top-5 z-10 rounded-sm border border-white/40 bg-white/55 px-4 py-3 text-right shadow-[0_18px_32px_-24px_rgba(5,18,36,0.8)] backdrop-blur-md sm:right-8 sm:top-6"
+        className="absolute right-5 top-5 z-10 rounded-sm border border-white/40 bg-[color-mix(in_srgb,var(--bg-card)_55%,transparent)] px-4 py-3 text-right shadow-[0_18px_32px_-24px_rgba(5,18,36,0.8)] backdrop-blur-md sm:right-8 sm:top-6"
         suppressHydrationWarning
       >
         {age !== null ? (
@@ -196,18 +196,18 @@ export function HeroScene() {
               onKeyDown={handleDraftKeyDown}
               maxLength={1000}
               rows={3}
-              className="min-h-[82px] w-full resize-none rounded-sm border border-[var(--gold)] bg-white/70 px-2 py-1.5 font-display text-[16px] font-semibold leading-relaxed text-[var(--fg-strong)] shadow-inner outline-none transition focus:border-[var(--gold-deep)] focus:bg-white/85 focus:ring-2 focus:ring-[var(--gold)]/25"
+              className="min-h-[82px] w-full resize-none rounded-sm border border-[var(--gold)] bg-[color-mix(in_srgb,var(--bg-card)_70%,transparent)] px-2 py-1.5 font-display text-[16px] font-semibold leading-relaxed text-[var(--fg-strong)] shadow-inner outline-none transition focus:border-[var(--gold-deep)] focus:bg-[color-mix(in_srgb,var(--bg-card)_85%,transparent)] focus:ring-2 focus:ring-[var(--gold)]/25"
               aria-label="编辑主视觉标语"
             />
             <div className="flex items-center justify-between gap-2">
-              <span className="min-h-4 text-[10px] text-red-700">
+              <span className="min-h-4 text-[max(var(--min-font,0px),10px)] text-red-700">
                 {visionError}
               </span>
               <div className="flex shrink-0 gap-1">
                 <button
                   type="button"
                   onClick={cancelVisionEdit}
-                  className="inline-flex size-7 items-center justify-center rounded-sm border border-[var(--border-strong)] bg-white/55 text-[var(--fg-muted)] transition hover:bg-white/80 hover:text-[var(--fg-strong)]"
+                  className="inline-flex size-7 items-center justify-center rounded-sm border border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--bg-card)_55%,transparent)] text-[var(--fg-muted)] transition hover:bg-[color-mix(in_srgb,var(--bg-card)_80%,transparent)] hover:text-[var(--fg-strong)]"
                   aria-label="取消编辑"
                   title="取消编辑"
                 >
@@ -216,7 +216,7 @@ export function HeroScene() {
                 <button
                   type="submit"
                   disabled={updateUser.isPending}
-                  className="inline-flex size-7 items-center justify-center rounded-sm border border-[var(--gold)] bg-white/65 text-[var(--gold-deep)] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex size-7 items-center justify-center rounded-sm border border-[var(--gold)] bg-[color-mix(in_srgb,var(--bg-card)_65%,transparent)] text-[var(--gold-deep)] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-60"
                   aria-label="保存标语"
                   title="保存标语"
                 >
@@ -249,7 +249,7 @@ export function HeroScene() {
             >
               {displayVision}
             </div>
-            <div className="mt-2 font-display-en text-[10px] italic leading-relaxed text-[var(--fg-muted)]">
+            <div className="mt-2 font-display-en text-[max(var(--min-font,0px),10px)] italic leading-relaxed text-[var(--fg-muted)]">
               Every choice leads to a
               <br />
               different landscape.
@@ -270,7 +270,7 @@ function HeroAction({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href}
-      className="group/action inline-flex items-center gap-2 rounded-sm border border-white/40 bg-white/60 px-3 py-2 font-display text-[12px] font-semibold text-[var(--fg-strong)] shadow-[0_16px_28px_-22px_rgba(5,18,36,0.75)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-[var(--gold)] hover:bg-white/75"
+      className="group/action inline-flex items-center gap-2 rounded-sm border border-white/40 bg-[color-mix(in_srgb,var(--bg-card)_60%,transparent)] px-3 py-2 font-display text-[12px] font-semibold text-[var(--fg-strong)] shadow-[0_16px_28px_-22px_rgba(5,18,36,0.75)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-[var(--gold)] hover:bg-[color-mix(in_srgb,var(--bg-card)_75%,transparent)]"
     >
       {label}
       <ArrowRight size={14} className="text-[var(--gold-deep)] transition-transform group-hover/action:translate-x-0.5" />

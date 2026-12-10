@@ -6,6 +6,7 @@ export const legacyArtRewrites = Object.entries(legacyArtUrls).map(
 );
 
 const nextConfig: NextConfig = {
+  outputFileTracingExcludes: { "/*": ["./dist/desktop/**/*"] },
   transpilePackages: ["@lifeos/contracts", "@lifeos/domain"],
   images: {
     remotePatterns: [

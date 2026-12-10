@@ -14,6 +14,7 @@ import { useDeleteRoutine, useRoutines, useTasks } from "@/hooks/queries";
 import { addDaysYMD, dayOfWeek, todayYMD, toYMD } from "@/lib/date";
 import type { RoutineDTO, TaskDTO } from "@/lib/types";
 import { ScheduleFormPanel } from "./components/schedule-form-panel";
+import { LargeTitleActions } from "@/components/ios/large-title-actions";
 import {
   DAY_LABELS,
   buildEntries,
@@ -65,12 +66,12 @@ const LEGEND: Array<{ tone: CategoryTone; label: string }> = [
 ];
 
 const TONE_STYLE: Record<CategoryTone, { bg: string; fg: string; dot: string }> = {
-  health: { bg: "#e7f6ee", fg: "#1f7a54", dot: "#249d6d" },
+  health: { bg: "#e7f6ee", fg: "#1f7a54", dot: "var(--accent)" },
   learn: { bg: "#f1eaf8", fg: "#6d4f96", dot: "#8b6bb8" },
   work: { bg: "#e8f2fb", fg: "#2f6ea3", dot: "#5b9ec9" },
   finance: { bg: "#fff4d8", fg: "#9a7b14", dot: "#c9a227" },
   social: { bg: "#fbeceb", fg: "#a33d35", dot: "#c5554a" },
-  travel: { bg: "#eef6df", fg: "#5a7a28", dot: "#b9ca31" },
+  travel: { bg: "#eef6df", fg: "#5a7a28", dot: "var(--gold)" },
   other: { bg: "#eef0e6", fg: "#5b645f", dot: "#8a948c" },
 };
 
@@ -213,6 +214,14 @@ export default function RoutinesPage() {
   );
 
   const monthDates = useMemo(() => calendarDatesMonday(cursor), [cursor]);
+  // Grid only renders weeks that contain at least one day of the cursor month
+  // (5 or 6 rows); monthDates still spans the full padded range for events.
+  const visibleMonthDates = useMemo(() => {
+    const prefix = cursor.slice(0, 7);
+    const weeks: string[][] = [];
+    for (let i = 0; i < monthDates.length; i += 7) weeks.push(monthDates.slice(i, i + 7));
+    return weeks.filter((week) => week.some((d) => d.startsWith(prefix))).flat();
+  }, [monthDates, cursor]);
   const weekStart = mondayWeekStart(view === "week" ? cursor : selectedDate);
   const weekDates = useMemo(
     () => Array.from({ length: 7 }, (_, i) => addDaysYMD(weekStart, i)),
@@ -353,8 +362,18 @@ export default function RoutinesPage() {
 
   return (
     <div className={styles.page}>
+      <LargeTitleActions>
+        <button
+          type="button"
+          className="ios-add-btn"
+          aria-label="添加日程"
+          onClick={() => openCreate()}
+        >
+          <Plus size={18} />
+        </button>
+      </LargeTitleActions>
       <div className={styles.pageActions}>
-        <p>日程安排具体时间，<Link href="/tasks">任务</Link>记录待办，<Link href="/habits">习惯</Link>管理每日重复行动。</p>
+        <p className="wallpaper-chip">日程安排具体时间，<Link href="/tasks">任务</Link>记录待办，<Link href="/habits">习惯</Link>管理每日重复行动。</p>
         <button type="button" className={styles.createBtn} onClick={() => openCreate()}>
           <Plus size={16} /> 添加日程
         </button>
@@ -394,7 +413,7 @@ export default function RoutinesPage() {
               </button>
             </div>
 
-            <div className={styles.dateNav}>
+            <div className={`${styles.dateNav} wallpaper-chip`}>
               <button type="button" className={styles.iconBtn} onClick={() => shiftCursor(-1)} aria-label="上一段">
                 <ChevronLeft size={16} />
               </button>
@@ -413,6 +432,15 @@ export default function RoutinesPage() {
                 onClick={() => setFilterOpen((v) => !v)}
               >
                 <SlidersHorizontal size={14} /> 筛选
+              </button>
+              <button
+                type="button"
+                className={`${styles.iconBtn} ${styles.mobileOnly}`}
+                aria-label="添加日程"
+                title="添加日程"
+                onClick={() => openCreate()}
+              >
+                <Plus size={18} />
               </button>
             </div>
           </div>
@@ -450,12 +478,12 @@ export default function RoutinesPage() {
               <div className={styles.weekHead}>
                 {WEEK_HEAD.map((d) => (
                   <span key={d} className={styles.weekHeadCell}>
-                    {d}
+                    <span className={styles.weekHeadPrefix}>周</span>{d.slice(1)}
                   </span>
                 ))}
               </div>
               <div className={styles.monthGrid}>
-                {monthDates.map((date) => {
+                {visibleMonthDates.map((date) => {
                   const inMonth = date.startsWith(cursor.slice(0, 7));
                   const dayEvents = eventsForDate(events, date);
                   const selected = date === selectedDate;
@@ -687,7 +715,7 @@ export default function RoutinesPage() {
               <div className={styles.statLegend}>
                 <div className={styles.statLegendItem}>
                   <span className={styles.statLegendLeft}>
-                    <span className={styles.legendDot} style={{ background: "#249d6d" }} />
+                    <span className={styles.legendDot} style={{ background: "var(--accent)" }} />
                     已完成
                   </span>
                   <span>
@@ -812,7 +840,7 @@ function Donut({
   const c = 2 * Math.PI * r;
   const safe = total || 1;
   const segs = [
-    { value: done, color: "#249d6d" },
+    { value: done, color: "var(--accent)" },
     { value: active, color: "#c9a227" },
     { value: todo, color: "#e09a4a" },
   ];
@@ -863,7 +891,7 @@ function TrendLine({ points }: { points: number[] }) {
     <svg className={styles.trendSvg} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
       <polyline
         fill="none"
-        stroke="#249d6d"
+        stroke="var(--accent)"
         strokeWidth="2.5"
         strokeLinejoin="round"
         strokeLinecap="round"
@@ -872,7 +900,7 @@ function TrendLine({ points }: { points: number[] }) {
       {points.map((p, i) => {
         const x = points.length === 1 ? w / 2 : (i / (points.length - 1)) * (w - 8) + 4;
         const y = h - 8 - (p / max) * (h - 16);
-        return <circle key={i} cx={x} cy={y} r="3" fill="#249d6d" />;
+        return <circle key={i} cx={x} cy={y} r="3" fill="var(--accent)" />;
       })}
     </svg>
   );

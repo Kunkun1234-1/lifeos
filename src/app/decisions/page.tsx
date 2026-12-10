@@ -66,8 +66,8 @@ export default function DecisionsPage() {
   const { data: principles } = usePrinciples(false);
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-6 px-8 py-8">
-      <div className="flex items-end justify-between">
+    <div className="ios-flat-card mx-auto max-w-[1200px] space-y-6 px-4 py-5 sm:px-8 sm:py-8">
+      <div className="ios-page-head flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="section-label">
             <span className="cn text-2xl">决策日志</span>
@@ -85,7 +85,19 @@ export default function DecisionsPage() {
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="ios-segmented ios-mobile-only">
+        {STATUS_FILTERS.map((f) => (
+          <button
+            key={f.value}
+            type="button"
+            data-selected={filter === f.value}
+            onClick={() => setFilter(f.value)}
+          >
+            {f.cn}
+          </button>
+        ))}
+      </div>
+      <div className="ios-hide-mobile flex flex-wrap gap-2">
         {STATUS_FILTERS.map((f) => (
           <Button
             key={f.value}
@@ -269,7 +281,7 @@ function NewDecisionForm({
     <div className="panel-cream framed rounded-sm p-5">
       <div className="mb-3 section-label">
         <span className="cn text-base">新决策</span>
-        <span className="en text-[10px]">New Decision · WRAP framework</span>
+        <span className="en text-[max(var(--min-font,0px),10px)]">New Decision · WRAP framework</span>
       </div>
       <div className="grid gap-4">
         <div className="grid gap-1.5">
@@ -312,7 +324,7 @@ function NewDecisionForm({
         <div>
           <div className="mb-2 flex items-center justify-between">
             <Label>选项 + EV (期望值计算)</Label>
-            <span className="font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--fg-subtle)]">
+            <span className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--fg-subtle)]">
               prob × payoff − (1−prob) × penalty
             </span>
           </div>
@@ -354,7 +366,7 @@ function NewDecisionForm({
         <div className="panel-ink ornate rounded-sm p-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="font-display-en text-[10px] uppercase tracking-[0.22em] text-[var(--gold-pale)]">
+              <div className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.22em] text-[var(--gold-pale)]">
                 AI Decision Coach · DeepSeek
               </div>
               <div className="mt-1 font-display text-[14px] font-bold text-[var(--fg-on-ink)]">
@@ -374,21 +386,21 @@ function NewDecisionForm({
           {coach && (
             <div className="mt-4 grid gap-3 text-[13px] text-[var(--fg-on-ink)]">
               <div>
-                <div className="font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--gold-pale)]">
+                <div className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--gold-pale)]">
                   Devil&apos;s Advocate
                 </div>
                 <p className="mt-1 italic leading-relaxed">{coach.devilsAdvocate}</p>
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--gold-pale)]">
+                  <span className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--gold-pale)]">
                     Pre-mortem · 失败假设
                   </span>
                   <button
                     onClick={() =>
                       setPreMortem(coach.preMortem.map((s) => `· ${s}`).join("\n"))
                     }
-                    className="ml-auto rounded-sm border border-[var(--gold)] bg-[var(--gold)]/10 px-2 py-0.5 text-[10px] text-[var(--gold-pale)] hover:bg-[var(--gold)]/20"
+                    className="ml-auto rounded-sm border border-[var(--gold)] bg-[var(--gold)]/10 px-2 py-0.5 text-[max(var(--min-font,0px),10px)] text-[var(--gold-pale)] hover:bg-[var(--gold)]/20"
                   >
                     填入下方
                   </button>
@@ -404,12 +416,12 @@ function NewDecisionForm({
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--gold-pale)]">
+                  <span className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--gold-pale)]">
                     10-10-10
                   </span>
                   <button
                     onClick={() => setTenTenTen(coach.tenTenTen)}
-                    className="ml-auto rounded-sm border border-[var(--gold)] bg-[var(--gold)]/10 px-2 py-0.5 text-[10px] text-[var(--gold-pale)] hover:bg-[var(--gold)]/20"
+                    className="ml-auto rounded-sm border border-[var(--gold)] bg-[var(--gold)]/10 px-2 py-0.5 text-[max(var(--min-font,0px),10px)] text-[var(--gold-pale)] hover:bg-[var(--gold)]/20"
                   >
                     填入下方
                   </button>
@@ -417,14 +429,14 @@ function NewDecisionForm({
                 <p className="mt-1 leading-relaxed">{coach.tenTenTen}</p>
               </div>
               <div>
-                <div className="font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--gold-pale)]">
+                <div className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--gold-pale)]">
                   EV Commentary
                 </div>
                 <p className="mt-1 leading-relaxed">{coach.ev_commentary}</p>
               </div>
               {coach.suggestedPrinciples.length > 0 && (
                 <div>
-                  <div className="font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--gold-pale)]">
+                  <div className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--gold-pale)]">
                     建议引用 (已自动勾选下方原则)
                   </div>
                   <ul className="mt-1 space-y-1">
@@ -566,7 +578,7 @@ function OptionRow({
       }`}
     >
       <div className="flex items-center gap-2">
-        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--bg-panel-ink)] font-display-en text-[10px] font-bold text-[var(--gold-pale)]">
+        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--bg-panel-ink)] font-display-en text-[max(var(--min-font,0px),10px)] font-bold text-[var(--gold-pale)]">
           {String.fromCharCode(65 + idx)}
         </span>
         <Input
@@ -582,7 +594,7 @@ function OptionRow({
         )}
         <span
           className={`whitespace-nowrap font-mono text-[12px] font-bold ${
-            ev >= 0 ? "text-[var(--success,#3a7d56)]" : "text-[var(--danger)]"
+            ev >= 0 ? "text-[var(--success,#397d55)]" : "text-[var(--danger)]"
           }`}
         >
           EV {ev.toFixed(1)}
@@ -642,7 +654,7 @@ function NumField({
 }) {
   return (
     <div>
-      <div className="mb-1 font-display-en text-[9px] uppercase tracking-[0.18em] text-[var(--fg-subtle)]">
+      <div className="mb-1 font-display-en text-[max(var(--min-font,0px),9px)] uppercase tracking-[0.18em] text-[var(--fg-subtle)]">
         {label}
       </div>
       <Input
@@ -696,9 +708,9 @@ function DecisionCard({
           <div className="flex flex-wrap items-center gap-2">
             <Compass size={14} className="shrink-0 text-[var(--gold-deep)]" />
             <span
-              className={`rounded-sm px-1.5 text-[10px] uppercase tracking-widest ${
+              className={`rounded-sm px-1.5 text-[max(var(--min-font,0px),10px)] uppercase tracking-widest ${
                 decision.status === "reviewed"
-                  ? "bg-[var(--success,#3a7d56)]/15 text-[var(--success,#3a7d56)]"
+                  ? "bg-[var(--success,#397d55)]/15 text-[var(--success,#397d55)]"
                   : decision.status === "decided"
                   ? "bg-[var(--gold-tint)] text-[var(--gold-deep)]"
                   : "bg-[var(--bg-elevated)] text-[var(--fg-muted)]"
@@ -706,11 +718,11 @@ function DecisionCard({
             >
               {STATUS_LABEL[decision.status]}
             </span>
-            <span className={`flex items-center gap-1 text-[10px] uppercase tracking-[0.18em] ${stakeColor}`}>
+            <span className={`flex items-center gap-1 text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] ${stakeColor}`}>
               <AlertTriangle size={10} /> 赌注 {STAKES_LABEL[decision.stakes]}
             </span>
             {decision.area && (
-              <span className="text-[10px] uppercase tracking-[0.18em] text-[var(--fg-subtle)]">
+              <span className="text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--fg-subtle)]">
                 {decision.area.icon} {decision.area.name}
               </span>
             )}
@@ -738,7 +750,7 @@ function DecisionCard({
       {/* Options table */}
       <div className="mt-3 overflow-hidden rounded-sm border border-[var(--border)]">
         <table className="w-full text-[12px]">
-          <thead className="bg-[var(--bg-page)] text-[10px] uppercase tracking-[0.18em] text-[var(--fg-subtle)]">
+          <thead className="bg-[var(--bg-page)] text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--fg-subtle)]">
             <tr>
               <th className="px-2 py-1.5 text-left font-display-en">Option</th>
               <th className="px-2 py-1.5 text-right font-display-en">P</th>
@@ -764,7 +776,7 @@ function DecisionCard({
                   }`}
                 >
                   <td className="px-2 py-1.5 text-left">
-                    <span className="mr-1 font-display-en text-[10px] font-bold text-[var(--gold-deep)]">
+                    <span className="mr-1 font-display-en text-[max(var(--min-font,0px),10px)] font-bold text-[var(--gold-deep)]">
                       {String.fromCharCode(65 + i)}.
                     </span>
                     {isChosen && <CheckCircle2 size={11} className="mr-1 inline text-[var(--gold-deep)]" />}
@@ -775,7 +787,7 @@ function DecisionCard({
                   <td className="px-2 py-1.5 text-right font-mono">{o.penalty}</td>
                   <td
                     className={`px-2 py-1.5 text-right font-mono font-bold ${
-                      ev >= 0 ? "text-[var(--success,#3a7d56)]" : "text-[var(--danger)]"
+                      ev >= 0 ? "text-[var(--success,#397d55)]" : "text-[var(--danger)]"
                     }`}
                   >
                     {ev.toFixed(1)}
@@ -792,7 +804,7 @@ function DecisionCard({
         <div className="mt-3 grid gap-2 text-[11px]">
           {decision.preMortem && (
             <details className="rounded-sm border border-[var(--border)] bg-[var(--bg-page)] px-2 py-1.5">
-              <summary className="cursor-pointer font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
+              <summary className="cursor-pointer font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
                 Pre-mortem
               </summary>
               <p className="mt-1 whitespace-pre-wrap text-[var(--fg)]">{decision.preMortem}</p>
@@ -800,7 +812,7 @@ function DecisionCard({
           )}
           {decision.tenTenTen && (
             <details className="rounded-sm border border-[var(--border)] bg-[var(--bg-page)] px-2 py-1.5">
-              <summary className="cursor-pointer font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
+              <summary className="cursor-pointer font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
                 10-10-10
               </summary>
               <p className="mt-1 whitespace-pre-wrap text-[var(--fg)]">{decision.tenTenTen}</p>
@@ -813,13 +825,13 @@ function DecisionCard({
       {decision.principles.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[var(--border)] pt-3">
           <ScrollText size={11} className="text-[var(--gold-deep)]" />
-          <span className="font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
+          <span className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
             Principles
           </span>
           {decision.principles.map((p) => (
             <span
               key={p.id}
-              className="rounded-sm bg-[var(--gold-tint)] px-1.5 py-0.5 text-[10px] text-[var(--gold-deep)]"
+              className="rounded-sm bg-[var(--gold-tint)] px-1.5 py-0.5 text-[max(var(--min-font,0px),10px)] text-[var(--gold-deep)]"
             >
               {p.emoji} {p.title}
             </span>
@@ -829,8 +841,8 @@ function DecisionCard({
 
       {/* Outcome (if reviewed) */}
       {decision.status === "reviewed" && (
-        <div className="mt-3 rounded-sm border border-[var(--success,#3a7d56)]/30 bg-[var(--success,#3a7d56)]/8 p-3">
-          <div className="flex items-center gap-2 font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--success,#3a7d56)]">
+        <div className="mt-3 rounded-sm border border-[var(--success,#397d55)]/30 bg-[var(--success,#397d55)]/8 p-3">
+          <div className="flex items-center gap-2 font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--success,#397d55)]">
             <CheckCircle2 size={12} />
             <span>Outcome · Rating {decision.rating}/10</span>
           </div>
@@ -839,7 +851,7 @@ function DecisionCard({
           </p>
           {decision.lessons && (
             <>
-              <div className="mt-2 font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
+              <div className="mt-2 font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
                 Lessons
               </div>
               <p className="whitespace-pre-wrap text-[12px] text-[var(--fg)]">{decision.lessons}</p>
@@ -849,7 +861,7 @@ function DecisionCard({
       )}
 
       {/* Action row */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3 text-[10px]">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3 text-[max(var(--min-font,0px),10px)]">
         <div className="flex items-center gap-2 text-[var(--fg-subtle)]">
           <Clock size={11} />
           <span className="font-mono">
@@ -927,7 +939,7 @@ function DecideForm({
   const [idx, setIdx] = useState(0);
   return (
     <div className="rounded-sm border border-[var(--gold)] bg-[var(--gold-tint)]/40 p-3">
-      <div className="font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
+      <div className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
         选定一个选项
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -970,7 +982,7 @@ function ReviewForm({ decisionId, onDone }: { decisionId: string; onDone: () => 
 
   return (
     <div className="rounded-sm border border-[var(--gold)] bg-[var(--bg-page)] p-3">
-      <div className="font-display-en text-[10px] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
+      <div className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.18em] text-[var(--gold-deep)]">
         Post-mortem · 复盘
       </div>
       <div className="mt-2 grid gap-3">
@@ -1005,7 +1017,7 @@ function ReviewForm({ decisionId, onDone }: { decisionId: string; onDone: () => 
             onChange={(e) => setRating(Number(e.target.value))}
             className="mt-1 w-full accent-[var(--gold)]"
           />
-          <p className="mt-1 text-[10px] text-[var(--fg-subtle)]">
+          <p className="mt-1 text-[max(var(--min-font,0px),10px)] text-[var(--fg-subtle)]">
             注：好结果不等于好决策。Dalio 强调 process &gt; outcome。
           </p>
         </div>

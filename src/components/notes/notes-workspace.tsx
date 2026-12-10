@@ -1,30 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
+  Code2,
   Command,
   FilePlus,
-  FileText,
   FolderPlus,
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
-  Plus,
   Trash2,
-  X,
 } from "lucide-react";
+import { useNoteAutosave } from "./use-note-autosave";
+import { SidebarResize } from "./sidebar-resize";
 import { PageTree } from "./page-tree";
 import { useNoteScrollPosition } from "./use-note-scroll-position";
 import { TrashPanel } from "./trash-panel";
 import {
   CommandPalette,
   type CommandAction,
-  type ExplorerMode,
   RightSidebar,
   type RightPanelView,
   WorkspaceStatusBar,
@@ -34,7 +33,6 @@ import {
   useNotesTrash,
   useNote,
   useCreateNote,
-  useUpdateNote,
   useMoveNote,
   useDeleteNote,
   useGoals,
@@ -57,25 +55,7 @@ type NotesWorkspaceProps = {
   initialTrash?: boolean;
 };
 
-const OPEN_TABS_KEY = "game-life-notes-open-tabs";
 const EMPTY_NOTE_NODES: NoteTreeNodeDTO[] = [];
-
-function readOpenTabs() {
-  try {
-    const parsed = JSON.parse(window.sessionStorage.getItem(OPEN_TABS_KEY) ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeOpenTabs(ids: string[]) {
-  try {
-    window.sessionStorage.setItem(OPEN_TABS_KEY, JSON.stringify(ids));
-  } catch {
-    // Tabs remain usable when storage is unavailable.
-  }
-}
 
 function valuesMatch(current: unknown, next: unknown) {
   if (Array.isArray(current) && Array.isArray(next)) {
@@ -100,63 +80,12 @@ function buildBreadcrumbs(nodes: NoteTreeNodeDTO[], selectedId: string | null) {
   return crumbs;
 }
 
-function WorkspaceTabBar({
-  tabs,
-  selectedId,
-  onSelect,
-  onClose,
-  onCreate,
-  onOpenCommands,
-}: {
-  tabs: NoteTreeNodeDTO[];
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-  onClose: (id: string) => void;
-  onCreate: () => void;
-  onOpenCommands: () => void;
-}) {
-  return (
-    <div className={styles.tabBar}>
-      <div className={styles.tabScroller}>
-        {tabs.map((tab) => (
-          <div
-            key={tab.id}
-            className={`${styles.tab} ${tab.id === selectedId ? styles.tabActive : ""}`}
-          >
-            <button type="button" className={styles.tabSelect} onClick={() => onSelect(tab.id)}>
-              <FileText size={15} />
-              <span>{tab.title || "未命名页面"}</span>
-            </button>
-            <button
-              type="button"
-              className={styles.tabClose}
-              title="关闭标签页"
-              aria-label={`关闭 ${tab.title || "未命名页面"}`}
-              onClick={() => onClose(tab.id)}
-            >
-              <X size={14} />
-            </button>
-          </div>
-        ))}
-        <button type="button" className={styles.newTab} title="新建页面" onClick={onCreate}>
-          <Plus size={18} />
-        </button>
-      </div>
-      <button
-        type="button"
-        className={styles.tabCommand}
-        title="命令面板"
-        onClick={onOpenCommands}
-      >
-        <MoreHorizontal size={18} />
-      </button>
-    </div>
-  );
-}
-
 function EditorPaneHeader({
   breadcrumbs,
   reading,
+  source,
+  onSourceChange,
+  onSelect,
   leftCollapsed,
   rightCollapsed,
   onReadingChange,
@@ -168,6 +97,9 @@ function EditorPaneHeader({
 }: {
   breadcrumbs: NoteTreeNodeDTO[];
   reading: boolean;
+  source: boolean;
+  onSourceChange: () => void;
+  onSelect: (id: string) => void;
   leftCollapsed: boolean;
   rightCollapsed: boolean;
   onReadingChange: (reading: boolean) => void;
@@ -183,7 +115,7 @@ function EditorPaneHeader({
         {breadcrumbs.map((item, index) => (
           <span key={item.id}>
             {index > 0 ? <i>/</i> : null}
-            {item.title || "未命名页面"}
+            <button type="button" onClick={() => onSelect(item.id)}>{item.title || "未命名页面"}</button>
           </span>
         ))}
       </div>
@@ -200,6 +132,7 @@ function EditorPaneHeader({
         >
           {leftCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
         </button>
+        <button type="button" title={source ? "切换到可视化编辑" : "切换到 Markdown 源码"} aria-label="Markdown 源码" aria-pressed={source && !reading} className={source && !reading ? styles.editorModeActive : undefined} onClick={onSourceChange}><Code2 size={16} /></button>
         <button
           type="button"
           className={reading ? styles.editorModeActive : undefined}
@@ -228,32 +161,31 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
   const [showArchived, setShowArchived] = useState(false);
   const [showTrash, setShowTrash] = useState(initialTrash);
   const [selectedId, setSelectedId] = useState<string | null>(initialId);
-  const [openTabs, setOpenTabs] = useState<string[]>(initialId ? [initialId] : []);
-  const [query, setQuery] = useState("");
+  const [recentTabs, setRecentTabs] = useState<string[]>(initialId ? [initialId] : []);
   const [draft, setDraft] = useState<NoteDTO | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { queue: saveQueue, enqueue, flush: flushSave, restore, saving, dirty, error: saveError } = useNoteAutosave();
   const [transitioning, setTransitioning] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [explorerMode, setExplorerMode] = useState<ExplorerMode>("files");
   const [rightView, setRightView] = useState<RightPanelView>("links");
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(true);
   const [reading, setReading] = useState(false);
+  const [source, setSource] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [leftWidth, setLeftWidth] = useState(260);
+  const [rightWidth, setRightWidth] = useState(260);
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingPatch = useRef<Record<string, unknown>>({});
-  const activeSaves = useRef(new Set<Promise<unknown>>());
   const transitioningRef = useRef(false);
 
   const archived = showArchived ? ("1" as const) : ("0" as const);
-  const { data: treeData, isLoading: treeLoading } = useNotesTree(archived);
+  const { data: treeData, isLoading: treeLoading, error: treeError, refetch: reloadTree } = useNotesTree(archived);
   const { data: trashedNotes } = useNotesTrash();
-  const { data: note, isLoading: noteLoading } = useNote(selectedId);
+  const { data: note, isLoading: noteLoading, error: noteError, refetch: reloadNote } = useNote(selectedId);
   const { data: goals } = useGoals();
   const { data: projects } = useProjects();
 
   const createNote = useCreateNote();
-  const updateNote = useUpdateNote();
   const moveNote = useMoveNote();
   const deleteNote = useDeleteNote();
 
@@ -263,127 +195,73 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
     () => buildBreadcrumbs(flatNodes, selectedId),
     [flatNodes, selectedId],
   );
-  const tabs = useMemo(() => {
-    const byId = new Map(flatNodes.map((node) => [node.id, node]));
-    return openTabs.map((id) => byId.get(id)).filter((item): item is NoteTreeNodeDTO => Boolean(item));
-  }, [flatNodes, openTabs]);
-
-  const registerOpenTab = useCallback((id: string) => {
-    setOpenTabs((previous) => {
-      const next = previous.includes(id) ? previous : [...previous, id].slice(-7);
-      writeOpenTabs(next);
-      return next;
-    });
+  const registerRecent = useCallback((id: string) => {
+    setRecentTabs((previous) => [id, ...previous.filter((item) => item !== id)]);
   }, []);
 
   useEffect(() => {
-    const stored = readOpenTabs();
-    const next = Array.from(new Set([...stored, ...(initialId ? [initialId] : [])])).slice(-7);
-    if (next.length > 0) setOpenTabs(next);
-  }, [initialId]);
+    setSelectedId(initialId);
+    setShowTrash(initialTrash);
+    if (initialId) registerRecent(initialId);
+    void flushSave();
+  }, [initialId, initialTrash, registerRecent, flushSave]);
 
   useEffect(() => {
-    if (initialId) {
-      setSelectedId(initialId);
-      registerOpenTab(initialId);
-    }
-  }, [initialId, registerOpenTab]);
-
-  useEffect(() => {
-    if (showTrash || selectedId || treeLoading || flatNodes.length === 0) return;
-    const firstPage = flatNodes.find((node) => node.kind !== "folder") ?? flatNodes[0];
-    setSelectedId(firstPage.id);
-    registerOpenTab(firstPage.id);
-  }, [showTrash, selectedId, treeLoading, flatNodes, registerOpenTab]);
-
-  useEffect(() => {
-    if (note) {
-      setDraft((previous) => {
-        // A refetch from an earlier save must not overwrite newer local edits.
-        const hasUnsavedChanges = activeSaves.current.size > 0 || Object.keys(pendingPatch.current).length > 0;
-        return previous?.id === note.id && hasUnsavedChanges ? previous : note;
-      });
-    } else if (!selectedId) {
+    if (note && note.id === selectedId) {
+      restore(note.id);
+      setDraft({ ...note, ...saveQueue.patchFor(note.id) });
+    } else {
       setDraft(null);
     }
-  }, [note, selectedId]);
+  }, [note, selectedId, restore, saveQueue]);
 
   useEffect(() => {
-    if (window.innerWidth < 820) setLeftCollapsed(true);
-    if (window.innerWidth < 1180) setRightCollapsed(true);
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const modifier = event.metaKey || event.ctrlKey;
-      if (modifier && event.key.toLowerCase() === "p") {
-        event.preventDefault();
-        setCommandOpen(true);
-      }
-      if (modifier && event.key.toLowerCase() === "b") {
-        event.preventDefault();
-        setLeftCollapsed((value) => !value);
-      }
-      if (event.key === "Escape") setCommandOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  const flushSave = useCallback(async () => {
-    if (!selectedId) return;
-    const patch = pendingPatch.current;
-    if (Object.keys(patch).length === 0) return;
-    pendingPatch.current = {};
-    setSaving(true);
-    const save = updateNote.mutateAsync({ id: selectedId, body: patch });
-    activeSaves.current.add(save);
     try {
-      await save;
-      return true;
-    } catch (err) {
-      pendingPatch.current = { ...patch, ...pendingPatch.current };
-      console.error(err);
-      alert(err instanceof Error ? err.message : "保存失败");
-      return false;
-    } finally {
-      activeSaves.current.delete(save);
-      setSaving(activeSaves.current.size > 0);
-    }
-  }, [selectedId, updateNote]);
-
-  const scheduleSave = useCallback(
-    (patch: Record<string, unknown>) => {
-      pendingPatch.current = { ...pendingPatch.current, ...patch };
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => {
-        void flushSave();
-      }, 450);
-    },
-    [flushSave],
-  );
-
-  useEffect(() => {
-    return () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-    };
+      const prefs = JSON.parse(localStorage.getItem("lifeos-notes-layout") ?? "null");
+      if (prefs) {
+        if (typeof prefs.leftWidth === "number") setLeftWidth(Math.max(220, Math.min(400, prefs.leftWidth)));
+        if (typeof prefs.rightWidth === "number") setRightWidth(Math.max(220, Math.min(400, prefs.rightWidth)));
+        setLeftCollapsed(Boolean(prefs.leftCollapsed));
+        setRightCollapsed(Boolean(prefs.rightCollapsed));
+        setSource(Boolean(prefs.source));
+      }
+    } catch { /* Default layout. */ }
+    if (window.innerWidth <= 820) { setLeftCollapsed(true); setRightCollapsed(true); }
+    setPreferencesLoaded(true);
   }, []);
 
-  const selectPage = useCallback(
-    (id: string) => {
-      if (transitioningRef.current) return;
-      if (saveTimer.current) {
-        clearTimeout(saveTimer.current);
-        void flushSave();
-      }
-      registerOpenTab(id);
+  useEffect(() => {
+    if (!preferencesLoaded) return;
+    try { localStorage.setItem("lifeos-notes-layout", JSON.stringify({ leftWidth, rightWidth, leftCollapsed, rightCollapsed, source })); } catch { /* Layout remains usable. */ }
+  }, [leftWidth, rightWidth, leftCollapsed, rightCollapsed, source, preferencesLoaded]);
+
+  const toggleLeft = useCallback(() => {
+    setLeftCollapsed((value) => !value);
+    if (window.innerWidth <= 820) setRightCollapsed(true);
+  }, []);
+  const toggleRight = useCallback(() => {
+    setRightCollapsed((value) => !value);
+    if (window.innerWidth <= 820) setLeftCollapsed(true);
+  }, []);
+
+  const selectPage = useCallback(async (id: string) => {
+    if (id === selectedId) { if (window.innerWidth <= 820) setLeftCollapsed(true); return; }
+    if (transitioningRef.current) return;
+    transitioningRef.current = true;
+    setTransitioning(true);
+    try {
+      if (!(await flushSave())) return;
+      registerRecent(id);
       setShowTrash(false);
       setSelectedId(id);
-      setReading(false);
-      router.replace(`/notes/${id}`, { scroll: false });
-    },
-    [flushSave, registerOpenTab, router],
-  );
+      setDraft(null);
+      if (window.innerWidth <= 820) setLeftCollapsed(true);
+      router.push(`/notes/${id}`, { scroll: false });
+    } finally {
+      transitioningRef.current = false;
+      setTransitioning(false);
+    }
+  }, [flushSave, registerRecent, router, selectedId]);
 
   const handleCreate = useCallback(
     async (parentId: string | null, kind: "note" | "folder" = "note") => {
@@ -429,15 +307,9 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
     transitioningRef.current = true;
     setTransitioning(true);
     try {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      await Promise.all(activeSaves.current);
       if ((await flushSave()) === false) return;
       const result = await deleteNote.mutateAsync(target.id);
       const deletedIds = new Set(result.deletedIds);
-      const nextTabs = openTabs.filter((id) => !deletedIds.has(id));
-      setOpenTabs(nextTabs);
-      writeOpenTabs(nextTabs);
-      pendingPatch.current = {};
       if (selectedId && deletedIds.has(selectedId)) {
         setDraft(null);
         const next = flatNodes.find((node) => !deletedIds.has(node.id));
@@ -460,9 +332,7 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
     if (transitioningRef.current) return;
     transitioningRef.current = true;
     setTransitioning(true);
-    if (saveTimer.current) clearTimeout(saveTimer.current);
     try {
-      await Promise.all(activeSaves.current);
       if ((await flushSave()) === false) return;
       setShowTrash(true);
       setSelectedId(null);
@@ -480,7 +350,7 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
 
   const leaveTrash = () => {
     setShowTrash(false);
-    router.replace("/notes", { scroll: false });
+    router.push("/notes", { scroll: false });
   };
 
   const patchDraft = (patch: Partial<NoteDTO> & Record<string, unknown>) => {
@@ -500,24 +370,7 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
     delete apiPatch.area;
     delete apiPatch.project;
     delete apiPatch.goal;
-    scheduleSave(apiPatch);
-  };
-
-  const closeTab = (id: string) => {
-    if (transitioningRef.current) return;
-    const index = openTabs.indexOf(id);
-    const nextTabs = openTabs.filter((tabId) => tabId !== id);
-    setOpenTabs(nextTabs);
-    writeOpenTabs(nextTabs);
-    if (selectedId !== id) return;
-
-    const nextId = nextTabs[Math.max(0, index - 1)] ?? nextTabs[0] ?? null;
-    if (nextId) selectPage(nextId);
-    else {
-      setSelectedId(null);
-      setDraft(null);
-      router.replace("/notes", { scroll: false });
-    }
+    enqueue(draft.id, apiPatch);
   };
 
   const showGraph = useCallback(() => {
@@ -525,8 +378,54 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
     setRightCollapsed(false);
   }, []);
 
+  const toggleArchived = useCallback(async () => {
+    if (transitioningRef.current) return;
+    transitioningRef.current = true;
+    setTransitioning(true);
+    try {
+      if (!(await flushSave())) return;
+      setShowArchived((value) => !value);
+      setShowTrash(false);
+      setSelectedId(null);
+      setDraft(null);
+      router.push("/notes", { scroll: false });
+    } finally { transitioningRef.current = false; setTransitioning(false); }
+  }, [flushSave, router]);
+
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.defaultPrevented) return;
+      if (event.key === "Escape") {
+        setQuickOpen(false); setCommandOpen(false);
+        if (window.innerWidth <= 820) { setLeftCollapsed(true); setRightCollapsed(true); }
+      }
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === "p") { event.preventDefault(); setCommandOpen(true); setQuickOpen(false); }
+      if (key === "o") { event.preventDefault(); setQuickOpen(true); setCommandOpen(false); }
+      if (key === "s") { event.preventDefault(); void flushSave(); }
+      if (key === "b" && event.shiftKey) { event.preventDefault(); toggleLeft(); }
+      if (key === "e") { event.preventDefault(); setReading((value) => !value); }
+      if (key === "n") { event.preventDefault(); void handleCreate(null); }
+    };
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  }, [flushSave, handleCreate, toggleLeft]);
+
+  const quickActions = useMemo<CommandAction[]>(() => {
+    const recent = recentTabs;
+    return [...flatNodes].filter((node) => node.kind !== "folder").sort((a, b) => {
+      const rank = (id: string) => recent.includes(id) ? recent.indexOf(id) : recent.length;
+      return rank(a.id) - rank(b.id) || b.updatedAt.localeCompare(a.updatedAt);
+    }).map((node) => ({ id: node.id, label: node.title, detail: buildBreadcrumbs(flatNodes, node.id).slice(0, -1).map((item) => item.title).join(" / ") || "知识库", run: () => void selectPage(node.id) }));
+  }, [flatNodes, recentTabs, selectPage]);
+
   const commands = useMemo<CommandAction[]>(
     () => [
+      { id: "quick", label: "快速切换笔记", shortcut: "⌘ O", run: () => setQuickOpen(true) },
+      { id: "save", label: "立即保存", shortcut: "⌘ S", run: () => void flushSave() },
+      { id: "source", label: source ? "切换到可视化编辑" : "切换到 Markdown 源码", run: () => { setSource((value) => !value); setReading(false); } },
+
       {
         id: "trash",
         label: "打开垃圾桶",
@@ -549,13 +448,13 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
       {
         id: "toggle-left",
         label: leftCollapsed ? "展开左侧栏" : "折叠左侧栏",
-        shortcut: "⌘ B",
-        run: () => setLeftCollapsed((value) => !value),
+        shortcut: "⌘ ⇧ B",
+        run: toggleLeft,
       },
       {
         id: "toggle-right",
         label: rightCollapsed ? "展开右侧栏" : "折叠右侧栏",
-        run: () => setRightCollapsed((value) => !value),
+        run: toggleRight,
       },
       {
         id: "reading-mode",
@@ -570,19 +469,13 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
       {
         id: "archive",
         label: showArchived ? "查看活动页面" : "查看归档页面",
-        run: () => {
-          router.replace("/notes", { scroll: false });
-          setShowArchived((value) => !value);
-          setShowTrash(false);
-          setSelectedId(null);
-          setDraft(null);
-        },
+        run: () => void toggleArchived(),
       },
     ],
-    [handleCreate, leftCollapsed, reading, rightCollapsed, showArchived, showGraph, openTrash, router],
+    [handleCreate, leftCollapsed, reading, rightCollapsed, showArchived, showGraph, openTrash, source, flushSave, toggleLeft, toggleRight, toggleArchived],
   );
 
-  const empty = !treeLoading && flatNodes.length === 0;
+  const empty = !treeLoading && !treeError && !selectedId && flatNodes.length === 0;
   const activeDocumentId = !showTrash && !empty && draft?.id === selectedId ? draft.id : null;
   const { paneRef, onEditorReady } = useNoteScrollPosition(activeDocumentId);
   const workspaceClassName = [
@@ -595,8 +488,18 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
 
   return (
     <div className={styles.page} data-obsidian-workspace>
-      <div className={workspaceClassName}>
+      <div className={workspaceClassName} style={{ "--notes-left-width": `${leftWidth}px`, "--notes-right-width": `${rightWidth}px` } as CSSProperties}>
+        {(!leftCollapsed || !rightCollapsed) && <button className={styles.sidebarBackdrop} aria-label="关闭侧边栏" onClick={() => { setLeftCollapsed(true); setRightCollapsed(true); }} />}
+        {!leftCollapsed && <SidebarResize side="left" width={leftWidth} onChange={setLeftWidth} />}
+        {!rightCollapsed && <SidebarResize side="right" width={rightWidth} onChange={setRightWidth} />}
         <PageTree
+          collapsed={leftCollapsed}
+          onQuickSwitch={() => setQuickOpen(true)}
+          onRename={async (id, title) => {
+            if (id === draft?.id) setDraft((value) => value ? { ...value, title } : value);
+            enqueue(id, { title });
+            await flushSave();
+          }}
           forest={forest}
           flatNodes={flatNodes}
           selectedId={selectedId}
@@ -604,9 +507,7 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
           showTrash={showTrash}
           trashCount={trashedNotes?.length ?? 0}
           onOpenTrash={() => void openTrash()}
-          mode={explorerMode}
-          onModeChange={(mode) => {
-            setExplorerMode(mode);
+          onOpenFiles={() => {
             if (showTrash) leaveTrash();
           }}
           onCollapse={() => setLeftCollapsed(true)}
@@ -618,39 +519,28 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
           onDelete={(id) => void handleDelete(id)}
           deleting={deleteNote.isPending || transitioning}
           onMove={(id, parentId, position) => void handleMove(id, parentId, position)}
-          onToggleArchived={() => {
-            if (showTrash) leaveTrash();
-            setShowArchived((value) => !value);
-            setSelectedId(null);
-            setDraft(null);
-          }}
-          query={query}
-          onQueryChange={setQuery}
+          onToggleArchived={() => void toggleArchived()}
         />
 
         <section className={styles.mainShell} aria-label="编辑工作区">
-          <WorkspaceTabBar
-            tabs={tabs}
-            selectedId={selectedId}
-            onSelect={selectPage}
-            onClose={closeTab}
-            onCreate={() => void handleCreate(null, "note")}
-            onOpenCommands={() => setCommandOpen(true)}
-          />
           <EditorPaneHeader
             breadcrumbs={breadcrumbs}
+            source={source}
+            onSourceChange={() => { setSource((value) => !value); setReading(false); }}
+            onSelect={selectPage}
             reading={reading}
             leftCollapsed={leftCollapsed}
             rightCollapsed={rightCollapsed}
             onReadingChange={setReading}
-            onToggleLeft={() => setLeftCollapsed((value) => !value)}
-            onToggleRight={() => setRightCollapsed((value) => !value)}
+            onToggleLeft={toggleLeft}
+            onToggleRight={toggleRight}
             onOpenCommands={() => setCommandOpen(true)}
             onDelete={draft && !showTrash ? () => void handleDelete() : undefined}
             deleting={deleteNote.isPending || transitioning}
           />
 
           <main key={activeDocumentId ?? "no-document"} ref={paneRef} className={styles.main}>
+            {treeError || noteError ? <div className={styles.loadError} role="alert">{treeError ? "知识库加载失败" : "页面加载失败"}<button onClick={() => { void reloadTree(); if (selectedId) void reloadNote(); }}>重新加载</button></div> : null}
             {showTrash ? (
               <TrashPanel onBack={leaveTrash} />
             ) : empty ? (
@@ -686,14 +576,29 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
                   </p>
                 ) : null}
               </div>
-            ) : !selectedId || ((!draft || draft.id !== selectedId) && noteLoading) ? (
+            ) : !selectedId ? (
               <div className={styles.emptyState}>
                 <div className={styles.emptyMark}>
                   <Command size={26} />
                 </div>
                 <h2>没有打开的页面</h2>
-                <p>从左侧文件树选择页面，或按 ⌘P 打开命令面板。</p>
+                <p>
+                  <span className={styles.hintDesktop}>从左侧文件树选择页面，或按 ⌘P 打开命令面板。</span>
+                  <span className={styles.hintMobile}>从文件树选择页面</span>
+                </p>
+                <div className={`${styles.emptyActions} ${styles.treeAction}`}>
+                  <button
+                    type="button"
+                    className={styles.emptyBtn}
+                    onClick={toggleLeft}
+                  >
+                    <PanelLeftOpen size={16} />
+                    打开文件树
+                  </button>
+                </div>
               </div>
+            ) : (!draft || draft.id !== selectedId) && (noteLoading || treeLoading) ? (
+              <div className={styles.editorLoading}>正在打开笔记…</div>
             ) : draft && draft.id === activeDocumentId ? (
               <>
                 {draft.coverUrl ? (
@@ -701,6 +606,10 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
                   <img src={draft.coverUrl} alt="" className={styles.cover} />
                 ) : null}
                 <PageEditor
+                  key={draft.id}
+                  source={source}
+                  notes={flatNodes}
+                  onSelectNote={selectPage}
                   noteId={draft.id}
                   onReady={onEditorReady}
                   title={draft.title}
@@ -721,6 +630,7 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
         </section>
 
         <RightSidebar
+          collapsed={rightCollapsed}
           note={showTrash ? null : draft}
           flatNodes={flatNodes}
           goals={goals ?? []}
@@ -736,20 +646,22 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
             const next = !draft.archived;
             patchDraft({ archived: next });
             if (next) {
-              setTimeout(() => {
+              void flushSave().then((ok) => {
+                if (!ok) return;
                 setSelectedId(null);
                 setDraft(null);
                 router.replace("/notes", { scroll: false });
-              }, 500);
+              });
             }
           }}
           onDelete={() => void handleDelete()}
           onSelectNote={selectPage}
         />
 
-        <WorkspaceStatusBar note={draft} saving={saving} />
+        <WorkspaceStatusBar note={draft} saving={saving} dirty={dirty} error={saveError} onRetry={() => void flushSave()} />
       </div>
 
+      <CommandPalette open={quickOpen} label="快速切换" actions={quickActions} onClose={() => setQuickOpen(false)} />
       <CommandPalette
         open={commandOpen}
         actions={commands}

@@ -1,0 +1,58 @@
+
+/* ===== iOS mobile (≤720px) ===== */
+@media (max-width: 720px) {
+  :global(.ios-archive) {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  :global(.ios-archive) section {
+    margin-top: 22px;
+  }
+
+  :global(.ios-archive) section > div:first-child {
+    padding: 0 32px 6px;
+  }
+
+  :global(.ios-archive) h3 {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--fg-muted);
+  }
+
+  :global(.ios-archive-group) {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 16px;
+  }
+
+  :global(.ios-archive-missions) {
+    gap: 0;
+    overflow: hidden;
+    border-radius: 18px;
+    background: var(--bg-card);
+  }
+
+  :global(.ios-archive-missions) li {
+    position: relative;
+    border: 0 !important;
+    border-radius: 0;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  :global(.ios-archive-missions) li::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 16px;
+    height: 0.5px;
+    background: rgba(60, 60, 67, 0.18);
+  }
+
+  :global(.ios-archive-missions) li:last-child::after {
+    display: none;
+  }
+}
