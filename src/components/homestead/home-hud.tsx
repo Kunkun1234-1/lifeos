@@ -94,106 +94,132 @@ export function HomeHud() {
 
   if (activeZone || buildMode) {
     return (
-      <>
+      <header
+        className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2"
+        style={{
+          paddingTop: "calc(env(safe-area-inset-top, 0px) + 12px)",
+          paddingLeft: "calc(env(safe-area-inset-left, 0px) + 12px)",
+          paddingRight: "calc(env(safe-area-inset-right, 0px) + 12px)",
+        }}
+      >
         <LocationTimeBadge />
         <nav
           aria-label="家园快捷操作"
-          className="fixed right-4 top-4 z-20 flex items-center gap-1.5 rounded-full border border-white/85 bg-[#fffaf0]/90 p-1.5 text-[#3a2617] shadow-[0_10px_28px_-8px_rgba(58,38,23,0.22)] backdrop-blur-xl"
+          className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/85 bg-[#fffaf0]/90 p-1 text-[#3a2617] shadow-[0_10px_28px_-8px_rgba(58,38,23,0.22)] backdrop-blur-xl sm:p-1.5"
         >
           <button
             type="button"
             data-testid="hud-switch-2d"
-            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#4a321d] transition hover:bg-[#f2e4cc]"
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-[#4a321d] transition hover:bg-[#f2e4cc] sm:px-3.5"
             onClick={() => useHome3DStore.getState().setViewMode("2d")}
           >
             <LayoutGrid className="h-3.5 w-3.5 text-[#a67642]" />
-            <span>返回数据看板</span>
+            <span className="sm:hidden">看板</span>
+            <span className="hidden sm:inline">返回数据看板</span>
           </button>
         </nav>
-      </>
+      </header>
     );
   }
 
   return (
     <>
-      <LocationTimeBadge />
-      <HomeQuickActions />
+      <header
+        className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-col gap-2"
+        style={{
+          paddingTop: "calc(env(safe-area-inset-top, 0px) + 12px)",
+          paddingLeft: "calc(env(safe-area-inset-left, 0px) + 12px)",
+          paddingRight: "calc(env(safe-area-inset-right, 0px) + 12px)",
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <LocationTimeBadge />
+          <HomeQuickActions />
+        </div>
+
+        {companionMode !== "none" ? (
+          <div className="flex justify-center">
+            <PixelPanel
+              testId="hud-companion-bar"
+              variant="wood"
+              className="pointer-events-auto flex max-w-full items-center gap-2.5 rounded-full px-3.5 py-1.5 text-xs sm:gap-3 sm:px-4 sm:py-2"
+            >
+              {companionMode === "pomodoro" ? (
+                <>
+                  <span className="flex items-center gap-1.5 font-bold text-[#c77d12]">
+                    <Timer className="h-4 w-4" />
+                    {pomodoroSecondsLeft === 0 ? "专注完成" : "番茄专注"}
+                  </span>
+                  <span
+                    style={PIXEL_ASCII_FONT_STYLE}
+                    className="rounded-full bg-[#f5e7cf] px-2.5 py-0.5 text-sm font-bold text-[#3d2614]"
+                  >
+                    {formatTimer(pomodoroSecondsLeft)}
+                  </span>
+                  <div className="hidden w-24 lg:block">
+                    <PixelBar
+                      percent={
+                        pomodoroTotalSeconds > 0
+                          ? Math.round(
+                              ((pomodoroTotalSeconds - pomodoroSecondsLeft) /
+                                pomodoroTotalSeconds) *
+                                100,
+                            )
+                          : 100
+                      }
+                      tone="gold"
+                      cellHeight="h-2"
+                    />
+                  </div>
+                  <PixelButton
+                    variant="parchment"
+                    onClick={togglePomodoroPause}
+                    title={pomodoroRunning ? "暂停计时" : "继续计时"}
+                    ariaLabel={pomodoroRunning ? "暂停计时" : "继续计时"}
+                    className="h-7 w-7 rounded-full p-0"
+                  >
+                    {pomodoroRunning ? (
+                      <Pause className="h-3.5 w-3.5" />
+                    ) : (
+                      <Play className="h-3.5 w-3.5" />
+                    )}
+                  </PixelButton>
+                </>
+              ) : companionMode === "nap" ? (
+                <span className="flex items-center gap-1.5 font-bold text-[#61529e]">
+                  <Moon className="h-4 w-4" />
+                  晚安小憩 · 暖灯伴眠中
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5 font-bold text-[#2f8042]">
+                  <Footprints className="h-4 w-4" />
+                  庭院漫步 · 放空陪伴中
+                </span>
+              )}
+              <PixelButton
+                variant="red"
+                onClick={stopCompanionMode}
+                className="gap-1 rounded-full px-2.5 py-1 text-[11px]"
+              >
+                <X className="h-3 w-3" />
+                <span>结束</span>
+              </PixelButton>
+            </PixelPanel>
+          </div>
+        ) : null}
+      </header>
+
       <NearbyInteractToast />
       <BottomHintPill />
-      <div className="fixed bottom-4 left-4 z-20 md:hidden">
+      <div
+        className="fixed z-20 md:hidden"
+        style={{
+          bottom: "calc(env(safe-area-inset-bottom, 0px) + 16px)",
+          left: "calc(env(safe-area-inset-left, 0px) + 16px)",
+        }}
+      >
         <CozyVirtualDPad />
       </div>
-
-      {companionMode !== "none" ? (
-        <div className="pointer-events-auto fixed left-1/2 top-4 z-30 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2">
-          <PixelPanel
-            testId="hud-companion-bar"
-            variant="wood"
-            className="flex items-center gap-3 rounded-full px-4 py-2 text-xs"
-          >
-            {companionMode === "pomodoro" ? (
-              <>
-                <span className="flex items-center gap-1.5 font-bold text-[#c77d12]">
-                  <Timer className="h-4 w-4" />
-                  {pomodoroSecondsLeft === 0 ? "专注完成" : "番茄专注"}
-                </span>
-                <span
-                  style={PIXEL_ASCII_FONT_STYLE}
-                  className="rounded-full bg-[#f5e7cf] px-2.5 py-0.5 text-sm font-bold text-[#3d2614]"
-                >
-                  {formatTimer(pomodoroSecondsLeft)}
-                </span>
-                <div className="hidden w-24 lg:block">
-                  <PixelBar
-                    percent={
-                      pomodoroTotalSeconds > 0
-                        ? Math.round(
-                            ((pomodoroTotalSeconds - pomodoroSecondsLeft) /
-                              pomodoroTotalSeconds) *
-                              100,
-                          )
-                        : 100
-                    }
-                    tone="gold"
-                    cellHeight="h-2"
-                  />
-                </div>
-                <PixelButton
-                  variant="parchment"
-                  onClick={togglePomodoroPause}
-                  title={pomodoroRunning ? "暂停计时" : "继续计时"}
-                  ariaLabel={pomodoroRunning ? "暂停计时" : "继续计时"}
-                  className="h-7 w-7 rounded-full p-0"
-                >
-                  {pomodoroRunning ? (
-                    <Pause className="h-3.5 w-3.5" />
-                  ) : (
-                    <Play className="h-3.5 w-3.5" />
-                  )}
-                </PixelButton>
-              </>
-            ) : companionMode === "nap" ? (
-              <span className="flex items-center gap-1.5 font-bold text-[#61529e]">
-                <Moon className="h-4 w-4" />
-                晚安小憩 · 暖灯伴眠中
-              </span>
-            ) : (
-              <span className="flex items-center gap-1.5 font-bold text-[#2f8042]">
-                <Footprints className="h-4 w-4" />
-                庭院漫步 · 放空陪伴中
-              </span>
-            )}
-            <PixelButton
-              variant="red"
-              onClick={stopCompanionMode}
-              className="gap-1 rounded-full px-2.5 py-1 text-[11px]"
-            >
-              <X className="h-3 w-3" />
-              <span>结束</span>
-            </PixelButton>
-          </PixelPanel>
-        </div>
-      ) : null}
     </>
   );
 }
@@ -219,23 +245,24 @@ function LocationTimeBadge() {
   };
 
   return (
-    <div className="fixed left-4 top-4 z-20 flex flex-wrap items-center gap-2">
-      <div className="flex items-center gap-2 rounded-full border border-white/85 bg-[#fffaf0]/90 py-1.5 pl-2 pr-3.5 text-[#3a2617] shadow-[0_10px_28px_-8px_rgba(58,38,23,0.2)] backdrop-blur-xl">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#ffe28a] to-[#f4b740] text-sm shadow-inner">
+    <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+      <div className="flex items-center gap-1.5 rounded-full border border-white/85 bg-[#fffaf0]/90 py-1 pl-1.5 pr-2 text-[#3a2617] shadow-[0_10px_28px_-8px_rgba(58,38,23,0.2)] backdrop-blur-xl sm:gap-2 sm:py-1.5 sm:pl-2 sm:pr-3.5">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#ffe28a] to-[#f4b740] text-xs shadow-inner sm:h-7 sm:w-7 sm:text-sm">
           {showInterior ? "🏡" : "🏝️"}
         </span>
-        <span className="text-xs font-bold tracking-tight">
-          {showInterior ? (showLoft ? "小屋阁楼 · 2F" : "小屋室内 · 1F") : "浮岛庭院"}
+        <span className="whitespace-nowrap text-[11px] font-bold tracking-tight sm:text-xs">
+          {showInterior ? (showLoft ? "阁楼 2F" : "室内 1F") : "浮岛庭院"}
         </span>
         <span className="h-3.5 w-px bg-[#dfd0b8]" />
         <button
           type="button"
           onClick={cycleLighting}
           title="点击切换清晨 / 白天 / 傍晚 / 夜晚天色"
-          className="inline-flex items-center gap-1 rounded-full bg-[#f5e9d4]/90 px-2.5 py-0.5 text-[11px] font-semibold text-[#5b4129] transition hover:bg-[#ecdabf]"
+          aria-label={`切换天色（当前：${lighting.phaseLabel}）`}
+          className="inline-flex items-center gap-1 rounded-full bg-[#f5e9d4]/90 px-2 py-0.5 text-[11px] font-semibold text-[#5b4129] transition hover:bg-[#ecdabf] sm:px-2.5"
         >
           <LightingIcon phase={lighting.phase} />
-          <span>{lighting.phaseLabel}</span>
+          <span className="hidden sm:inline">{lighting.phaseLabel}</span>
         </button>
       </div>
 
@@ -252,7 +279,10 @@ function NearbyInteractToast() {
   if (!nearby || nearby.isEnterHouse) return null;
 
   return (
-    <div className="fixed bottom-6 left-1/2 z-20 -translate-x-1/2">
+    <div
+      className="fixed left-1/2 z-20 -translate-x-1/2"
+      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)" }}
+    >
       <button
         type="button"
         data-testid="hud-nearby-interact"
@@ -313,12 +343,12 @@ function HomeQuickActions() {
   return (
     <nav
       aria-label="家园快捷操作"
-      className="fixed right-4 top-4 z-20 flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-1.5 rounded-full border border-white/85 bg-[#fffaf0]/90 p-1.5 text-[#3a2617] shadow-[0_12px_30px_-8px_rgba(58,38,23,0.22)] backdrop-blur-xl"
+      className="pointer-events-auto ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 rounded-full border border-white/85 bg-[#fffaf0]/90 p-1 text-[#3a2617] shadow-[0_12px_30px_-8px_rgba(58,38,23,0.22)] backdrop-blur-xl sm:gap-1.5 sm:p-1.5"
     >
       {indoors && (
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#f4e7d2] px-3 py-1.5 text-xs font-semibold text-[#4a321d] transition hover:bg-[#ead8bc]"
+          className="inline-flex items-center gap-1 rounded-full bg-[#f4e7d2] px-2.5 py-1.5 text-[11px] font-semibold text-[#4a321d] transition hover:bg-[#ead8bc] sm:gap-1.5 sm:px-3 sm:text-xs"
           onClick={() => {
             const p = upstairs ? lowerLanding : loftLanding;
             useHome3DStore.getState().triggerGroundClick(p.x, p.z, p.y);
@@ -329,14 +359,15 @@ function HomeQuickActions() {
           ) : (
             <ArrowUp className="h-3.5 w-3.5 text-[#b5762c]" />
           )}
-          <span>{upstairs ? "下一楼" : "上阁楼"}</span>
+          <span className="hidden sm:inline">{upstairs ? "下一楼" : "上阁楼"}</span>
+          <span className="sm:hidden">{upstairs ? "1F" : "2F"}</span>
         </button>
       )}
 
       <button
         type="button"
         data-testid="hud-enter-cottage"
-        className="inline-flex items-center gap-1.5 rounded-full border border-[#e3a329] border-b-[2px] border-b-[#c78512] bg-gradient-to-b from-[#ffe082] to-[#f6bd41] px-3.5 py-1.5 text-xs font-bold text-[#452605] shadow-[0_4px_10px_-3px_rgba(227,163,41,0.45)] transition hover:brightness-105 active:translate-y-[1px]"
+        className="inline-flex items-center gap-1 rounded-full border border-[#e3a329] border-b-[2px] border-b-[#c78512] bg-gradient-to-b from-[#ffe082] to-[#f6bd41] px-2.5 py-1.5 text-[11px] font-bold text-[#452605] shadow-[0_4px_10px_-3px_rgba(227,163,41,0.45)] transition hover:brightness-105 active:translate-y-[1px] sm:gap-1.5 sm:px-3.5 sm:text-xs"
         onClick={() =>
           useHome3DStore
             .getState()
@@ -348,14 +379,16 @@ function HomeQuickActions() {
         ) : (
           <Home className="h-3.5 w-3.5" />
         )}
-        <span>{indoors ? "走出小屋" : "进入小屋"}</span>
+        <span className="hidden sm:inline">{indoors ? "走出小屋" : "进入小屋"}</span>
+        <span className="sm:hidden">{indoors ? "出门" : "进屋"}</span>
       </button>
 
       {!indoors && (
         <button
           type="button"
           title={overview ? "切换跟随人物视角" : "切换全岛俯瞰视角"}
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+          aria-label={overview ? "切换跟随人物视角" : "切换全岛俯瞰视角"}
+          className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1.5 text-xs font-semibold transition sm:px-3 ${
             overview
               ? "bg-[#e3f4e6] text-[#226630]"
               : "text-[#4a321d] hover:bg-[#f2e4cc]"
@@ -374,7 +407,8 @@ function HomeQuickActions() {
       <button
         type="button"
         data-testid="hud-build-mode"
-        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-[#4a321d] transition hover:bg-[#f2e4cc]"
+        aria-label="布置家具"
+        className="inline-flex items-center gap-1.5 rounded-full px-2 py-1.5 text-xs font-semibold text-[#4a321d] transition hover:bg-[#f2e4cc] sm:px-3"
         onClick={() => useHome3DStore.getState().setBuildMode(true)}
       >
         <Hammer className="h-3.5 w-3.5 text-[#b5762c]" />
@@ -393,11 +427,12 @@ function HomeQuickActions() {
           ref={toggle}
           aria-expanded={open}
           aria-controls="home-tools"
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#f4e7d2]/80 px-3 py-1.5 text-xs font-semibold text-[#4a321d] transition hover:bg-[#ead8bc]"
+          aria-label="更多操作"
+          className="inline-flex items-center gap-1 rounded-full bg-[#f4e7d2]/80 px-2.5 py-1.5 text-[11px] font-semibold text-[#4a321d] transition hover:bg-[#ead8bc] sm:gap-1.5 sm:px-3 sm:text-xs"
           onClick={() => setOpen(!open)}
         >
           <LayoutGrid className="h-3.5 w-3.5 text-[#8a613a]" />
-          <span>更多</span>
+          <span className="hidden sm:inline">更多</span>
         </button>
         {open && (
           <div
