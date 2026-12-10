@@ -21,6 +21,7 @@ import {
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { RotateCw, Trash2, X } from "lucide-react";
+import { useThemeStore } from "@/stores/theme";
 import type { BoyExpression, DogActionState, HomePlacementDTO, HomeRotation, HomeZoneId } from "@lifeos/contracts";
 import { getHomeItemDef, validatePlacementCandidate } from "@lifeos/domain";
 import {
@@ -1549,16 +1550,24 @@ export default function Home2DCanvas({
   }, [interactSignal, setBoyWorldPos, triggerPetShiba, triggerBoyReaction]);
 
   // Atmospheric sky gradient & tint overlay for dawn / day / sunset / night / nap
+  const hasWallpaper = useThemeStore(
+    (s) => s.hydrated && s.config.wallpaper.kind !== "none" && !!s.config.wallpaper.src,
+  );
   const napDim = companionMode === "nap" ? 0.35 : 0;
   const effectiveNight = Math.min(1, lighting.nightFactor + napDim);
-  const skyBg = showInterior
-    ? effectiveNight > 0.55
-      ? "radial-gradient(circle at 50% 35%, #26233d 0%, #151424 100%)"
-      : "radial-gradient(circle at 50% 35%, #9ecbf2 0%, #6ba3d6 100%)"
-    : `linear-gradient(${lighting.skyTopColor} 0%, ${lighting.skyMidColor} 55%, ${lighting.skyHorizonColor} 100%)`;
+  const skyBg = hasWallpaper
+    ? "transparent"
+    : showInterior
+      ? effectiveNight > 0.55
+        ? "radial-gradient(circle at 50% 35%, #26233d 0%, #151424 100%)"
+        : "radial-gradient(circle at 50% 35%, #9ecbf2 0%, #6ba3d6 100%)"
+      : `linear-gradient(${lighting.skyTopColor} 0%, ${lighting.skyMidColor} 55%, ${lighting.skyHorizonColor} 100%)`;
 
-  const tintColor =
-    effectiveNight > 0.55
+  const tintColor = hasWallpaper
+    ? effectiveNight > 0.55
+      ? `rgba(18, 28, 60, ${(effectiveNight - 0.45) * 0.28})`
+      : "transparent"
+    : effectiveNight > 0.55
       ? `rgba(22, 34, 74, ${(effectiveNight - 0.45) * 0.52})`
       : lighting.phase === "sunset"
         ? "rgba(255, 166, 92, 0.14)"
@@ -1573,8 +1582,8 @@ export default function Home2DCanvas({
         style={{ background: skyBg, transition: "background 0.8s ease" }}
         onContextMenu={(e) => e.preventDefault()}
       >
-        {/* Twinkling night stars behind exterior floating island */}
-        {!showInterior && effectiveNight > 0.4 && (
+        {/* Twinkling night stars behind exterior floating island (only over default sky) */}
+        {!hasWallpaper && !showInterior && effectiveNight > 0.4 && (
           <div
             className="pointer-events-none absolute inset-0"
             style={{

@@ -12,6 +12,7 @@ import {
 } from "@/components/homestead/pixel-ui";
 import { ZoneDrawers } from "@/components/homestead/zone-drawers";
 import { useHome3DStore } from "@/stores/home-3d";
+import { useThemeStore } from "@/stores/theme";
 
 const DynamicHome2DCanvas = dynamic(() => import("./home-2d-canvas"), {
   ssr: false,
@@ -20,8 +21,15 @@ const DynamicHome2DCanvas = dynamic(() => import("./home-2d-canvas"), {
 
 function HomeCanvasLoading() {
   const setViewMode = useHome3DStore((s) => s.setViewMode);
+  const hasWallpaper = useThemeStore(
+    (s) => s.hydrated && s.config.wallpaper.kind !== "none" && !!s.config.wallpaper.src,
+  );
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-gradient-to-b from-[#7cc0f0] via-[#b5ddf8] to-[#e9f5fd] p-6 text-[#3d2817]">
+    <div
+      className={`flex h-full w-full flex-col items-center justify-center gap-4 p-6 text-[#3d2817] ${
+        hasWallpaper ? "bg-transparent" : "bg-gradient-to-b from-[#7cc0f0] via-[#b5ddf8] to-[#e9f5fd]"
+      }`}
+    >
       <PixelPanel variant="wood" className="flex max-w-xs flex-col items-center gap-3.5 px-7 py-6 text-center">
         <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#ffe28a] to-[#f4b740] text-2xl shadow-[0_6px_16px_-4px_rgba(232,163,36,0.5)]">
           🏡
@@ -49,6 +57,9 @@ function HomeCanvasLoading() {
 export function HomeExperience() {
   const { placements, updatePlacements, isDemo } = useHomeData();
   const setPlacementFeedback = useHome3DStore((s) => s.setPlacementFeedback);
+  const hasWallpaper = useThemeStore(
+    (s) => s.hydrated && s.config.wallpaper.kind !== "none" && !!s.config.wallpaper.src,
+  );
 
   const handleUpdatePlacements = useCallback(
     async (nextPlacements: HomePlacementDTO[]) => {
@@ -67,7 +78,9 @@ export function HomeExperience() {
         fontFamily:
           '"SF Pro Rounded", "PingFang SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
       }}
-      className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#7ebcf0] antialiased"
+      className={`relative flex h-dvh w-full flex-col overflow-hidden antialiased ${
+        hasWallpaper ? "bg-transparent" : "bg-[#7ebcf0]"
+      }`}
     >
       <style>{`
         [data-testid="home-3d-experience"] ::-webkit-scrollbar {
