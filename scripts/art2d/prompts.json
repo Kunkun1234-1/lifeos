@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "styleRefs": [
+    "apps/desktop/renderer/assets/boy.png",
+    "public/art-packs/desktop-pet/preview.png"
+  ],
+  "templates": {
+    "terrainTile": "Use your built-in image generation tool to create ONE image. Do not write code. The FIRST attached image is a structural render (one tile of a larger isometric floating-island game map). Repaint it as a polished hand-painted isometric game background in the art style of the other attached reference images: chibi voxel-toy look, soft studio light from the upper left, warm cozy palette, clean bevelled block shapes, gentle gradients, no black outlines. Keep EXACTLY the same camera angle, framing, block layout, terrace edges, paths, stairs and water outlines so the tile lines up with its neighbours when overlaid on the original. Areas that are flat sky blue (#8fc1f0) in the first image must stay exactly that flat colour. Do not add trees, houses, people, animals, props, text or UI. Output the same aspect ratio as the first image. {extra} After generating, reply only with the absolute file path of the saved image.",
+    "objectSprite": "Use your built-in image generation tool to create ONE image with a TRANSPARENT background (PNG with alpha; request background=transparent). Do not write code. The FIRST attached image is a structural render of a single game object ({subject}) on a transparent background, seen from a fixed isometric camera. Repaint ONLY this object as a polished game sprite in the art style of the other attached reference images: chibi voxel-toy look, soft studio light from the upper left, warm cozy palette, clean bevelled shapes, gentle gradients, no black outlines. Keep EXACTLY the same silhouette, proportions, perspective and camera angle, and keep it in the same place in the frame. No ground shadow, no background, no extra objects, no text. {extra} After generating, reply only with the absolute file path of the saved image.",
+    "characterPose": "Use your built-in image generation tool to create ONE image with a TRANSPARENT background (PNG with alpha; request background=transparent). Do not write code. Draw the exact same {character} as in the character reference images (same design, colours, proportions and chibi voxel-toy rendering). The FIRST attached image is a pose and camera guide: match its body pose, facing direction, camera angle, scale and position in the frame exactly ({pose}). Full body visible, soft studio light from the upper left, no ground shadow, no background, no text. {extra} After generating, reply only with the absolute file path of the saved image.",
+    "roomCutaway": "Use your built-in image generation tool to create ONE image. Do not write code. The FIRST attached image is a structural render of an empty isometric room cutaway (floor plus two back walls, front walls removed) seen from a fixed isometric camera. Repaint it as a polished cozy game interior background in the art style of the other attached reference images: warm wooden floorboards, plaster walls with timber trim, windows with soft daylight, chibi voxel-toy rendering, soft studio light from the upper left, no black outlines. Keep EXACTLY the same camera angle, room outline, wall heights, window and door positions and stair position. The room must stay EMPTY: no furniture, no people, no animals, no text. Areas that are flat sky blue (#8fc1f0) in the first image must stay exactly that flat colour. {extra} After generating, reply only with the absolute file path of the saved image."
+  },
+  "characterRefs": {
+    "boy": [
+      "apps/desktop/renderer/assets/boy.png",
+      "2D素材库/refs/boy-front-idle-test.png"
+    ],
+    "corgi": [
+      "apps/desktop/renderer/assets/dog.png",
+      "2D素材库/refs/corgi-test-transparent.png"
+    ]
+  }
+}

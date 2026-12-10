@@ -96,6 +96,8 @@ model User {
   oauthAuthorizationCodes OAuthAuthorizationCode[]
   oauthRefreshTokens      OAuthRefreshToken[]
   agentActions            AgentAction[]
+  homeItems               UserHomeItem[]
+  homePlacements          HomePlacement[]
 
   // Auth.js (next-auth v5) relations
   accounts Account[]
@@ -1141,4 +1143,42 @@ model AgentAction {
 
   @@unique([userId, toolName, idempotencyKey])
   @@index([userId, createdAt])
+}
+
+// ============================================================
+// 2D Homestead Inventory & Spatial Placement
+// ============================================================
+
+model UserHomeItem {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemKey    String
+  quantity   Int      @default(1)
+  unlockedAt DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, itemKey])
+  @@index([userId, unlockedAt])
+}
+
+model HomePlacement {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  instanceId       String
+  itemKey          String
+  isCoreFurniture  Boolean  @default(false)
+  surfaceType      String   @default("floor") // floor | surface | wall
+  parentInstanceId String?
+  gridX            Int      @default(0)
+  gridY            Int      @default(0)
+  gridZ            Int      @default(0)
+  rotation         Int      @default(0) // 0 | 90 | 180 | 270
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([userId, instanceId])
+  @@index([userId])
+  @@index([userId, itemKey])
 }

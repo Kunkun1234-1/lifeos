@@ -23,6 +23,8 @@ const eslintConfig = [
       "apps/api/dist/**",
       "apps/mobile/ios/**",
       "public/vditor/**",
+      "3D归档/**",
+      "2D素材库/**",
       "next-env.d.ts",
       "**/next-env.d.ts",
     ],
