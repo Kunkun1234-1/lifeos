@@ -35,6 +35,22 @@ function createCountdown({ now=()=>Date.now(), onComplete=()=>{}, saved=null }={
   setMinutes(value){const n=Number(value);if(!validMinutes(n))throw new Error('时长请输入 1～180 的整数分钟');durations[phase]=n;return reset();},
   start(){tick();if(status==='running')return snapshot();if(remaining<=0)remaining=durations[phase]*60_000;deadline=now()+remaining;status='running';return snapshot();},
   pause(){tick();if(status==='running'){status='paused';deadline=null;}return snapshot();},
+  hydrate(external){
+   if(!external||!['work','rest'].includes(external.phase)||!['idle','running','paused','completed'].includes(external.status))return snapshot();
+   for(const name of ['work','rest'])if(validMinutes(external.durations?.[name]))durations[name]=external.durations[name];
+   phase=external.phase;
+   const total=durations[phase]*60_000;
+   status=external.status;
+   if(status==='running'&&Number.isFinite(external.deadline)&&external.deadline<=now()+total+1000){
+    deadline=external.deadline;
+    remaining=Math.max(0,Math.min(total,deadline-now()));
+   }else{
+    deadline=null;
+    remaining=Number.isFinite(external.remaining)?Math.max(0,Math.min(total,external.remaining)):total;
+    if(status==='running')status='paused';
+   }
+   return snapshot();
+  },
  };
 }
 

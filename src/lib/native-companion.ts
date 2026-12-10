@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { PluginListenerHandle } from "@capacitor/core";
 import type { CompanionPhase, CompanionTimer } from "@/lib/companion";
+import { getDesktopBridge, type DesktopCompanionAction } from "@/lib/desktop-bridge";
 
 export type CompanionSupport = {
   liveActivities: boolean;
@@ -80,6 +81,15 @@ export const companionNative = {
     }
   },
   async sync(payload: CompanionSyncPayload): Promise<void> {
+    const desktop = getDesktopBridge();
+    if (desktop) {
+      try {
+        await desktop.syncCompanion(payload);
+      } catch (e) {
+        console.warn("companionNative.sync(desktop)", e);
+      }
+      return;
+    }
     if (!native()) return;
     try {
       await Companion.sync(payload);
@@ -88,6 +98,16 @@ export const companionNative = {
     }
   },
   async getState(): Promise<CompanionTimer | null> {
+    const desktop = getDesktopBridge();
+    if (desktop) {
+      try {
+        const r = await desktop.getCompanionState();
+        return r.timer ?? null;
+      } catch (e) {
+        console.warn("companionNative.getState(desktop)", e);
+        return null;
+      }
+    }
     if (!native()) return null;
     try {
       const r = await Companion.getState();
@@ -98,8 +118,13 @@ export const companionNative = {
     }
   },
   async onCompanionAction(
-    cb: (e: { timer?: CompanionTimer; open?: boolean }) => void,
+    cb: (e: DesktopCompanionAction) => void,
   ): Promise<PluginListenerHandle | null> {
+    const desktop = getDesktopBridge();
+    if (desktop) {
+      const unsubscribe = desktop.onCompanionAction(cb);
+      return { remove: async () => { unsubscribe(); } };
+    }
     if (!native()) return null;
     try {
       return await Companion.addListener("companionAction", cb);

@@ -1,14 +1,10 @@
 import { signIn } from "@/auth";
+import {
+  hasAppleAuth,
+  hasGoogleAuth,
+  isLocalDevAuthEnabled,
+} from "@/lib/auth-env";
 import { NextRequest, NextResponse } from "next/server";
-
-const isDev = process.env.NODE_ENV !== "production";
-const hasGoogle =
-  !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET;
-const hasApple =
-  !!process.env.APPLE_ID &&
-  !!process.env.APPLE_TEAM_ID &&
-  !!process.env.APPLE_KEY_ID &&
-  !!process.env.APPLE_PRIVATE_KEY;
 
 /**
  * Entry point of the iOS OAuth hand-off. The app opens this URL in an
@@ -25,16 +21,16 @@ export async function GET(req: NextRequest) {
   const cb = req.nextUrl.searchParams.get("cb");
 
   const configured =
-    (provider === "google" && hasGoogle) ||
-    (provider === "apple" && hasApple) ||
-    (provider === "dev" && isDev);
+    (provider === "google" && hasGoogleAuth()) ||
+    (provider === "apple" && hasAppleAuth()) ||
+    (provider === "dev" && isLocalDevAuthEnabled());
   if (!configured) {
     return NextResponse.json({ error: "invalid provider" }, { status: 400 });
   }
   if (!/^[A-Za-z0-9_-]{32,128}$/.test(state)) {
     return NextResponse.json({ error: "invalid state" }, { status: 400 });
   }
-  if (cb !== "https" && cb !== "scheme") {
+  if (cb !== "https" && cb !== "app" && cb !== "scheme") {
     return NextResponse.json({ error: "invalid cb" }, { status: 400 });
   }
 

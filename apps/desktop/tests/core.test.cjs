@@ -58,3 +58,49 @@ test('settings open beside the pet and stay within the active display', () => {
     assert.equal(overlap, 0);
   }
 });
+
+test('shared companion timer converts cleanly between web and desktop pet formats', () => {
+  const { webCompanionToPetTimer, petTimerToWebCompanion, cleanWebUrl, fitMainBounds, cleanTodaySummary } = require('../config.cjs');
+  const now = 1_700_000_000_000;
+  const petRunning = webCompanionToPetTimer({
+    phase: 'work',
+    status: 'running',
+    endsAt: now + 600_000,
+    remainingMs: 600_000,
+    round: 2,
+    workMinutes: 30,
+    restMinutes: 10,
+  }, now);
+  assert.equal(petRunning.phase, 'work');
+  assert.equal(petRunning.status, 'running');
+  assert.equal(petRunning.durations.work, 30);
+  assert.equal(petRunning.durations.rest, 10);
+  assert.equal(petRunning.deadline, now + 600_000);
+
+  const webBack = petTimerToWebCompanion(petRunning, { round: 2, roundDay: '2023-11-14', prevStatus: 'idle' }, now);
+  assert.equal(webBack.timer.status, 'running');
+  assert.equal(webBack.timer.endsAt, now + 600_000);
+  assert.equal(webBack.config.workMinutes, 30);
+
+  const completed = petTimerToWebCompanion(
+    { phase: 'work', status: 'completed', remaining: 0, deadline: null, durations: { work: 25, rest: 5 } },
+    { round: 1, roundDay: webBack.timer.roundDay, prevStatus: 'running' },
+    now,
+  );
+  assert.equal(completed.timer.status, 'finished');
+  assert.equal(completed.timer.round, 2);
+
+  const clock = createCountdown({ now: () => now });
+  clock.hydrate(petRunning);
+  assert.equal(clock.snapshot().status, 'running');
+  assert.equal(clock.snapshot().durations.work, 30);
+
+  assert.equal(cleanWebUrl('http://localhost:3000/'), 'http://localhost:3000');
+  assert.equal(cleanWebUrl('file:///etc/passwd'), null);
+  const mainRect = fitMainBounds(null, { x: 0, y: 25, width: 1920, height: 1055 });
+  assert.ok(mainRect.width >= 960 && mainRect.width <= 1440);
+  assert.deepEqual(cleanTodaySummary({ pendingCount: 3, topTasks: [{ id: '1', title: 'Write tests' }] }), {
+    pendingCount: 3,
+    topTasks: [{ id: '1', title: 'Write tests' }],
+  });
+});

@@ -58,3 +58,110 @@ function settingsBounds(pet, area, dimensions = { width: 380, height: 670 }) {
   return candidates.reduce((best, candidate) => overlap(candidate) < overlap(best) ? candidate : best);
 }
 module.exports.settingsBounds = settingsBounds;
+
+const DEFAULT_WEB_URL = 'http://localhost:3000';
+const PROD_WEB_URL = 'https://lifeos-topaz-chi.vercel.app';
+
+function cleanWebUrl(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 1024) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.host) return null;
+    return parsed.href.replace(/\/$/, '');
+  } catch {
+    return null;
+  }
+}
+
+function fitMainBounds(bounds, workArea) {
+  const defaultWidth = Math.min(1440, Math.max(960, Math.floor(workArea.width * 0.9)));
+  const defaultHeight = Math.min(920, Math.max(680, Math.floor(workArea.height * 0.9)));
+  const width = Math.min(workArea.width, Math.max(420, Number.isFinite(bounds?.width) ? Math.round(bounds.width) : defaultWidth));
+  const height = Math.min(workArea.height, Math.max(560, Number.isFinite(bounds?.height) ? Math.round(bounds.height) : defaultHeight));
+  const defaultX = workArea.x + Math.floor((workArea.width - width) / 2);
+  const defaultY = workArea.y + Math.floor((workArea.height - height) / 2);
+  const x = Math.round(Math.max(workArea.x, Math.min(workArea.x + workArea.width - width, Number.isFinite(bounds?.x) ? bounds.x : defaultX)));
+  const y = Math.round(Math.max(workArea.y, Math.min(workArea.y + workArea.height - height, Number.isFinite(bounds?.y) ? bounds.y : defaultY)));
+  return { x, y, width, height };
+}
+
+function localDayKey(now = Date.now()) {
+  const d = new Date(now);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function webCompanionToPetTimer(payload, now = Date.now()) {
+  if (!payload || typeof payload !== 'object') return null;
+  const phase = payload.phase === 'rest' ? 'rest' : payload.phase === 'work' ? 'work' : null;
+  if (!phase) return null;
+  const statusMap = { idle: 'idle', running: 'running', paused: 'paused', finished: 'completed' };
+  const status = statusMap[payload.status];
+  if (!status) return null;
+  const work = Number.isInteger(payload.workMinutes) && payload.workMinutes >= 1 && payload.workMinutes <= 180 ? payload.workMinutes : DEFAULTS.workMinutes;
+  const rest = Number.isInteger(payload.restMinutes) && payload.restMinutes >= 1 && payload.restMinutes <= 180 ? payload.restMinutes : DEFAULTS.restMinutes;
+  const durations = { work, rest };
+  const total = durations[phase] * 60000;
+  let remaining = Number.isFinite(payload.remainingMs) ? Math.max(0, Math.min(total, Math.round(payload.remainingMs))) : total;
+  if (status === 'idle' && remaining === 0) remaining = total;
+  if (status === 'completed') remaining = 0;
+  let deadline = null;
+  if (status === 'running') {
+    const endsAt = Number.isFinite(payload.endsAt) ? payload.endsAt : now + remaining;
+    deadline = Math.min(now + total + 1000, Math.max(now, Math.round(endsAt)));
+    remaining = Math.max(0, Math.min(total, deadline - now));
+  }
+  return cleanTimer({ phase, status, remaining, deadline, durations });
+}
+
+function petTimerToWebCompanion(petTimer, meta = {}, now = Date.now()) {
+  const cleaned = cleanTimer(petTimer);
+  if (!cleaned) return null;
+  const statusMap = { idle: 'idle', running: 'running', paused: 'paused', completed: 'finished' };
+  const today = localDayKey(now);
+  let round = meta.roundDay === today && Number.isInteger(meta.round) && meta.round >= 0 ? meta.round : 0;
+  if (cleaned.phase === 'work' && cleaned.status === 'completed' && meta.prevStatus !== 'completed') {
+    round += 1;
+  }
+  const total = cleaned.durations[cleaned.phase] * 60000;
+  const remainingMs = cleaned.status === 'idle' && cleaned.remaining >= total ? 0 : cleaned.remaining;
+  return {
+    timer: {
+      phase: cleaned.phase,
+      status: statusMap[cleaned.status],
+      endsAt: cleaned.status === 'running' ? cleaned.deadline : null,
+      remainingMs,
+      round,
+      roundDay: today,
+      updatedAt: now,
+    },
+    config: {
+      workMinutes: cleaned.durations.work,
+      restMinutes: cleaned.durations.rest,
+    },
+  };
+}
+
+function cleanTodaySummary(input) {
+  if (!input || typeof input !== 'object') return { pendingCount: 0, topTasks: [] };
+  const pendingCount = Number.isInteger(input.pendingCount) && input.pendingCount >= 0 ? Math.min(999, input.pendingCount) : 0;
+  const topTasks = Array.isArray(input.topTasks)
+    ? input.topTasks
+        .filter(item => item && typeof item.title === 'string' && item.title.trim())
+        .slice(0, 5)
+        .map(item => ({ id: typeof item.id === 'string' ? item.id.slice(0, 64) : '', title: item.title.trim().slice(0, 48) }))
+    : [];
+  return { pendingCount, topTasks };
+}
+
+Object.assign(module.exports, {
+  DEFAULT_WEB_URL,
+  PROD_WEB_URL,
+  cleanWebUrl,
+  fitMainBounds,
+  localDayKey,
+  webCompanionToPetTimer,
+  petTimerToWebCompanion,
+  cleanTodaySummary,
+});

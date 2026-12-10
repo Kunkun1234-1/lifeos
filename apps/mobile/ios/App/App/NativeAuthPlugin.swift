@@ -1,6 +1,8 @@
 import AuthenticationServices
 import Capacitor
 import Foundation
+import UIKit
+import os.log
 
 @objc(NativeAuthPlugin)
 public class NativeAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresentationContextProviding {
@@ -11,6 +13,7 @@ public class NativeAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationP
         CAPPluginMethod(name: "supportsHttpsCallback", returnType: CAPPluginReturnPromise)
     ]
 
+    private let log = OSLog(subsystem: "com.kunkun1234.lifeos", category: "NativeAuth")
     private var session: ASWebAuthenticationSession?
 
     @objc func supportsHttpsCallback(_ call: CAPPluginCall) {
@@ -29,11 +32,21 @@ public class NativeAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationP
 
         let completion: ASWebAuthenticationSession.CompletionHandler = { [weak self] callbackURL, error in
             self?.session = nil
-            if let error = error as? ASWebAuthenticationSessionError, error.code == .canceledLogin {
-                call.reject("canceled", "CANCELED")
+            if let error = error as? ASWebAuthenticationSessionError {
+                os_log("ASWebAuthenticationSession error code=%d desc=%{public}@",
+                       log: self?.log ?? .default, type: .error,
+                       error.code.rawValue, error.localizedDescription)
+                if error.code == .canceledLogin {
+                    call.reject("canceled", "CANCELED")
+                    return
+                }
+                call.reject(error.localizedDescription, "AUTH_ERROR")
                 return
             }
             if let error = error {
+                os_log("ASWebAuthenticationSession unknown error: %{public}@",
+                       log: self?.log ?? .default, type: .error,
+                       error.localizedDescription)
                 call.reject(error.localizedDescription)
                 return
             }
@@ -47,8 +60,6 @@ public class NativeAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationP
         DispatchQueue.main.async {
             let session: ASWebAuthenticationSession
             if let host = call.getString("callbackHost"), let path = call.getString("callbackPath") {
-                // https callback claimed via Associated Domains webcredentials — only
-                // our signed app can intercept it. Requires iOS 17.4+.
                 if #available(iOS 17.4, *) {
                     session = ASWebAuthenticationSession(url: url, callback: .https(host: host, path: path), completionHandler: completion)
                 } else {
@@ -56,7 +67,8 @@ public class NativeAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationP
                     return
                 }
             } else {
-                session = ASWebAuthenticationSession(url: url, callbackURLScheme: call.getString("callbackScheme"), completionHandler: completion)
+                let scheme = call.getString("callbackScheme") ?? "lifeos"
+                session = ASWebAuthenticationSession(url: url, callbackURLScheme: scheme, completionHandler: completion)
             }
             session.prefersEphemeralWebBrowserSession = false
             session.presentationContextProvider = self
@@ -69,6 +81,13 @@ public class NativeAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationP
     }
 
     public func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        return bridge?.webView?.window ?? ASPresentationAnchor()
+        if let window = bridge?.webView?.window {
+            return window
+        }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        if let active = scenes.first(where: { $0.activationState == .foregroundActive })?.windows.first(where: { $0.isKeyWindow }) {
+            return active
+        }
+        return scenes.first?.windows.first ?? ASPresentationAnchor()
     }
 }

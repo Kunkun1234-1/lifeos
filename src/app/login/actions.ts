@@ -7,6 +7,7 @@ import { signIn, signOut as authSignOut } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { provisionUserDefaults } from "@/lib/provision";
 import { rateLimit } from "@/lib/rate-limit";
+import { isLocalDevAuthEnabled } from "@/lib/auth-env";
 import {
   hashPassword,
   isValidPassword,
@@ -35,7 +36,7 @@ export async function loginWithOAuth(provider: string, from: string) {
   const allowed =
     provider === "google" ||
     provider === "apple" ||
-    (provider === "dev" && process.env.NODE_ENV !== "production");
+    (provider === "dev" && isLocalDevAuthEnabled());
   if (!allowed) throw new Error(`Unknown provider: ${provider}`);
   await signIn(provider, { redirectTo: validFrom(from) });
 }

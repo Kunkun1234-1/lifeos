@@ -4,6 +4,7 @@ import { useActionState, useRef, useState } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { Capacitor } from "@capacitor/core";
 import { NativeAuth } from "@/lib/native-auth";
+import { getDesktopBridge } from "@/lib/desktop-bridge";
 import {
   loginWithOAuth,
   loginWithPassword,
@@ -12,7 +13,7 @@ import {
   type AuthFormState,
 } from "./actions";
 
-const CALLBACK_SCHEME = "com.kunkun1234.lifeos";
+const APP_CALLBACK_SCHEME = "lifeos";
 
 function randomState(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -47,7 +48,7 @@ export default function LoginPanel({
   const isNative = Capacitor.isNativePlatform();
   const nativeInFlight = useRef(false);
 
-  async function nativeAuth(provider: "google" | "apple" | "dev") {
+  async function externalOAuth(provider: "google" | "apple" | "dev") {
     // A second session would cancel the first; ignore double taps.
     if (nativeInFlight.current) return;
     nativeInFlight.current = true;
@@ -55,29 +56,14 @@ export default function LoginPanel({
     setOauthPending(provider);
     try {
       const state = randomState();
-      const startUrl = (cb: string) =>
-        `${location.origin}/api/native-auth/start?provider=${provider}&state=${encodeURIComponent(state)}&cb=${cb}`;
-      // Production (https) goes through the webcredentials-claimed https
-      // callback that only our signed app can intercept; local http dev uses
-      // the custom scheme (server rejects it outside dev anyway).
-      let startOptions:
-        | { url: string; callbackHost: string; callbackPath: string }
-        | { url: string; callbackScheme: string };
-      if (location.protocol === "https:") {
-        const { supported } = await NativeAuth.supportsHttpsCallback();
-        if (!supported) {
-          setOauthError("请升级到 iOS 17.4 或更高版本后使用此登录方式");
-          return;
-        }
-        startOptions = {
-          url: startUrl("https"),
-          callbackHost: location.host,
-          callbackPath: "/native-auth/callback",
-        };
-      } else {
-        startOptions = { url: startUrl("scheme"), callbackScheme: CALLBACK_SCHEME };
-      }
-      const { url } = await NativeAuth.start(startOptions);
+      const startUrl = `${location.origin}/api/native-auth/start?provider=${provider}&state=${encodeURIComponent(state)}&cb=app`;
+      const desktop = getDesktopBridge();
+      const { url } = desktop
+        ? await desktop.startOAuth(startUrl)
+        : await NativeAuth.start({
+            url: startUrl,
+            callbackScheme: APP_CALLBACK_SCHEME,
+          });
       const callback = new URL(url);
       if (callback.searchParams.get("state") !== state) {
         setOauthError("登录校验失败，请重试");
@@ -110,8 +96,8 @@ export default function LoginPanel({
 
   function oauthFormAction(provider: "google" | "apple" | "dev") {
     return async () => {
-      if (isNative) {
-        await nativeAuth(provider);
+      if (isNative || getDesktopBridge()) {
+        await externalOAuth(provider);
       } else {
         await loginWithOAuth(provider, from);
       }
@@ -249,12 +235,6 @@ export default function LoginPanel({
 
         {oauthError && (
           <p className="text-center text-xs text-[var(--danger)]">{oauthError}</p>
-        )}
-
-        {!hasGoogle && !hasApple && !isDev && (
-          <p className="text-center text-xs text-[var(--danger)]">
-            No OAuth provider configured.
-          </p>
         )}
       </div>
     </div>

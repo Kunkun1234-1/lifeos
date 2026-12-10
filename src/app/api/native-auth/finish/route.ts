@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { callbackUrlFor } from "@/lib/native-auth-callback";
+import { isLocalDevAuthEnabled } from "@/lib/auth-env";
 import { NextRequest, NextResponse } from "next/server";
 
 const TICKET_TTL_MS = 2 * 60 * 1000;
@@ -32,7 +33,7 @@ async function sha256Hex(input: string): Promise<string> {
 export async function GET(req: NextRequest) {
   const state = req.nextUrl.searchParams.get("state") ?? "";
   const cb = req.nextUrl.searchParams.get("cb");
-  const isProd = process.env.NODE_ENV === "production";
+  const isProd = !isLocalDevAuthEnabled();
   const origin = req.nextUrl.origin;
   const query = (kv: string) => `${kv}&state=${encodeURIComponent(state)}`;
 

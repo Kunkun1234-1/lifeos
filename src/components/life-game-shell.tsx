@@ -40,9 +40,11 @@ import {
   type ResinSnapshot,
   useAssets,
   useResin,
+  useTasks,
   useUpdateUser,
   useUser,
 } from "@/hooks/queries";
+import { getDesktopBridge } from "@/lib/desktop-bridge";
 import type { AssetsSnapshotDTO, UserSnapshot } from "@/lib/types";
 import { ThemeBackdrop } from "@/components/theme-backdrop";
 import { useThemeSync } from "@/stores/theme";
@@ -325,6 +327,28 @@ function AppShellFrame({
 
   useThemeSync();
   useCompanionSync();
+
+  const [isDesktopApp, setIsDesktopApp] = useState(false);
+  useEffect(() => {
+    const bridge = getDesktopBridge();
+    if (!bridge) return;
+    setIsDesktopApp(true);
+    return bridge.onNavigate((targetPath) => {
+      if (targetPath && targetPath.startsWith("/")) {
+        router.push(targetPath);
+      }
+    });
+  }, [router]);
+
+  const { data: pendingTasks } = useTasks("TODO", { enabled: isDesktopApp && !!user });
+  useEffect(() => {
+    const bridge = getDesktopBridge();
+    if (!bridge || !pendingTasks) return;
+    bridge.updateTodaySummary({
+      pendingCount: pendingTasks.length,
+      topTasks: pendingTasks.slice(0, 5).map((task) => ({ id: task.id, title: task.title })),
+    });
+  }, [pendingTasks]);
 
   useEffect(() => {
     setMobileMoreOpen(false);

@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('desktopPet', {
   openProject: () => ipcRenderer.invoke('pet:project'),
   onConfig: callback => { const handler = (_, value) => callback(value); ipcRenderer.on('pet:config', handler); return () => ipcRenderer.removeListener('pet:config', handler); },
   onCommand: callback => { const handler = (_, value) => callback(value); ipcRenderer.on('pet:command', handler); return () => ipcRenderer.removeListener('pet:command', handler); },
+  onTimerSync: callback => { const handler = (_, value) => callback(value); ipcRenderer.on('pet:timer-sync', handler); return () => ipcRenderer.removeListener('pet:timer-sync', handler); },
+  onReward: callback => { const handler = (_, value) => callback(value); ipcRenderer.on('pet:reward', handler); return () => ipcRenderer.removeListener('pet:reward', handler); },
 });
 
 contextBridge.exposeInMainWorld('petAI', {

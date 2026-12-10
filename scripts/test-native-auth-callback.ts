@@ -10,6 +10,12 @@ assert.equal(
   "https://lifeos-topaz-chi.vercel.app/native-auth/callback?ticket=abc&state=xyz"
 );
 
+// Production + app → unified lifeos:// custom scheme URL (Mac + iOS/iPad).
+assert.equal(
+  callbackUrlFor({ cb: "app", origin, isProd: true, query: q }),
+  "lifeos://auth-callback?ticket=abc&state=xyz"
+);
+
 // Production + scheme → null (rejected, never emitted through the scheme).
 assert.equal(
   callbackUrlFor({ cb: "scheme", origin, isProd: true, query: q }),

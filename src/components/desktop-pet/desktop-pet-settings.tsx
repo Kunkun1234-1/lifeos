@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useState, type FormEvent } from "react";
 import { Monitor, ExternalLink, Pin, Timer } from "lucide-react";
 import { DEFAULT_DESKTOP_PET, desktopPetLink, loadDesktopPetConfig, saveDesktopPetConfig, type DesktopPetConfig } from "@/lib/desktop-pet";
+import { getDesktopBridge } from "@/lib/desktop-bridge";
 import styles from "./desktop-pet.module.css";
 
 export function DesktopPetSettings({ embedded = false }: { embedded?: boolean }) {
@@ -20,10 +21,20 @@ export function DesktopPetSettings({ embedded = false }: { embedded?: boolean })
   function update<K extends keyof DesktopPetConfig>(key: K, value: DesktopPetConfig[K]) {
     setConfig(current => ({ ...current, [key]: value }));
   }
-  function apply(event: FormEvent<HTMLFormElement>) {
+  async function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try { saveDesktopPetConfig(config); }
     catch { setMessage("浏览器未能保存配置，请允许本地存储后重试。"); return; }
+    const bridge = getDesktopBridge();
+    if (bridge) {
+      try {
+        await bridge.configurePet(config);
+        setMessage("配置已直接同步并应用到桌面桌宠。");
+      } catch {
+        setMessage("同步到桌宠失败，请重试。");
+      }
+      return;
+    }
     window.location.href = desktopPetLink(config);
     setMessage("配置已保存在此浏览器，并已请求桌宠应用。若未打开，请先安装并运行一次应用。");
   }
@@ -33,7 +44,19 @@ export function DesktopPetSettings({ embedded = false }: { embedded?: boolean })
       <div className={styles.intro}>
         <div className={styles.art}><Image src="/art-packs/desktop-pet/preview.png" alt="男孩、小狗与电脑，搭配奶油木色倒计时" width={1000} height={780} sizes="260px" priority /></div>
         <div className={styles.introCopy}><h3>把陪伴，带到桌面上。</h3><p>工作时一起专注，休息时一起放松。关掉网页，小伙伴也会继续陪着你。</p><div className={styles.badges}><span><Pin size={12} />透明置顶</span><span><Timer size={12} />工作 · 休息</span></div>
-          <a className={styles.primary} href={desktopPetLink()} onClick={() => setMessage("已请求打开桌宠，请在浏览器提示中允许打开 LifeOS Pet。")}>打开桌宠 <ExternalLink size={14} /></a>
+          <a
+            className={styles.primary}
+            href={desktopPetLink()}
+            onClick={(event) => {
+              const bridge = getDesktopBridge();
+              if (bridge) {
+                event.preventDefault();
+                void bridge.showPet().then(() => setMessage("已显示桌面桌宠。")).catch(() => {});
+                return;
+              }
+              setMessage("已请求打开桌宠，请在浏览器提示中允许打开 LifeOS Pet。");
+            }}
+          >打开桌宠 <ExternalLink size={14} /></a>
         </div>
       </div>
       <form onSubmit={apply} className={styles.form}>

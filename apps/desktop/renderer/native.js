@@ -3,24 +3,30 @@ const bridge = window.desktopPet;
 (async () => {
 if (bridge) {
   document.documentElement.classList.add('native');
-  let nativeConfig = (await bridge.read()).config;
+  const initial = await bridge.read();
+  let nativeConfig = initial.config;
   const message = document.querySelector('#native-message');
   function report(error) { message.textContent = error.message || '设置未能保存，请重试。'; }
-  function syncSettings(config, updateTimer = true) {
+  function syncSettings(config, updateTimer = true, persist = false) {
     nativeConfig = config;
     setSize(config.size);
     for (const [id, key] of [['always-on-top','alwaysOnTop'], ['all-workspaces','allWorkspaces'], ['click-through','clickThrough'], ['launch-at-login','launchAtLogin']]) {
       document.getElementById(id).checked = config[key];
     }
     if (updateTimer) {
+      const before = countdown.snapshot();
       countdown.configureDurations({work: config.workMinutes, rest: config.restMinutes});
       const s = countdown.snapshot();
       document.querySelector('#timer-minutes').value = s.durations[s.phase];
-      persistTimer(); timerUI();
+      if (persist && (before.durations.work !== s.durations.work || before.durations.rest !== s.durations.rest)) persistTimer();
+      timerUI();
     }
   }
-  syncSettings(nativeConfig);
-  bridge.onConfig(config => syncSettings(config));
+  if (initial.timer) window.__petApplyExternalTimer?.(initial.timer);
+  syncSettings(nativeConfig, !initial.timer, false);
+  bridge.onConfig(config => syncSettings(config, true, false));
+  bridge.onTimerSync(external => window.__petApplyExternalTimer?.(external));
+  bridge.onReward(info => window.__petCelebrate?.(info));
   document.querySelector('#ai-open').onclick = () => bridge.openAI('chat').catch(report);
   document.querySelector('#settings-open').onclick = () => bridge.openSettings().catch(report);
   for (const [id, key] of [['always-on-top','alwaysOnTop'], ['all-workspaces','allWorkspaces'], ['click-through','clickThrough'], ['launch-at-login','launchAtLogin']]) {

@@ -2,15 +2,25 @@
 
 import Link from "next/link";
 import { Monitor } from "lucide-react";
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { desktopPetLink } from "@/lib/desktop-pet";
+import { getDesktopBridge } from "@/lib/desktop-bridge";
 import styles from "./desktop-pet.module.css";
 
 export function DesktopPetLauncher() {
   const [requested, setRequested] = useState(false);
+  function handleClick(event: MouseEvent<HTMLAnchorElement>) {
+    const bridge = getDesktopBridge();
+    if (bridge) {
+      event.preventDefault();
+      void bridge.togglePet().catch(() => {});
+      return;
+    }
+    setRequested(true);
+  }
   return (
     <div className={styles.launcher}>
-      <a href={desktopPetLink()} onClick={() => setRequested(true)} className={styles.launchButton} title="打开桌面悬浮桌宠">
+      <a href={desktopPetLink()} onClick={handleClick} className={styles.launchButton} title="显示或隐藏桌面悬浮桌宠">
         <Monitor size={16} aria-hidden="true" /><span>桌宠</span>
       </a>
       {requested ? <div className={styles.launchHint} role="status">

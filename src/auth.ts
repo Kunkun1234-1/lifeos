@@ -13,15 +13,11 @@ import {
   verifyPassword,
 } from "@/lib/password";
 import { rateLimit } from "@/lib/rate-limit";
-
-const isDev = process.env.NODE_ENV !== "production";
-const hasGoogle =
-  !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET;
-const hasApple =
-  !!process.env.APPLE_ID &&
-  !!process.env.APPLE_TEAM_ID &&
-  !!process.env.APPLE_KEY_ID &&
-  !!process.env.APPLE_PRIVATE_KEY;
+import {
+  hasAppleAuth,
+  hasGoogleAuth,
+  isLocalDevAuthEnabled,
+} from "@/lib/auth-env";
 
 /**
  * Sign in with Apple's client secret is a short-lived ES256 JWT rather than a
@@ -83,6 +79,9 @@ function sha256Hex(input: string): Promise<string> {
  * the Apple client secret can be generated asynchronously.
  */
 export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
+  const isDev = isLocalDevAuthEnabled();
+  const hasGoogle = hasGoogleAuth();
+  const hasApple = hasAppleAuth();
   const providers: NextAuthConfig["providers"] = [
     Credentials({
       id: "password",

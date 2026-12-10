@@ -24,6 +24,7 @@ import {
   type CompanionTimer,
 } from "@/lib/companion";
 import { companionNative, type CompanionSyncPayload } from "@/lib/native-companion";
+import { getDesktopBridge } from "@/lib/desktop-bridge";
 import { Capacitor } from "@capacitor/core";
 
 const CONFIG_KEY = "lifeos-companion-v1";
@@ -186,6 +187,10 @@ type CompanionState = {
   updateConfig: (patch: Partial<CompanionConfig>) => void;
   applyRemote: (config: CompanionConfig) => void;
   adoptTimer: (timer: CompanionTimer) => void;
+  adoptFromNative: (event: {
+    timer?: CompanionTimer;
+    config?: { workMinutes?: number; restMinutes?: number };
+  }) => void;
   setSheetOpen: (open: boolean) => void;
   dismissBanner: () => void;
   tick: () => void;
@@ -221,11 +226,34 @@ export const useCompanionStore = create<CompanionState>((set, get) => {
       syncNative(get());
       void companionNative.onCompanionAction((e) => {
         if (e.open) get().setSheetOpen(true);
-        if (e.timer) {
-          const parsed = CompanionTimerSchema.parse(e.timer);
-          get().adoptTimer(parsed);
+        if (e.timer || e.config) {
+          const parsed = e.timer ? CompanionTimerSchema.parse(e.timer) : undefined;
+          get().adoptFromNative({ timer: parsed, config: e.config });
         }
       });
+
+      const desktop = getDesktopBridge();
+      if (desktop) {
+        void desktop
+          .getCompanionState()
+          .then((res) => {
+            if (!res) return;
+            const parsed = res.timer ? CompanionTimerSchema.parse(res.timer) : undefined;
+            const local = get().timer;
+            const shouldAdoptTimer =
+              parsed &&
+              (parsed.status === "running" ||
+                parsed.status === "paused" ||
+                parsed.updatedAt > local.updatedAt);
+            if (shouldAdoptTimer || res.config) {
+              get().adoptFromNative({
+                timer: shouldAdoptTimer ? parsed : undefined,
+                config: res.config,
+              });
+            }
+          })
+          .catch(() => {});
+      }
 
       // dev hook: ?companionDebug=start1 starts a 1-minute work timer so the
       // JS→native sync path can be exercised on launch in the iOS simulator.
@@ -263,6 +291,40 @@ export const useCompanionStore = create<CompanionState>((set, get) => {
 
     adoptTimer: (timer) => {
       commit(timer);
+    },
+
+    adoptFromNative: ({ timer: nextTimer, config: nextDurations }) => {
+      if (nextDurations) {
+        const prev = get().config;
+        const workMinutes =
+          typeof nextDurations.workMinutes === "number" &&
+          nextDurations.workMinutes >= 1 &&
+          nextDurations.workMinutes <= 180
+            ? Math.round(nextDurations.workMinutes)
+            : prev.workMinutes;
+        const restMinutes =
+          typeof nextDurations.restMinutes === "number" &&
+          nextDurations.restMinutes >= 1 &&
+          nextDurations.restMinutes <= 180
+            ? Math.round(nextDurations.restMinutes)
+            : prev.restMinutes;
+        if (workMinutes !== prev.workMinutes || restMinutes !== prev.restMinutes) {
+          const nextConfig: CompanionConfig = {
+            ...prev,
+            workMinutes,
+            restMinutes,
+            updatedAt: Date.now(),
+          };
+          saveLocalConfig(nextConfig);
+          set({ config: nextConfig });
+          pushConfigToServer(nextConfig);
+        }
+      }
+      if (nextTimer) {
+        saveLocalTimer(nextTimer);
+        set({ timer: nextTimer });
+        maybeArmTicker();
+      }
     },
 
     setSheetOpen: (open) => set({ sheetOpen: open }),

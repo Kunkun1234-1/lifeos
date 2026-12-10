@@ -1,16 +1,14 @@
 import Image from "next/image";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
+import {
+  hasAppleAuth,
+  hasGoogleAuth,
+  isLocalDevAuthEnabled,
+} from "@/lib/auth-env";
 import LoginPanel from "./login-panel";
 
-const isDev = process.env.NODE_ENV !== "production";
-const hasGoogle =
-  !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET;
-const hasApple =
-  !!process.env.APPLE_ID &&
-  !!process.env.APPLE_TEAM_ID &&
-  !!process.env.APPLE_KEY_ID &&
-  !!process.env.APPLE_PRIVATE_KEY;
+export const dynamic = "force-dynamic";
 
 export default async function LoginPage({
   searchParams,
@@ -86,9 +84,9 @@ export default async function LoginPage({
         </p>
 
         <LoginPanel
-          hasGoogle={hasGoogle}
-          hasApple={hasApple}
-          isDev={isDev}
+          hasGoogle={hasGoogleAuth()}
+          hasApple={hasAppleAuth()}
+          isDev={isLocalDevAuthEnabled()}
           from={from}
         />
       </div>

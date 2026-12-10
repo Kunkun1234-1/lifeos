@@ -24,6 +24,8 @@ let savedTimer=null;
 try{savedTimer=JSON.parse(localStorage.getItem(timerKey)||'null');}catch{}
 let timerNotice='设置好时间，我们一起慢慢来。';
 let timerCompletionPending=null;
+let rewardToast='';
+let rewardToastHandle=null;
 const countdown=createCountdown({saved:savedTimer,onComplete:phase=>{timerCompletionPending=phase;}});
 function persistTimer(){const state=countdown.snapshot();try{localStorage.setItem(timerKey,JSON.stringify(state));}catch{}window.desktopPet?.saveTimer(state).catch(console.error);}
 function timerUI(){
@@ -49,11 +51,42 @@ function timerUI(){
  document.querySelector('#clock-start').setAttribute('aria-label',document.querySelector('#timer-start').textContent);
  document.querySelector('#clock-start').title=document.querySelector('#timer-start').textContent;
  document.querySelector('#clock-phase').title=label+' · '+statusText+'，点击切换工作/休息';
- document.querySelector('#clock-announcement').textContent=s.status==='completed'?timerNotice:'';
+ document.querySelector('#clock-announcement').textContent=rewardToast||(s.status==='completed'?timerNotice:'');
  document.querySelector('#timer-progress').style.transform='scaleX('+(1-s.remaining/s.total)+')';
  for(const button of document.querySelectorAll('[data-phase]'))if(button.tagName==='BUTTON')button.setAttribute('aria-pressed',String(button.dataset.phase===s.phase));
  window.companionPreview.timer={...s,display:clockText};
 }
+window.__petApplyExternalTimer=external=>{
+ if(!external)return;
+ const prev=countdown.snapshot();
+ const next=countdown.hydrate(external);
+ try{localStorage.setItem(timerKey,JSON.stringify(next));}catch{}
+ const field=document.querySelector('#timer-minutes');
+ if(field&&document.activeElement!==field)field.value=next.durations[next.phase];
+ if(next.status==='running'&&(prev.status!=='running'||prev.phase!==next.phase)){
+  timerNotice=next.phase==='work'?'专心做一件事，我陪着你。':'放松一下，计时交给我。';
+  if(ready){auto=false;document.querySelector('#auto').checked=false;paused=reduced;play(next.phase==='work'?'typing':'sleep');}
+ }else if(next.status==='paused'&&prev.status==='running'){
+  timerNotice='已暂停，随时可以继续。';
+ }else if(next.status==='completed'&&prev.status!=='completed'){
+  timerNotice=next.phase==='work'?'工作时间到，休息一下吧。':'休息结束，准备好再开始。';
+  if(ready){paused=reduced;play(next.phase==='work'?'reward':'wave');}
+ }else if(next.status==='idle'&&prev.status!=='idle'){
+  timerNotice='已重置到设定时长。';
+ }
+ timerUI();
+};
+window.__petCelebrate=info=>{
+ const parts=[];
+ if(info&&typeof info.label==='string'&&info.label.trim())parts.push(info.label.trim().slice(0,22));
+ if(info&&Number.isFinite(info.xp)&&info.xp>0)parts.push('+'+Math.round(info.xp)+' XP');
+ if(info&&Number.isFinite(info.gold)&&info.gold>0)parts.push('+'+Math.round(info.gold)+' G');
+ rewardToast=parts.length?parts.join(' · '):'太棒了！又前进了一步';
+ clearTimeout(rewardToastHandle);
+ rewardToastHandle=setTimeout(()=>{rewardToast='';timerUI();},4500);
+ if(ready){auto=false;document.querySelector('#auto').checked=false;paused=reduced;play('reward');}
+ timerUI();
+};
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 paused=reduced;
 // Irregular but deterministic blink schedule; every third blink is a double.

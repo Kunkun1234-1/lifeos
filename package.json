@@ -63,8 +63,8 @@
     "test:native-auth-callback": "tsx scripts/test-native-auth-callback.ts",
     "ios:sync": "npm run sync -w @lifeos/mobile",
     "ios:open": "npm run open -w @lifeos/mobile",
-    "macos:build": "node scripts/build-macos-app.mjs",
-    "macos:open": "node scripts/build-macos-app.mjs && open dist/macos/LifeOS.app",
+    "macos:build": "node scripts/package-desktop.mjs",
+    "macos:open": "node scripts/package-desktop.mjs && open \"dist/desktop/LifeOS-darwin-arm64/LifeOS.app\"",
     "test:companion": "tsx scripts/test-companion.ts"
   },
   "prisma": {
