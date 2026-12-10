@@ -12,6 +12,7 @@ const {
   fitBounds,
   fitMainBounds,
   settingsBounds,
+  bubbleBounds,
   cleanWebUrl,
   localDayKey,
   webCompanionToPetTimer,
@@ -591,7 +592,8 @@ if (!app.requestSingleInstanceLock()) {
     // A monochrome template icon remains visible in light and dark macOS menu bars.
     const icon = nativeImage.createFromPath(path.join(__dirname, 'tray.png'));
     ai = createDesktopAI({
-      bounds: () => settingsBounds(win.getBounds(), currentArea(), { width: 420, height: 540 }),
+      bounds: (width, height) => bubbleBounds(win.getBounds(), currentArea(), width, height),
+      onMenuRefresh: () => refreshMenus(),
       onActivity: phase => {
         if (!win || win.isDestroyed()) return;
         if (phase === 'thinking') win.webContents.send('pet:command', 'ai-thinking');
@@ -640,7 +642,11 @@ if (!app.requestSingleInstanceLock()) {
       sendSettingsState();
       return true;
     });
-    ipcMain.handle('pet:ai', (event, mode) => { if (trusted(event)) ai.open(mode); });
+    ipcMain.handle('pet:ai', (event, mode) => {
+      if (!trusted(event)) return;
+      if (mode === 'translate') ai.translateSelection().catch(() => {});
+      else ai.open('chat', { focus: true });
+    });
     ipcMain.handle('pet:settings', event => { if (trusted(event)) openSettings(); });
     ipcMain.handle('pet:control', (event, name) => {
       if (!trusted(event)) throw new Error('Untrusted renderer');

@@ -1,42 +1,51 @@
 const { BrowserWindow, ipcMain, globalShortcut, clipboard, shell, systemPreferences, safeStorage, app } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { execFile } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const { createVault } = require('./ai-vault.cjs');
-const { requestCompletion, cleanRequest, DIRECTIONS } = require('./ai-client.cjs');
+const { requestCompletion, cleanRequest } = require('./ai-client.cjs');
 
 const runFile = promisify(execFile);
 const TRANSLATE_SHORTCUT = 'CommandOrControl+Alt+T';
 const CHAT_SHORTCUT = 'CommandOrControl+Alt+A';
+const BUBBLE_WIDTH = 344;
 
-function createDesktopAI({ bounds, onActivity }) {
+function createDesktopAI({ bounds, onActivity, onMenuRefresh }) {
   const vault = createVault(app.getPath('userData'), safeStorage);
   const ready = vault.load();
   const url = pathToFileURL(path.join(__dirname, 'renderer/assistant.html')).href;
+
   let panel = null;
   let controller = null;
   let generation = 0;
   let publishHandle = null;
   let translateShortcutRegistered = false;
   let chatShortcutRegistered = false;
-  let pinned = true;
-  let customBounds = null;
+  let autoSelectEnabled = process.platform === 'darwin';
+  let watcher = null;
+  let watcherTimer = null;
+  let bubbleHeight = 140;
 
   const state = {
-    mode: 'translate',
-    direction: 'auto',
-    draft: '',
-    translateDraft: '',
-    chatDraft: '',
+    mode: 'translate', // 'translate' | 'chat'
     source: '',
     output: '',
+    question: '',
+    answer: '',
     messages: [],
     busy: false,
     error: '',
-    hint: '选中任意文字按 ⌘⌥T 即刻互译，或点击「粘贴并翻译」。',
+    hint: '',
+    placement: 'above',
     focusSeq: 0,
   };
+
+  function helperBinaryPath() {
+    return app.isPackaged
+      ? path.join(process.resourcesPath, 'selection-reader')
+      : path.join(__dirname, 'native/bin/selection-reader');
+  }
 
   function trusted(event) {
     return (
@@ -55,8 +64,7 @@ function createDesktopAI({ bounds, onActivity }) {
     const isMac = process.platform === 'darwin';
     return {
       ...state,
-      draft: state.mode === 'translate' ? state.translateDraft : state.chatDraft,
-      pinned,
+      autoSelectEnabled,
       connection: vault.status(),
       shortcutRegistered: translateShortcutRegistered,
       shortcut: isMac ? '⌘⌥T' : 'Ctrl+Alt+T',
@@ -76,49 +84,62 @@ function createDesktopAI({ bounds, onActivity }) {
   }
 
   function schedulePublish() {
-    if (!publishHandle) publishHandle = setTimeout(publish, 35);
+    if (!publishHandle) publishHandle = setTimeout(publish, 32);
+  }
+
+  function computeBounds(height = bubbleHeight) {
+    const b = bounds(BUBBLE_WIDTH, height);
+    state.placement = b.placement || 'above';
+    return { x: b.x, y: b.y, width: b.width, height: b.height };
   }
 
   function applyPanelFlags() {
     if (!panel || panel.isDestroyed()) return;
     if (process.platform === 'darwin') {
-      panel.setAlwaysOnTop(pinned, pinned ? 'floating' : 'normal');
-      panel.setVisibleOnAllWorkspaces(pinned, {
-        visibleOnFullScreen: pinned,
+      panel.setAlwaysOnTop(true, 'floating');
+      panel.setVisibleOnAllWorkspaces(true, {
+        visibleOnFullScreen: true,
         skipTransformProcessType: true,
       });
     } else {
-      panel.setAlwaysOnTop(pinned, 'floating');
+      panel.setAlwaysOnTop(true, 'floating');
+      panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     }
   }
 
-  function open(mode) {
-    if (['translate', 'chat'].includes(mode) && !state.busy) {
-      state.mode = mode;
-      state.error = '';
-    }
-    state.focusSeq += 1;
+  function ensurePanel(shouldFocus) {
+    const rect = computeBounds(bubbleHeight);
     if (panel && !panel.isDestroyed()) {
-      if (!customBounds) panel.setBounds(bounds());
+      panel.setBounds(rect);
       applyPanelFlags();
-      panel.show();
-      panel.focus();
+      if (shouldFocus) {
+        panel.show();
+        panel.focus();
+      } else if (process.platform === 'darwin' && typeof panel.showInactive === 'function') {
+        panel.showInactive();
+      } else {
+        panel.show();
+      }
       publish();
       return;
     }
-    const initialBounds = customBounds || bounds();
+
     panel = new BrowserWindow({
-      ...initialBounds,
-      minWidth: 340,
-      minHeight: 380,
-      title: 'LifeOS 翻译与问答',
-      backgroundColor: '#fff7eb',
-      resizable: true,
+      ...rect,
+      title: 'LifeOS 桌宠气泡',
+      type: process.platform === 'darwin' ? 'panel' : undefined,
+      frame: false,
+      transparent: true,
+      backgroundColor: '#00000000',
+      hasShadow: false,
+      resizable: false,
+      minimizable: false,
       maximizable: false,
       fullscreenable: false,
-      alwaysOnTop: pinned,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      acceptFirstMouse: true,
       show: false,
-      autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(__dirname, 'preload.cjs'),
         sandbox: true,
@@ -132,78 +153,101 @@ function createDesktopAI({ bounds, onActivity }) {
     panel.webContents.on('will-navigate', event => event.preventDefault());
     panel.once('ready-to-show', () => {
       if (!panel || panel.isDestroyed()) return;
-      panel.show();
-      panel.focus();
+      applyPanelFlags();
+      if (shouldFocus) {
+        panel.show();
+        panel.focus();
+      } else if (process.platform === 'darwin' && typeof panel.showInactive === 'function') {
+        panel.showInactive();
+      } else {
+        panel.show();
+      }
       publish();
-    });
-    panel.on('resize', () => {
-      if (panel && !panel.isDestroyed()) customBounds = panel.getBounds();
-    });
-    panel.on('move', () => {
-      if (panel && !panel.isDestroyed()) customBounds = panel.getBounds();
     });
     panel.on('closed', () => {
       panel = null;
-      cancel();
+      cancel(false);
     });
-    panel.on('focus', () => publish());
     panel.loadFile(path.join(__dirname, 'renderer/assistant.html'));
   }
 
-  function toggleChat() {
-    if (panel && !panel.isDestroyed() && panel.isVisible() && panel.isFocused() && state.mode === 'chat') {
-      panel.hide();
-      return;
+  function open(mode = 'chat', { focus = mode === 'chat' } = {}) {
+    if (['translate', 'chat'].includes(mode)) {
+      state.mode = mode;
+      state.error = '';
     }
-    open('chat');
+    if (focus) state.focusSeq += 1;
+    ensurePanel(focus);
   }
 
-  function cancel() {
+  function hide() {
+    cancel(false);
+    if (panel && !panel.isDestroyed()) panel.hide();
+  }
+
+  function toggleChat() {
+    if (panel && !panel.isDestroyed() && panel.isVisible() && state.mode === 'chat') {
+      hide();
+      return;
+    }
+    open('chat', { focus: true });
+  }
+
+  function cancel(notifyError = true) {
     if (controller) {
       controller.abort();
       controller = null;
       generation++;
       state.busy = false;
-      state.error = '已停止生成。';
+      if (notifyError) state.error = '已停止';
       onActivity?.('idle');
       publish();
     }
   }
 
-  async function send(input) {
-    if (state.busy) throw new Error('正在生成，请先停止当前请求。');
+  async function send(input, { silentFocus = false } = {}) {
+    // Seamlessly supersede any in-flight request instead of blocking with an error.
+    if (controller) cancel(false);
     await ready;
     const completedMessages = state.messages.filter(
       (m, index, all) => !m.pending && !(m.role === 'user' && all[index + 1]?.pending),
     );
     const mode = input?.mode || state.mode;
-    const direction = DIRECTIONS.includes(input?.direction) ? input.direction : state.direction;
     const request = cleanRequest({
       ...input,
       mode,
-      direction,
-      history: mode === 'chat' ? completedMessages.map(({ role, content }) => ({ role, content })) : [],
+      direction: 'auto',
+      history: mode === 'chat' ? completedMessages.slice(-6).map(({ role, content }) => ({ role, content })) : [],
     });
-    if (!vault.status().configured) throw new Error('请先在右上角「设置」中保存 DeepSeek 密钥。');
 
     state.mode = request.mode;
-    state.direction = request.direction;
     state.error = '';
+    if (!vault.status().configured) {
+      state.hint = '先填入 DeepSeek API Key 即可开始';
+      ensurePanel(true);
+      publish();
+      return;
+    }
+
     state.busy = true;
+    state.hint = '';
     if (request.mode === 'translate') {
-      state.translateDraft = request.text;
       state.source = request.text;
       state.output = '';
     } else {
-      state.chatDraft = '';
-      state.messages = completedMessages.slice(-10);
+      state.question = request.text;
+      state.answer = '';
+      state.messages = completedMessages.slice(-6);
       state.messages.push({ role: 'user', content: request.text }, { role: 'assistant', content: '', pending: true });
     }
+
     const id = ++generation;
     controller = new AbortController();
     const activeController = controller;
     onActivity?.('thinking');
+    ensurePanel(!silentFocus && request.mode === 'chat');
     publish();
+
     try {
       const key = await vault.getKey();
       if (id !== generation) return;
@@ -214,13 +258,19 @@ function createDesktopAI({ bounds, onActivity }) {
         signal: activeController.signal,
         onText: text => {
           if (id !== generation) return;
-          if (request.mode === 'translate') state.output = text;
-          else state.messages[state.messages.length - 1].content = text;
+          if (request.mode === 'translate') {
+            state.output = text;
+          } else {
+            state.answer = text;
+            state.messages[state.messages.length - 1].content = text;
+          }
           schedulePublish();
         },
       });
       if (id !== generation) return;
-      if (request.mode === 'chat') state.messages[state.messages.length - 1].pending = false;
+      if (request.mode === 'chat') {
+        state.messages[state.messages.length - 1].pending = false;
+      }
       onActivity?.('done');
     } catch (error) {
       if (id === generation) {
@@ -236,18 +286,16 @@ function createDesktopAI({ bounds, onActivity }) {
     }
   }
 
+  async function translateText(text) {
+    if (!text || !text.trim()) return;
+    await send({ mode: 'translate', text: text.trim() }, { silentFocus: true });
+  }
+
   async function translateSelection() {
-    if (state.busy) {
-      open('translate');
-      return;
-    }
     let selection;
     if (process.platform === 'darwin') {
-      const helper = app.isPackaged
-        ? path.join(process.resourcesPath, 'selection-reader')
-        : path.join(__dirname, 'native/bin/selection-reader');
       try {
-        const { stdout } = await runFile(helper, [], { timeout: 3000, maxBuffer: 100000, encoding: 'utf8' });
+        const { stdout } = await runFile(helperBinaryPath(), [], { timeout: 2500, maxBuffer: 100000, encoding: 'utf8' });
         selection = JSON.parse(stdout);
       } catch {
         selection = { status: 'unavailable' };
@@ -257,75 +305,121 @@ function createDesktopAI({ bounds, onActivity }) {
     }
 
     if (selection.status === 'ok' && typeof selection.text === 'string') {
-      state.mode = 'translate';
-      state.translateDraft = selection.text;
-      state.hint = '已自动读取选中文字。';
-      state.error = '';
-      open('translate');
-      try {
-        await send({ mode: 'translate', direction: state.direction, text: selection.text });
-      } catch (error) {
-        state.error = error.message;
-        publish();
-      }
+      await translateText(selection.text);
       return;
     }
 
-    // Friendly fallback: if clipboard already has text and selection wasn't read (e.g. PDF / Electron / no AX permission),
-    // prefill or immediately translate when permission isn't granted, without a scary red error wall.
     const clip = clipboard.readText().trim();
-    state.mode = 'translate';
     if (selection.status === 'too-long') {
-      state.hint = '选中的文字超过 12,000 字符，请分段选择。';
-      state.error = state.hint;
-      open('translate');
+      state.mode = 'translate';
+      state.output = '';
+      state.error = '选中的文字超过 12,000 字，请分段选择。';
+      ensurePanel(false);
       return;
     }
     if (selection.status === 'protected-field') {
-      state.hint = '不会读取密码输入框，请在普通文本中选择。';
-      state.error = state.hint;
-      open('translate');
       return;
     }
-    if (clip && clip.length <= 12000 && (selection.status === 'permission-required' || selection.status === 'no-selection' || selection.status === 'unavailable')) {
-      state.translateDraft = clip;
-      state.hint = selection.status === 'permission-required'
-        ? '未开划词权限，已自动读取剪贴板内容并开始翻译。'
-        : '未检测到选中文本，已自动读取剪贴板并开始翻译。';
-      state.error = '';
-      open('translate');
-      try {
-        await send({ mode: 'translate', direction: state.direction, text: clip });
-      } catch (error) {
-        state.error = error.message;
-        publish();
-      }
+    if (clip && clip.length <= 12000) {
+      await translateText(clip);
       return;
     }
-    state.hint = selection.status === 'permission-required'
-      ? '划词需要辅助功能授权；也可以先复制文字，再点「粘贴并翻译」。'
-      : '请先选中文字再按快捷键，或复制后点击「粘贴并翻译」。';
+
+    state.mode = 'translate';
+    state.output = '';
     state.error = '';
-    open('translate');
+    state.hint = selection.status === 'permission-required'
+      ? '开启辅助功能权限后，鼠标拖选文字即可自动冒泡翻译。'
+      : '用鼠标拖选文字，或复制后按 ⌘⌥T 翻译。';
+    ensurePanel(false);
   }
 
+  // Background mouse-drag selection watcher (macOS)
+  function stopSelectionWatcher() {
+    clearTimeout(watcherTimer);
+    watcherTimer = null;
+    if (watcher) {
+      try { watcher.kill(); } catch { /* ignore */ }
+      watcher = null;
+    }
+  }
+
+  function startSelectionWatcher() {
+    stopSelectionWatcher();
+    if (process.platform !== 'darwin' || !autoSelectEnabled) return;
+    if (!systemPreferences.isTrustedAccessibilityClient(false)) {
+      // Check lightly every 5s in case user grants Accessibility permission while app is running.
+      watcherTimer = setTimeout(startSelectionWatcher, 5000);
+      return;
+    }
+    try {
+      const child = spawn(helperBinaryPath(), ['--watch'], { stdio: ['pipe', 'pipe', 'ignore'] });
+      watcher = child;
+      let buf = '';
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', chunk => {
+        buf += chunk;
+        let idx;
+        while ((idx = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, idx).trim();
+          buf = buf.slice(idx + 1);
+          if (!line) continue;
+          try {
+            const msg = JSON.parse(line);
+            if (msg.event === 'selection' && typeof msg.text === 'string' && autoSelectEnabled) {
+              translateText(msg.text).catch(() => {});
+            }
+          } catch { /* ignore malformed line */ }
+        }
+      });
+      child.on('exit', () => {
+        if (watcher === child) {
+          watcher = null;
+          if (autoSelectEnabled) {
+            watcherTimer = setTimeout(startSelectionWatcher, 4000);
+          }
+        }
+      });
+    } catch {
+      watcher = null;
+    }
+  }
+
+  function setAutoSelect(enabled) {
+    autoSelectEnabled = Boolean(enabled) && process.platform === 'darwin';
+    if (autoSelectEnabled) startSelectionWatcher();
+    else stopSelectionWatcher();
+    publish();
+    onMenuRefresh?.();
+  }
+
+  // IPC handlers
   ipcMain.handle('ai:read', async event => {
     requirePanel(event);
     await ready;
     return snapshot();
   });
+  ipcMain.handle('ai:resize', (event, rawHeight) => {
+    requirePanel(event);
+    const next = Math.max(68, Math.min(420, Math.round(Number(rawHeight) || 140)));
+    if (Math.abs(next - bubbleHeight) < 2) return;
+    bubbleHeight = next;
+    if (panel && !panel.isDestroyed()) {
+      panel.setBounds(computeBounds(bubbleHeight));
+    }
+  });
   ipcMain.handle('ai:save', async (event, input) => {
     requirePanel(event);
-    if (state.busy) throw new Error('请先停止当前请求。');
     await ready;
-    await vault.save({ key: input?.key, model: input?.model });
+    await vault.save({ key: input?.key, model: input?.model || vault.status().model });
     state.error = '';
+    state.hint = '';
     publish();
     return vault.status();
   });
   ipcMain.handle('ai:forget', async event => {
     requirePanel(event);
-    cancel();
+    cancel(false);
     await ready;
     await vault.clear();
     publish();
@@ -337,91 +431,42 @@ function createDesktopAI({ bounds, onActivity }) {
   });
   ipcMain.handle('ai:cancel', event => {
     requirePanel(event);
-    cancel();
+    cancel(true);
   });
   ipcMain.handle('ai:hide', event => {
     requirePanel(event);
-    if (panel && !panel.isDestroyed()) panel.hide();
-  });
-  ipcMain.handle('ai:pin', (event, value) => {
-    requirePanel(event);
-    pinned = Boolean(value);
-    applyPanelFlags();
-    publish();
-    return pinned;
-  });
-  ipcMain.handle('ai:direction', (event, dir) => {
-    requirePanel(event);
-    if (state.busy) throw new Error('请先停止当前请求。');
-    if (!DIRECTIONS.includes(dir)) throw new Error('Invalid direction');
-    state.direction = dir;
-    state.error = '';
-    publish();
-    return dir;
+    hide();
   });
   ipcMain.handle('ai:clear', event => {
     requirePanel(event);
-    cancel();
-    if (state.mode === 'translate') {
-      state.output = '';
-      state.source = '';
-      state.translateDraft = '';
-    } else {
-      state.messages = [];
-      state.chatDraft = '';
-    }
+    cancel(false);
+    state.messages = [];
+    state.question = '';
+    state.answer = '';
+    state.output = '';
+    state.source = '';
     state.error = '';
     state.focusSeq += 1;
     publish();
   });
-  ipcMain.handle('ai:mode', (event, mode, currentDraft) => {
+  ipcMain.handle('ai:mode', (event, mode) => {
     requirePanel(event);
-    if (state.busy) throw new Error('请先停止当前请求。');
     if (!['translate', 'chat'].includes(mode)) throw new Error('Invalid mode');
-    if (typeof currentDraft === 'string') {
-      if (state.mode === 'translate') state.translateDraft = currentDraft.slice(0, 12000);
-      else state.chatDraft = currentDraft.slice(0, 12000);
-    }
     state.mode = mode;
     state.error = '';
-    state.focusSeq += 1;
+    if (mode === 'chat') state.focusSeq += 1;
     publish();
-  });
-  ipcMain.handle('ai:clipboard', event => {
-    requirePanel(event);
-    const text = clipboard.readText();
-    if (!text.trim()) throw new Error('剪贴板里还没有文字，请先复制内容。');
-    if (text.length > 12000) throw new Error('剪贴板文字过长，请分段复制。');
-    return text;
   });
   ipcMain.handle('ai:paste-translate', async event => {
     requirePanel(event);
-    const text = clipboard.readText();
-    if (!text.trim()) throw new Error('剪贴板里还没有文字，请先复制内容。');
-    if (text.length > 12000) throw new Error('剪贴板文字过长，请分段复制。');
-    state.mode = 'translate';
-    state.translateDraft = text.trim();
-    publish();
-    return send({ mode: 'translate', direction: state.direction, text: text.trim() });
-  });
-  ipcMain.handle('ai:ask-about-translation', event => {
-    requirePanel(event);
-    if (state.busy) throw new Error('请先停止当前请求。');
-    if (!state.source && !state.output) throw new Error('当前没有可追问的译文。');
-    const contextText = `原文：\n${state.source}\n\n译文：\n${state.output}`;
-    state.mode = 'chat';
-    state.error = '';
-    state.messages = [
-      { role: 'user', content: contextText },
-      { role: 'assistant', content: '已载入上面的原文与译文，想让我解释哪部分语法、术语，还是帮你换一种更自然的表达？' },
-    ];
-    state.chatDraft = '';
-    state.focusSeq += 1;
-    publish();
+    const text = clipboard.readText().trim();
+    if (!text) throw new Error('剪贴板里还没有文字');
+    if (text.length > 12000) throw new Error('剪贴板文字过长，请分段复制');
+    return translateText(text);
   });
   ipcMain.handle('ai:copy', (event, text) => {
     requirePanel(event);
-    if (typeof text !== 'string' || text.length > 40000) throw new Error('内容格式错误。');
+    if (typeof text !== 'string' || text.length > 40000) throw new Error('内容格式错误');
     clipboard.writeText(text);
   });
   ipcMain.handle('ai:permission', async event => {
@@ -429,60 +474,41 @@ function createDesktopAI({ bounds, onActivity }) {
     if (process.platform !== 'darwin') return;
     systemPreferences.isTrustedAccessibilityClient(true);
     await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility');
+    startSelectionWatcher();
     publish();
-  });
-  ipcMain.handle('ai:test', async event => {
-    requirePanel(event);
-    if (state.busy) throw new Error('请先停止当前请求。');
-    await ready;
-    const id = ++generation;
-    controller = new AbortController();
-    const activeController = controller;
-    state.busy = true;
-    state.error = '';
-    publish();
-    try {
-      const key = await vault.getKey();
-      if (id !== generation) throw new Error('已停止生成。');
-      await requestCompletion({
-        key,
-        model: vault.status().model,
-        signal: activeController.signal,
-        request: { mode: 'chat', text: '请只回复 OK。' },
-      });
-      return { ok: true, message: '连接成功，可以开始翻译和问答。' };
-    } finally {
-      if (id === generation) {
-        state.busy = false;
-        controller = null;
-        publish();
-      }
-    }
   });
 
   translateShortcutRegistered = globalShortcut.register(TRANSLATE_SHORTCUT, () => {
-    translateSelection().catch(() => {
-      state.error = '无法读取所选文字，请复制后点击「粘贴并翻译」。';
-      open('translate');
-    });
+    translateSelection().catch(() => {});
   });
   chatShortcutRegistered = globalShortcut.register(CHAT_SHORTCUT, () => {
     toggleChat();
   });
 
+  if (autoSelectEnabled) {
+    startSelectionWatcher();
+  }
+
   return {
     open,
+    hide,
     translateSelection,
     menuItems: () => [
-      { label: '智能划词翻译', accelerator: TRANSLATE_SHORTCUT, registerAccelerator: false, click: () => translateSelection().catch(() => {}) },
-      { label: 'AI 快捷问答…', accelerator: CHAT_SHORTCUT, registerAccelerator: false, click: () => open('chat') },
+      { label: '划词翻译气泡', accelerator: TRANSLATE_SHORTCUT, registerAccelerator: false, click: () => translateSelection().catch(() => {}) },
+      { label: '气泡快捷问答', accelerator: CHAT_SHORTCUT, registerAccelerator: false, click: () => open('chat', { focus: true }) },
+      ...(process.platform === 'darwin'
+        ? [{ label: '鼠标划词自动翻译', type: 'checkbox', checked: autoSelectEnabled, click: item => setAutoSelect(item.checked) }]
+        : []),
       { type: 'separator' },
     ],
     reposition: () => {
-      if (panel && !panel.isDestroyed() && !customBounds) panel.setBounds(bounds());
+      if (panel && !panel.isDestroyed()) {
+        panel.setBounds(computeBounds(bubbleHeight));
+      }
     },
     dispose: () => {
-      cancel();
+      stopSelectionWatcher();
+      cancel(false);
       clearTimeout(publishHandle);
       globalShortcut.unregister(TRANSLATE_SHORTCUT);
       globalShortcut.unregister(CHAT_SHORTCUT);

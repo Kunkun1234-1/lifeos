@@ -59,6 +59,26 @@ function settingsBounds(pet, area, dimensions = { width: 380, height: 670 }) {
 }
 module.exports.settingsBounds = settingsBounds;
 
+// Anchor the compact speech bubble directly above the pet's head, keeping it inside the active display.
+function bubbleBounds(pet, area, width = 340, height = 140) {
+  const w = Math.min(width, area.width - 16);
+  const h = Math.min(Math.max(68, Math.round(height)), Math.min(420, area.height - 24));
+  // Pet's boy sits slightly left of center (~42% across the widget); anchor bubble centered over him.
+  const petCenterX = pet.x + Math.round(pet.width * 0.48);
+  const x = Math.round(Math.max(area.x + 8, Math.min(area.x + area.width - w - 8, petCenterX - w / 2)));
+  // Place directly above the pet's head (top ~12% of the transparent pet canvas is empty headroom).
+  const anchorBottom = pet.y + Math.round(pet.height * 0.14);
+  let y = anchorBottom - h;
+  let placement = 'above';
+  if (y < area.y + 8) {
+    // Near top of screen: float beside or below the pet instead of clipping off-screen.
+    y = Math.min(area.y + area.height - h - 8, pet.y + pet.height - 16);
+    placement = 'below';
+  }
+  return { x, y: Math.round(Math.max(area.y + 8, y)), width: w, height: h, placement };
+}
+module.exports.bubbleBounds = bubbleBounds;
+
 const DEFAULT_WEB_URL = 'http://localhost:3000';
 const PROD_WEB_URL = 'https://lifeos-topaz-chi.vercel.app';
 

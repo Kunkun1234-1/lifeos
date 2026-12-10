@@ -4,93 +4,63 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>LifeOS 翻译与问答</title>
+  <title>LifeOS 桌宠气泡</title>
   <link rel="stylesheet" href="assistant.css">
 </head>
 <body>
-  <main>
-    <header class="topbar">
-      <nav class="tabs" aria-label="助手模式">
-        <button id="translate-tab" type="button" data-mode="translate" aria-pressed="true">智能翻译</button>
-        <button id="chat-tab" type="button" data-mode="chat" aria-pressed="false">AI 问答</button>
-      </nav>
-      <div class="topbar-actions">
-        <button id="pin-toggle" type="button" class="icon-pill" aria-pressed="true" title="窗口置顶（切换悬浮置顶）">置顶</button>
-        <details id="connection">
-          <summary aria-label="AI 连接设置" title="连接与模型设置">
-            <span class="status-dot" id="connection-dot" data-ready="false"></span>
-            <span id="connection-status">设置</span>
-          </summary>
-          <form id="connection-form">
-            <label>DeepSeek API Key
-              <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 API Key，保存后加密存储" aria-label="DeepSeek API Key">
-            </label>
-            <label>模型
-              <select id="model">
-                <option value="deepseek-chat">DeepSeek Chat · 推荐（稳定快速）</option>
-                <option value="deepseek-reasoner">DeepSeek Reasoner · 深度推理</option>
-                <option value="deepseek-flash">DeepSeek Flash（兼容旧配置）</option>
-                <option value="deepseek-v4-pro">DeepSeek V4 Pro（兼容旧配置）</option>
-              </select>
-            </label>
-            <div class="connection-actions">
-              <button id="save-key" type="submit" class="primary">保存连接</button>
-              <button id="test-key" type="button">测试连接</button>
-              <button id="forget-key" type="button" class="quiet">移除密钥</button>
-            </div>
-            <p id="connection-message" role="status"></p>
-            <p class="privacy-note">密钥通过系统钥匙串加密保存在本机，仅主动发送的内容会提交给 DeepSeek。</p>
-          </form>
-        </details>
-      </div>
-    </header>
-
-    <div id="translate-bar" class="subbar">
-      <div class="dir-pills" role="group" aria-label="翻译方向">
-        <button type="button" data-dir="auto" aria-pressed="true">自动互译</button>
-        <button type="button" data-dir="en2zh" aria-pressed="false">英 → 中</button>
-        <button type="button" data-dir="zh2en" aria-pressed="false">中 → 英</button>
-      </div>
-      <button id="permission" type="button" class="warn-pill" hidden title="开启 macOS 辅助功能后可直接划词翻译">开启划词</button>
-    </div>
-
-    <div id="shortcut-status" class="notice-bar" hidden></div>
-
-    <section id="answers" aria-label="AI 回答">
-      <div id="empty">
-        <h2 id="empty-title">选中文字按 ⌘⌥T 即刻互译</h2>
-        <p id="empty-description">支持中英自动双向互译，也可直接一键翻译剪贴板。</p>
-        <div id="empty-actions" class="empty-actions"></div>
-      </div>
-
-      <div id="translation" hidden>
-        <div class="answer-heading">
-          <span id="translation-label">译文结果</span>
-          <div class="answer-actions">
-            <button id="copy-translation" type="button" class="mini-btn">复制译文</button>
-            <button id="ask-translation" type="button" class="mini-btn accent">继续追问 ↗</button>
-          </div>
+  <div id="bubble-wrap" class="bubble-wrap" data-placement="above">
+    <section id="bubble" class="bubble" aria-live="polite">
+      <!-- Minimal floating corner controls -->
+      <div class="bubble-bar">
+        <span id="bubble-tag" class="bubble-tag">译</span>
+        <div class="bubble-tools">
+          <button id="copy-btn" type="button" class="mini-icon" hidden title="复制内容">复制</button>
+          <button id="clear-btn" type="button" class="mini-icon" hidden title="清空对话">清空</button>
+          <button id="config-btn" type="button" class="mini-icon" title="密钥设置">⚙</button>
+          <button id="close-btn" type="button" class="mini-icon close" aria-label="关闭气泡" title="关闭 (Esc)">×</button>
         </div>
-        <div id="translation-text" class="prose"></div>
       </div>
 
-      <div id="chat-messages" hidden></div>
+      <!-- Inline compact key setup (only shown when unconfigured or toggled) -->
+      <form id="setup-form" class="setup-form" hidden>
+        <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 DeepSeek API Key (sk-...)" aria-label="DeepSeek API Key">
+        <div class="setup-row">
+          <select id="model" aria-label="模型">
+            <option value="deepseek-chat">deepseek-chat</option>
+            <option value="deepseek-reasoner">deepseek-reasoner</option>
+            <option value="deepseek-flash">deepseek-flash</option>
+            <option value="deepseek-v4-pro">deepseek-v4-pro</option>
+          </select>
+          <button id="save-key" type="submit" class="send-btn">保存</button>
+        </div>
+        <div id="setup-msg" class="tiny-msg"></div>
+      </form>
+
+      <!-- Translate speech bubble body -->
+      <div id="translate-view" class="bubble-body" hidden>
+        <div id="translate-output" class="prose"></div>
+        <div id="translate-actions" class="inline-actions" hidden>
+          <button id="paste-translate" type="button" class="pill-btn">翻译剪贴板</button>
+          <button id="perm-btn" type="button" class="pill-btn warn" hidden>开启划词权限</button>
+        </div>
+      </div>
+
+      <!-- Minimal Ask / Q&A speech bubble body -->
+      <div id="chat-view" class="bubble-body" hidden>
+        <div id="chat-answer-wrap" class="chat-answer-wrap" hidden>
+          <div id="chat-answer" class="prose"></div>
+        </div>
+        <form id="ask-form" class="ask-form">
+          <textarea id="prompt" rows="1" maxlength="12000" placeholder="问点什么…（Enter 发送）" spellcheck="false"></textarea>
+          <button id="cancel-btn" type="button" class="stop-btn" hidden>停</button>
+          <button id="send-btn" type="submit" class="send-btn" title="发送 (Enter)">↵</button>
+        </form>
+      </div>
+
+      <div id="error-line" class="error-line" hidden></div>
     </section>
-
-    <div id="status-line" role="status" aria-live="polite"></div>
-
-    <form id="composer">
-      <label id="input-label" for="prompt">待翻译原文</label>
-      <textarea id="prompt" rows="3" maxlength="12000" placeholder="输入或粘贴要翻译的文字（Enter 立即翻译，Shift+Enter 换行）" spellcheck="false"></textarea>
-      <div class="composer-tools">
-        <button id="paste" type="button" class="soft-btn">粘贴并翻译</button>
-        <button id="clear" type="button" class="quiet">清空</button>
-        <span id="count">0 / 12000</span>
-        <button id="cancel" type="button" class="danger-btn" hidden>停止生成</button>
-        <button id="submit" type="submit" class="primary">翻译 ↵</button>
-      </div>
-    </form>
-  </main>
+    <div class="bubble-tail" aria-hidden="true"></div>
+  </div>
   <script src="assistant.js"></script>
 </body>
 </html>
