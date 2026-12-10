@@ -37,6 +37,7 @@ import type {
   RewardItemDTO,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useThemeStore } from "@/stores/theme";
 import styles from "./page.module.css";
 
 /** Page ambience (ethereal pad). Videos keep their own embedded audio during pulls. */
@@ -171,23 +172,46 @@ export default function GachaPage() {
   const fourStarLeft = Math.max(0, (state?.fourStarPityAt ?? 10) - (state?.pullsSinceRare ?? 0));
   const fiveStarLeft = Math.max(0, (state?.hardPityAt ?? 90) - (state?.pullsSinceEpic ?? 0));
   const poolReady = state?.ready ?? false;
+  const hasWallpaper = useThemeStore(
+    (s) => s.hydrated && s.config.wallpaper.kind !== "none" && !!s.config.wallpaper.src,
+  );
 
   return (
-    <div className={`${styles.page} relative min-h-[calc(100vh-82px)] overflow-hidden bg-[#052a22] text-white`}>
-      <Image
-        src="/art-packs/legacy-lifeos/gacha/backgrounds/wish-banner-v2.png"
-        alt="雪境星海中的祈愿角色"
-        fill
-        priority
-        sizes="100vw"
-        className="object-cover object-[64%_center]"
-      />
-      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(5,13,23,.97)_0%,rgba(5,13,23,.82)_24%,rgba(5,13,23,.24)_56%,rgba(5,13,23,.08)_78%,rgba(5,13,23,.42)_100%)]" />
-      <div className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-[#052a22]/94 via-[#052a22]/34 to-transparent" />
+    <div
+      className={cn(
+        styles.page,
+        "relative min-h-[calc(100vh-82px)] overflow-hidden text-white",
+        hasWallpaper ? "bg-transparent" : "bg-[#052a22]",
+      )}
+    >
+      {!hasWallpaper ? (
+        <>
+          <Image
+            src="/art-packs/legacy-lifeos/gacha/backgrounds/wish-banner-v2.png"
+            alt="雪境星海中的祈愿角色"
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover object-[64%_center]"
+          />
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(5,13,23,.97)_0%,rgba(5,13,23,.82)_24%,rgba(5,13,23,.24)_56%,rgba(5,13,23,.08)_78%,rgba(5,13,23,.42)_100%)]" />
+          <div className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-[#052a22]/94 via-[#052a22]/34 to-transparent" />
+        </>
+      ) : (
+        <>
+          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(8,14,22,.56)_0%,rgba(8,14,22,.34)_36%,rgba(8,14,22,.08)_72%,rgba(8,14,22,.22)_100%)]" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-black/40 via-black/14 to-transparent" />
+        </>
+      )}
 
       <audio ref={audioRef} src={WISH_AUDIO_SRC} preload="auto" loop />
 
-      <header className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#052a22]/42 px-4 py-3 backdrop-blur-sm sm:px-7">
+      <header
+        className={cn(
+          "relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3 backdrop-blur-md sm:px-7",
+          hasWallpaper ? "bg-black/26" : "bg-[#052a22]/42",
+        )}
+      >
         <div className="flex items-center gap-3">
           <div className="grid h-9 w-9 place-items-center border border-[#e8c977]/45 text-[#ffe7a4]">
             <Sparkles size={18} />

@@ -660,18 +660,27 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('pet:menu', event => { if (trusted(event)) Menu.buildFromTemplate(trayMenuTemplate()).popup({ window: win }); });
     ipcMain.on('pet:drag', (event, phase, delta) => {
       if (!trustedPet(event)) return;
-      if (phase === 'start' && !drag) {
-        drag = { bounds: win.getBounds() };
-        ignoreMouse(false);
-        drag.interval = setTimeout(() => { drag = null; }, 30000);
-      } else if (phase === 'move' && drag && Number.isFinite(delta?.x) && Number.isFinite(delta?.y) && Math.abs(delta.x) < 20000 && Math.abs(delta.y) < 20000) {
-        win.setPosition(Math.round(drag.bounds.x + delta.x), Math.round(drag.bounds.y + delta.y));
-      } else if (phase === 'end' && drag) {
-        clearInterval(drag.interval);
-        drag = null;
-        win.setBounds(fitBounds(win.getBounds(), currentArea(), config.size));
-        persist();
-        placeSettings();
+      try {
+        if (phase === 'start' && !drag) {
+          drag = { bounds: win.getBounds() };
+          ignoreMouse(false);
+          drag.interval = setTimeout(() => { drag = null; }, 30000);
+        } else if (phase === 'move' && drag && Number.isFinite(delta?.x) && Number.isFinite(delta?.y) && Math.abs(delta.x) < 20000 && Math.abs(delta.y) < 20000) {
+          // Bitwise | 0 normalizes IEEE-754 -0 (at top/left edge y=0) into strict V8 Int32 for Electron setPosition.
+          const nextX = (Math.round(drag.bounds.x + delta.x) | 0);
+          const nextY = (Math.round(drag.bounds.y + delta.y) | 0);
+          if (Number.isInteger(nextX) && Number.isInteger(nextY)) {
+            win.setPosition(nextX, nextY);
+          }
+        } else if (phase === 'end' && drag) {
+          clearInterval(drag.interval);
+          drag = null;
+          win.setBounds(fitBounds(win.getBounds(), currentArea(), config.size));
+          persist();
+          placeSettings();
+        }
+      } catch (err) {
+        console.error('pet:drag error:', err?.message || err);
       }
     });
 
