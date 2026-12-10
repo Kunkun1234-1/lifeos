@@ -8,3 +8,7 @@ prisma/dev.db-journal
 
 # Native release artifacts are distributed separately from the web app.
 dist/desktop
+
+# Local art source archives (runtime 2D assets live in public/models/art2d)
+3D归档
+2D素材库

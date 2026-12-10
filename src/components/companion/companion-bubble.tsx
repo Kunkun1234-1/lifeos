@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useCompanionStore, formatMMSS, phaseDurationMs } from "@/stores/companion";
+import { useHome3DStore } from "@/stores/home-3d";
 import { CompanionSheet } from "./companion-sheet";
 import styles from "./companion.module.css";
 
@@ -22,6 +23,8 @@ export function CompanionBubble() {
   const setSheetOpen = useCompanionStore((s) => s.setSheetOpen);
   const dismissBanner = useCompanionStore((s) => s.dismissBanner);
   const updateConfig = useCompanionStore((s) => s.updateConfig);
+  const viewMode = useHome3DStore((s) => s.viewMode);
+  const viewModeHydrated = useHome3DStore((s) => s.viewModeHydrated);
 
   const [drag, setDrag] = useState<{ side: "left" | "right"; y: number } | null>(null);
   const dragRef = useRef<{ startY: number; startX: number; moved: boolean } | null>(null);
@@ -66,7 +69,8 @@ export function CompanionBubble() {
   const hidden =
     !hydrated ||
     !config.floating.enabled ||
-    STANDALONE_PREFIXES.some((r) => pathname.startsWith(r));
+    STANDALONE_PREFIXES.some((r) => pathname.startsWith(r)) ||
+    ((pathname === "/" || pathname.startsWith("/demo/home")) && viewModeHydrated && viewMode === "3d");
 
   if (hidden) {
     return (

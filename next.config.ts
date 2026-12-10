@@ -19,7 +19,7 @@ export const legacyArtRewrites = Object.entries(legacyArtUrls).map(
 
 const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
-    "/*": ["./dist/desktop/**/*", "./public/vditor/**/*"],
+    "/*": ["./dist/desktop/**/*", "./public/vditor/**/*", "./public/models/art2d/**/*"],
   },
   transpilePackages: ["@lifeos/contracts", "@lifeos/domain"],
   images: {

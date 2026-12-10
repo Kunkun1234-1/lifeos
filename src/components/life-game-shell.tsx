@@ -1,6 +1,9 @@
 "use client";
 
+import "@fontsource/fusion-pixel-12px-monospaced-sc";
+import "@fontsource/silkscreen";
 import {
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   useEffect,
@@ -36,7 +39,9 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import {
+  qk,
   type ResinSnapshot,
   useAssets,
   useResin,
@@ -51,6 +56,7 @@ import { useThemeSync } from "@/stores/theme";
 import { useCompanionSync, useCompanionStore } from "@/stores/companion";
 import { CompanionBubble } from "@/components/companion/companion-bubble";
 import { MusicPlayer } from "@/components/music-player";
+import { useHome3DStore } from "@/stores/home-3d";
 import styles from "./life-game-shell.module.css";
 import { DesktopPetLauncher } from "@/components/desktop-pet/desktop-pet-launcher";
 
@@ -74,7 +80,7 @@ const MOBILE_NAV_ITEMS = NAV_ITEMS.filter(({ href }) =>
 
 // Routes that render an iOS-style large title at the top of <main> on mobile.
 // Routes that keep their own mobile heading treatment — no shell large title.
-const NO_LARGE_TITLE_PREFIXES = ["/notes", "/gacha"];
+const NO_LARGE_TITLE_PREFIXES = ["/demo", "/notes", "/gacha"];
 
 // Detail routes: iOS-style back row replaces the avatar in the compact bar.
 const DETAIL_PARENTS: Record<string, { href: string; label: string }> = {
@@ -216,6 +222,12 @@ function splitMottoLines(motto: string): { first: string; rest: string | null } 
 
 export function LifeGameShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const viewMode = useHome3DStore((s) => s.viewMode);
+  const hydrateViewMode = useHome3DStore((s) => s.hydrateViewMode);
+
+  useEffect(() => {
+    hydrateViewMode();
+  }, [hydrateViewMode]);
 
   if (
     STANDALONE_ROUTES.some((route) => pathname.startsWith(route)) ||
@@ -224,7 +236,51 @@ export function LifeGameShell({ children }: { children: ReactNode }) {
     return <>{children}</>;
   }
 
+  const isHomesteadRoute = pathname === "/" || pathname.startsWith("/demo/home");
+  if (isHomesteadRoute && viewMode === "3d") {
+    return (
+      <div style={{ "--sidebar-width": "0px" } as CSSProperties}>
+        {children}
+        <MusicPlayer hideLauncher />
+      </div>
+    );
+  }
+
+  if (pathname.startsWith("/demo/home")) {
+    return <DemoAppShell pathname={pathname}>{children}</DemoAppShell>;
+  }
+
   return <LiveAppShell pathname={pathname}>{children}</LiveAppShell>;
+}
+
+function DemoAppShell({
+  children,
+  pathname,
+}: {
+  children: ReactNode;
+  pathname: string;
+}) {
+  const { data: user } = useQuery<UserSnapshot | undefined>({
+    queryKey: qk.user,
+    queryFn: async () => undefined,
+    enabled: false,
+  });
+  const { data: resin } = useQuery<ResinSnapshot | undefined>({
+    queryKey: qk.resin,
+    queryFn: async () => undefined,
+    enabled: false,
+  });
+
+  return (
+    <AppShellFrame
+      pathname={pathname}
+      user={user}
+      resin={resin}
+      onPersistMotto={() => {}}
+    >
+      {children}
+    </AppShellFrame>
+  );
 }
 
 function LiveAppShell({
@@ -271,8 +327,9 @@ function AppShellFrame({
   assets?: AssetsSnapshotDTO;
   onPersistMotto: (motto: string) => void;
 }) {
+  const setViewMode = useHome3DStore((s) => s.setViewMode);
   const routeMeta = ROUTE_META.find(({ prefix }) => pathname.startsWith(prefix));
-  const isOverview = pathname === "/";
+  const isOverview = pathname === "/" || pathname.startsWith("/demo/home");
   const avatarSrc = user?.avatarUrl || "/art-packs/legacy-lifeos/lifeos/profile_avatar.png";
   const livingPool = assets?.pools.find((pool) => pool.type === "living");
   const livingChip = (() => {
@@ -638,6 +695,18 @@ function AppShellFrame({
         </div>
 
         <div className={styles.topbarTrail}>
+          {isOverview ? (
+            <button
+              type="button"
+              data-testid="topbar-enter-3d-home"
+              onClick={() => setViewMode("3d")}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#2f754a]/25 bg-[#3c8d5b] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#2f754a] active:translate-y-[1px]"
+            >
+              <Home size={14} aria-hidden="true" className="shrink-0" />
+              <span>进入浮岛家园</span>
+            </button>
+          ) : null}
+
           <div className={styles.statusArea}>
             <div className={styles.statusCompact} role="group" data-testid="header-resin"
               aria-label={`体力 ${resin?.current ?? 0} / ${resin?.max ?? 100}`}

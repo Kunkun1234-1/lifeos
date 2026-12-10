@@ -1,0 +1,14 @@
+{
+  "floor": 5.60,
+  "ground": 2.52,
+  "west": -6.95,
+  "east": 3.66,
+  "back": -10.57,
+  "front": -1.15,
+  "stairStart": -6.42,
+  "stairEnd": -2.42,
+  "stairZ": -2.29,
+  "stairWidth": 1.40,
+  "knee": 2.48,
+  "crest": 6.47
+}
