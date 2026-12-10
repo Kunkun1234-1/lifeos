@@ -239,10 +239,9 @@ export function LifeGameShell({ children }: { children: ReactNode }) {
   const isHomesteadRoute = pathname === "/" || pathname.startsWith("/demo/home");
   if (isHomesteadRoute && viewMode === "3d") {
     return (
-      <div style={{ "--sidebar-width": "0px" } as CSSProperties}>
+      <HomesteadShellFrame>
         {children}
-        <MusicPlayer hideLauncher />
-      </div>
+      </HomesteadShellFrame>
     );
   }
 
@@ -251,6 +250,17 @@ export function LifeGameShell({ children }: { children: ReactNode }) {
   }
 
   return <LiveAppShell pathname={pathname}>{children}</LiveAppShell>;
+}
+
+function HomesteadShellFrame({ children }: { children: ReactNode }) {
+  useThemeSync();
+  return (
+    <div style={{ "--sidebar-width": "0px" } as CSSProperties}>
+      <ThemeBackdrop vivid />
+      <div style={{ position: "relative", zIndex: 1 }}>{children}</div>
+      <MusicPlayer hideLauncher />
+    </div>
+  );
 }
 
 function DemoAppShell({
@@ -561,7 +571,7 @@ function AppShellFrame({
       data-life-game-shell
       data-sidebar-collapsed={sidebarCollapsed ? "true" : "false"}
     >
-      {!isOverview ? <ThemeBackdrop /> : null}
+      <ThemeBackdrop />
       <aside className={styles.sidebar}>
         <Link href="/" className={styles.brand} aria-label="Game Life Home">
           <span className={styles.brandMark}>

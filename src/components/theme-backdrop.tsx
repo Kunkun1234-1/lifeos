@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useThemeStore } from "@/stores/theme";
 
-export function ThemeBackdrop() {
+export function ThemeBackdrop({ vivid = false }: { vivid?: boolean } = {}) {
   const wallpaper = useThemeStore((s) => s.config.wallpaper);
   const hydrated = useThemeStore((s) => s.hydrated);
   const [isMobileWidth, setIsMobileWidth] = useState(false);
@@ -92,8 +92,9 @@ export function ThemeBackdrop() {
         style={{
           position: "absolute",
           inset: 0,
-          background:
-            "color-mix(in srgb, var(--bg-page) calc(var(--wallpaper-wash, 0.3) * 100%), transparent)",
+          background: vivid
+            ? "color-mix(in srgb, var(--bg-page) calc(var(--wallpaper-wash, 0.3) * 28%), transparent)"
+            : "color-mix(in srgb, var(--bg-page) calc(var(--wallpaper-wash, 0.3) * 100%), transparent)",
         }}
       />
     </div>
