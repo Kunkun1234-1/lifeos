@@ -21,7 +21,7 @@
     "dev:api": "node scripts/run-api.mjs dev",
     "build": "prisma generate && node scripts/copy-vditor-assets.mjs && next build --turbopack",
     "build:api": "node scripts/run-api.mjs build",
-    "postinstall": "prisma generate",
+    "postinstall": "prisma generate && node -e \"const fs=require('fs'),cp=require('child_process');if(fs.existsSync('scripts/copy-vditor-assets.mjs'))cp.execFileSync(process.execPath,['scripts/copy-vditor-assets.mjs'],{stdio:'inherit'})\"",
     "start": "next start",
     "start:api": "node scripts/run-api.mjs start",
     "lint": "eslint",
