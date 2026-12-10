@@ -13,7 +13,10 @@ export const metadata: Metadata = {
   title: "LifeOS · 人生游戏",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "LifeOS", statusBarStyle: "black-translucent" },
-  icons: { apple: [{ url: "/pwa/icon-180.png", sizes: "180x180", type: "image/png" }] },
+  icons: {
+    icon: [{ url: "/pwa/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/pwa/icon-180.png", sizes: "180x180", type: "image/png" }],
+  },
   description:
     "Game Life — personal life management system (PARA + GTD + OKR + gamified).",
 };

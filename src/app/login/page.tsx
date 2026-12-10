@@ -1,6 +1,6 @@
+import Image from "next/image";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { PixelHeart } from "@/components/life-game-shell";
 import LoginPanel from "./login-panel";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -58,21 +58,25 @@ export default async function LoginPage({
       >
         <div className="flex flex-col items-center gap-3">
           <div
-            className="grid h-14 w-14 place-items-center rounded-2xl text-[var(--gold-bright)]"
-            style={{
-              background:
-                "linear-gradient(160deg, #0b4a3a, var(--bg-panel-ink))",
-              boxShadow: "var(--shadow-md)",
-            }}
+            className="h-14 w-14 overflow-hidden rounded-2xl"
+            style={{ boxShadow: "var(--shadow-md)" }}
           >
-            <PixelHeart />
+            <Image
+              src="/pwa/icon-192.png"
+              alt="Game Life"
+              width={56}
+              height={56}
+              className="h-full w-full object-cover"
+              priority
+              unoptimized
+            />
           </div>
           <div className="text-center">
             <div className="font-display text-[26px] font-extrabold leading-tight text-[var(--fg-strong)]">
               Game Life
             </div>
-            <div className="mt-1 text-xs font-semibold tracking-[0.2em] text-[var(--fg-subtle)]">
-              人生游戏
+            <div className="mt-1 text-xs font-semibold tracking-[0.26em] text-[var(--fg-subtle)]">
+              LIFE OS
             </div>
           </div>
         </div>
