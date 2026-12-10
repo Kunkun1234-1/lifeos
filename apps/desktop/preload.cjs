@@ -20,20 +20,16 @@ contextBridge.exposeInMainWorld('desktopPet', {
 
 contextBridge.exposeInMainWorld('petAI', {
   read: () => ipcRenderer.invoke('ai:read'),
+  resize: height => ipcRenderer.invoke('ai:resize', height),
   saveConnection: input => ipcRenderer.invoke('ai:save', input),
   forgetKey: () => ipcRenderer.invoke('ai:forget'),
   send: input => ipcRenderer.invoke('ai:send', input),
   cancel: () => ipcRenderer.invoke('ai:cancel'),
   hide: () => ipcRenderer.invoke('ai:hide'),
-  setPinned: pinned => ipcRenderer.invoke('ai:pin', pinned),
-  setDirection: dir => ipcRenderer.invoke('ai:direction', dir),
   clear: () => ipcRenderer.invoke('ai:clear'),
-  mode: (mode, draft) => ipcRenderer.invoke('ai:mode', mode, draft),
-  paste: () => ipcRenderer.invoke('ai:clipboard'),
+  mode: mode => ipcRenderer.invoke('ai:mode', mode),
   pasteAndTranslate: () => ipcRenderer.invoke('ai:paste-translate'),
-  askAboutTranslation: () => ipcRenderer.invoke('ai:ask-about-translation'),
   copy: text => ipcRenderer.invoke('ai:copy', text),
   permission: () => ipcRenderer.invoke('ai:permission'),
-  testConnection: () => ipcRenderer.invoke('ai:test'),
   onState: callback => { const handler = (_, value) => callback(value); ipcRenderer.on('ai:state', handler); return () => ipcRenderer.removeListener('ai:state', handler); },
 });
