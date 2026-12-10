@@ -1,14 +1,19 @@
 import { api } from "@/lib/fetcher";
 
-const MAX_UPLOAD_EDGE = 2048;
-const TARGET_IMAGE_BYTES = 3 * 1024 * 1024;
-const DIRECT_IMAGE_TYPES = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "image/gif",
-  "image/svg+xml",
-]);
+const MAX_UPLOAD_EDGE = 1600;
+const TARGET_IMAGE_BYTES = 900 * 1024;
+const HARD_IMAGE_BYTES = 2.5 * 1024 * 1024;
+
+async function materializeFile(file: File): Promise<File> {
+  try {
+    const buf = await file.arrayBuffer();
+    return new File([buf], file.name || "upload.jpg", {
+      type: file.type || "application/octet-stream",
+    });
+  } catch {
+    return file;
+  }
+}
 
 async function decodeImageFile(
   file: File,
@@ -41,15 +46,13 @@ async function decodeImageFile(
   }
 }
 
-async function prepareImageForUpload(file: File): Promise<File> {
+async function prepareImageForUpload(rawFile: File): Promise<File> {
+  // Copy picker file bytes into an in-memory File first so iOS WKWebView
+  // cannot invalidate the temporary sandbox file handle during async work.
+  const file = await materializeFile(rawFile);
   if (typeof document === "undefined") return file;
   const type = (file.type || "").toLowerCase();
-  // Keep vector SVG and small GIFs intact so animations/vectors are preserved.
-  if (type === "image/svg+xml" || (type === "image/gif" && file.size <= TARGET_IMAGE_BYTES)) {
-    return file;
-  }
-  const needsTranscode = !DIRECT_IMAGE_TYPES.has(type);
-  if (!needsTranscode && file.size <= 1.6 * 1024 * 1024) {
+  if (type === "image/svg+xml" || (type === "image/gif" && file.size <= HARD_IMAGE_BYTES)) {
     return file;
   }
 
@@ -57,7 +60,8 @@ async function prepareImageForUpload(file: File): Promise<File> {
   try {
     decoded = await decodeImageFile(file);
   } catch (e) {
-    if (!needsTranscode && file.size <= 3.9 * 1024 * 1024) return file;
+    const allowed = new Set(["image/png", "image/jpeg", "image/webp"]);
+    if (allowed.has(type) && file.size <= HARD_IMAGE_BYTES) return file;
     throw e;
   }
 
@@ -74,15 +78,20 @@ async function prepareImageForUpload(file: File): Promise<File> {
     if (!ctx) return file;
     ctx.drawImage(decoded.source, 0, 0, width, height);
 
-    const qualities = [0.86, 0.74, 0.62];
+    const qualities = [0.84, 0.72, 0.6];
+    let lastBlob: Blob | null = null;
     for (const q of qualities) {
       const blob = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob(resolve, "image/jpeg", q),
       );
-      if (blob && (blob.size <= TARGET_IMAGE_BYTES || q === qualities[qualities.length - 1])) {
-        const baseName = file.name.replace(/\.[^.]+$/, "") || "image";
-        return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
+      if (blob) {
+        lastBlob = blob;
+        if (blob.size <= TARGET_IMAGE_BYTES) break;
       }
+    }
+    if (lastBlob) {
+      const baseName = file.name.replace(/\.[^.]+$/, "") || "image";
+      return new File([lastBlob], `${baseName}.jpg`, { type: "image/jpeg" });
     }
     return file;
   } finally {
@@ -90,14 +99,44 @@ async function prepareImageForUpload(file: File): Promise<File> {
   }
 }
 
+function isTransientNetworkError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /load failed|failed to fetch|networkerror|network request failed/i.test(msg);
+}
+
+async function postUploadForm(file: File): Promise<{ url: string }> {
+  const attempt = () => {
+    const form = new FormData();
+    form.append("file", file, file.name || "image.jpg");
+    return api<{ url: string }>("/api/upload", {
+      method: "POST",
+      body: form,
+      backend: true,
+      cache: "no-store",
+    });
+  };
+  try {
+    return await attempt();
+  } catch (err) {
+    // iOS WKWebView frequently drops the idle HTTP/2 connection while the
+    // native Photos picker is open; a fresh retry establishes a clean socket.
+    if (isTransientNetworkError(err)) {
+      await new Promise((r) => setTimeout(r, 250));
+      try {
+        return await attempt();
+      } catch (retryErr) {
+        const sizeKb = Math.round(file.size / 1024);
+        const detail = retryErr instanceof Error ? retryErr.message : String(retryErr);
+        throw new Error(`上传请求失败 (${sizeKb} KB · ${file.type || "unknown"}): ${detail}`);
+      }
+    }
+    throw err;
+  }
+}
+
 export async function uploadImage(file: File): Promise<{ url: string }> {
   const ready = await prepareImageForUpload(file);
-  const form = new FormData();
-  form.append("file", ready);
-  return api<{ url: string }>("/api/upload", {
-    method: "POST",
-    body: form,
-  });
+  return postUploadForm(ready);
 }
 
 /** Video upload: Vercel Blob client token when configured, else the disk /api/upload route. */
@@ -119,10 +158,5 @@ export async function uploadVideo(file: File): Promise<{ url: string }> {
     return { url: blob.url };
   }
 
-  const form = new FormData();
-  form.append("file", file);
-  return api<{ url: string }>("/api/upload", {
-    method: "POST",
-    body: form,
-  });
+  return postUploadForm(await materializeFile(file));
 }

@@ -66,11 +66,20 @@ export function ThemeSettings() {
     }
   };
 
-  const uploadWallpaper = async (file: File, kind: "image" | "video") => {
+  const uploadWallpaper = async (rawFile: File, kind: "image" | "video") => {
     setError(null);
     setBusy("upload");
     try {
-      const auto = await paletteFromFile(file);
+      const buf = await rawFile.arrayBuffer();
+      const file = new File([buf], rawFile.name || (kind === "video" ? "wallpaper.mp4" : "wallpaper.jpg"), {
+        type: rawFile.type || (kind === "video" ? "video/mp4" : "image/jpeg"),
+      });
+      let auto: ThemeTokens | null = null;
+      try {
+        auto = await paletteFromFile(file);
+      } catch {
+        auto = null;
+      }
       let src: string;
       let poster: string | null = null;
       if (kind === "video") {
@@ -89,24 +98,31 @@ export function ThemeSettings() {
       }
       updateTheme({
         wallpaper: { kind, src, poster, presetId: null },
-        palette: { mode: "auto", auto },
+        ...(auto ? { palette: { mode: "auto", auto } } : {}),
       });
     } catch (e) {
       setError((e as Error).message || "上传失败");
     } finally {
+      if (imageInputRef.current) imageInputRef.current.value = "";
+      if (videoInputRef.current) videoInputRef.current.value = "";
       setBusy(null);
     }
   };
 
-  const uploadPortrait = async (file: File) => {
+  const uploadPortrait = async (rawFile: File) => {
     setError(null);
     setBusy("portrait");
     try {
+      const buf = await rawFile.arrayBuffer();
+      const file = new File([buf], rawFile.name || "portrait.jpg", {
+        type: rawFile.type || "image/jpeg",
+      });
       const { url } = await uploadImage(file);
       updateTheme({ portraitUrl: url });
     } catch (e) {
       setError((e as Error).message || "上传失败");
     } finally {
+      if (portraitInputRef.current) portraitInputRef.current.value = "";
       setBusy(null);
     }
   };
@@ -273,12 +289,11 @@ export function ThemeSettings() {
       <input
         ref={imageInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp"
+        accept="image/*"
         className={styles.fileInput}
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) void uploadWallpaper(f, "image");
-          e.target.value = "";
         }}
       />
       <input
@@ -289,7 +304,6 @@ export function ThemeSettings() {
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) void uploadWallpaper(f, "video");
-          e.target.value = "";
         }}
       />
 
@@ -434,12 +448,11 @@ export function ThemeSettings() {
       <input
         ref={portraitInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp"
+        accept="image/*"
         className={styles.fileInput}
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) void uploadPortrait(f);
-          e.target.value = "";
         }}
       />
       <div
