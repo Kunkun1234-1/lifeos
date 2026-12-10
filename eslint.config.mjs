@@ -19,6 +19,7 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "apps/api/dist/**",
+      "apps/mobile/ios/**",
       "next-env.d.ts",
       "**/next-env.d.ts",
     ],

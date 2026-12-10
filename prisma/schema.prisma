@@ -18,6 +18,8 @@ datasource db {
 model User {
   id            String    @id @default(cuid())
   email         String?   @unique
+  username      String?   @unique // lowercase, /^[a-z0-9_]{3,24}$/ — password accounts have no email
+  passwordHash  String? // pbkdf2_sha256$<iterations>$<b64url salt>$<b64url hash>
   emailVerified DateTime?
   image         String? // OAuth-provided avatar (separate from user-uploaded `avatarUrl`)
   name          String    @default("Player One")

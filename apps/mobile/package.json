@@ -1,0 +1,21 @@
+{
+  "name": "@lifeos/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LifeOS iOS app shell (Capacitor)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "sync": "cap sync ios",
+    "open": "cap open ios"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3"
+  }
+}
