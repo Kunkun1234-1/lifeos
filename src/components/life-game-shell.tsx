@@ -482,14 +482,21 @@ function AppShellFrame({
     >
       {!isOverview ? <ThemeBackdrop /> : null}
       <aside className={styles.sidebar}>
-        <Link href="/" className={styles.brand} aria-label="Game Life 首页">
+        <Link href="/" className={styles.brand} aria-label="Game Life Home">
           <span className={styles.brandMark}>
-            <PixelHeart />
+            <Image
+              src="/pwa/icon-192.png"
+              alt="Game Life"
+              width={44}
+              height={44}
+              className={styles.brandLogo}
+              priority
+              unoptimized
+            />
           </span>
           <span className={styles.brandTitle}>
             <strong>GAME LIFE</strong>
-            人生游戏
-            <span className={styles.brandSub}>LIFE GAME</span>
+            <span className={styles.brandSub}>LIFE OS</span>
           </span>
         </Link>
 
@@ -789,21 +796,5 @@ function AppShellFrame({
       <CompanionBubble />
       <MusicPlayer />
     </div>
-  );
-}
-
-export function PixelHeart() {
-  return (
-    <svg viewBox="0 0 48 48" width="39" height="39" aria-hidden>
-      <path
-        d="M8 12h6V8h8v4h4V8h8v4h6v6h4v8h-4v6h-6v4h-4v4h-4v4h-4v-4h-4v-4h-4v-4H8v-6H4v-8h4z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="3"
-        strokeLinejoin="miter"
-      />
-      <path d="M17 16h4v4h-4zm10 0h4v4h-4zm-7 9h8v4h-8z" fill="currentColor" />
-      <path d="M3 39h9l5-10 7 6 5-14 4 8h12" fill="none" stroke="var(--gold-bright)" strokeWidth="3" />
-    </svg>
   );
 }
