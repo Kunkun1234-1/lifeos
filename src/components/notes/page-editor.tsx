@@ -17,6 +17,7 @@ type PageEditorProps = {
   source?: boolean;
   showTitle?: boolean;
   outline?: boolean;
+  titlePlaceholder?: string;
   placeholder?: string;
   onTitleChange: (title: string) => void;
   onBodyChange: (body: string) => void;
@@ -76,6 +77,7 @@ export function PageEditor({
   source = false,
   showTitle = true,
   outline = true,
+  titlePlaceholder,
   placeholder,
   onTitleChange,
   onBodyChange,
@@ -248,7 +250,6 @@ export function PageEditor({
               notesRef.current
                 .filter(
                   (note) =>
-                    note.kind !== "folder" &&
                     note.id !== noteId &&
                     note.title.toLowerCase().includes(query.toLowerCase()),
                 )
@@ -1004,7 +1005,7 @@ export function PageEditor({
           className={styles.titleInput}
           value={title}
           disabled={disabled || reading}
-          placeholder="未命名页面"
+          placeholder={titlePlaceholder ?? "未命名页面"}
           onChange={(event) => onTitleChange(event.target.value)}
         />
       </div>

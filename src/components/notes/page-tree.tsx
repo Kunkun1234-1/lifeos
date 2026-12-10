@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { createPortal } from "react-dom";
 import {
   Archive,
   ChevronRight,
@@ -107,7 +108,53 @@ function TreeNode({
 }) {
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(node.title);
-  const rename = () => { setName(node.title); setRenaming(true); };
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuPanelRef = useRef<HTMLDivElement>(null);
+  const rename = () => {
+    setMenuOpen(false);
+    setName(node.title);
+    setRenaming(true);
+  };
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (menuRef.current?.contains(target) || menuPanelRef.current?.contains(target)) return;
+      setMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    const onScrollOrResize = () => setMenuOpen(false);
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("scroll", onScrollOrResize, true);
+    window.addEventListener("resize", onScrollOrResize);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("scroll", onScrollOrResize, true);
+      window.removeEventListener("resize", onScrollOrResize);
+    };
+  }, [menuOpen]);
+
+  const toggleMenu = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (menuOpen) {
+      setMenuOpen(false);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const menuHeight = 196;
+    const menuWidth = 180;
+    const top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - menuHeight));
+    const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8));
+    setMenuPos({ top, left });
+    setMenuOpen(true);
+  };
   const hasChildren = (node.children?.length ?? 0) > 0 || node.childCount > 0;
   const isOpen = expanded.has(node.id);
   const active = selectedId === node.id;
@@ -206,7 +253,18 @@ function TreeNode({
               labels[Math.max(0, Math.min(labels.length - 1, next))]?.focus();
             }
           }}
-          onClick={() => { if (isFolder) onToggle(node.id); else onSelect(node.id); }}
+          onClick={() => {
+            if (isFolder) {
+              if (active && hasChildren) {
+                onToggle(node.id);
+              } else {
+                if (hasChildren && !isOpen) onToggle(node.id);
+                onSelect(node.id);
+              }
+            } else {
+              onSelect(node.id);
+            }
+          }}
         >
           <span className={styles.treeIcon}>
             {hasCustomIcon ? (
@@ -223,21 +281,83 @@ function TreeNode({
           </span>
         </button>}
         {dropInside ? <span className={styles.treeDropHint}>移入</span> : null}
-        <details className={styles.treeMenu} onToggle={(event) => {
-          if (!event.currentTarget.open) return;
-          const rect = event.currentTarget.getBoundingClientRect();
-          const menu = event.currentTarget.querySelector<HTMLElement>("div");
-          if (menu) { menu.style.top = `${Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 210))}px`; menu.style.left = `${Math.max(8, Math.min(rect.right - 180, window.innerWidth - 188))}px`; }
-        }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) event.currentTarget.open = false; }} onKeyDown={(event) => { if (event.key === "Escape") event.currentTarget.open = false; }}>
-          <summary aria-label={`${node.title} 的操作`} title="更多操作"><MoreHorizontal size={15} /></summary>
-          <div onClick={(event) => { const details = event.currentTarget.parentElement as HTMLDetailsElement; details.open = false; }}>
-            <button type="button" disabled={deleting} onClick={rename}><Pencil size={13} />重命名 <small>F2</small></button>
-            {isFolder && <button type="button" onClick={() => onSelect(node.id)}><FileText size={13} />编辑文件夹说明</button>}
-            <button type="button" disabled={deleting} onClick={() => onCreateChild(node.id)}><FilePlus size={13} />新建子页面</button>
-            <button type="button" disabled={deleting} onClick={() => onCreateFolderChild(node.id)}><FolderPlus size={13} />新建子文件夹</button>
-            <button type="button" disabled={deleting} onClick={() => onDelete(node.id)}><Trash2 size={13} />移入垃圾桶</button>
-          </div>
-        </details>
+        <button
+          type="button"
+          className={`${styles.treeAddChild} ${styles.treeDelete}`}
+          title="移入垃圾桶"
+          aria-label={`将 ${node.title || defaultTitle} 移入垃圾桶`}
+          disabled={deleting}
+          onClick={(event) => {
+            event.stopPropagation();
+            setMenuOpen(false);
+            onDelete(node.id);
+          }}
+        >
+          <Trash2 size={13} />
+        </button>
+        <div ref={menuRef} className={styles.treeMenu} data-open={menuOpen ? "true" : undefined}>
+          <button
+            type="button"
+            className={styles.treeMenuTrigger}
+            aria-label={`${node.title || defaultTitle} 的操作`}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            title="更多操作"
+            onClick={toggleMenu}
+          >
+            <MoreHorizontal size={15} />
+          </button>
+          {menuOpen && menuPos && typeof document !== "undefined"
+            ? createPortal(
+                <div
+                  ref={menuPanelRef}
+                  role="menu"
+                  className={styles.treeMenuPanel}
+                  style={{ top: menuPos.top, left: menuPos.left }}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <button type="button" role="menuitem" disabled={deleting} onClick={rename}>
+                    <Pencil size={13} />重命名 <small>F2</small>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={deleting}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onCreateChild(node.id);
+                    }}
+                  >
+                    <FilePlus size={13} />新建子页面
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={deleting}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onCreateFolderChild(node.id);
+                    }}
+                  >
+                    <FolderPlus size={13} />新建子文件夹
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={styles.treeMenuDanger}
+                    disabled={deleting}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onDelete(node.id);
+                    }}
+                  >
+                    <Trash2 size={13} />移入垃圾桶
+                  </button>
+                </div>,
+                document.body,
+              )
+            : null}
+        </div>
       </div>
       {isOpen &&
         (node.children ?? []).map((child) => (

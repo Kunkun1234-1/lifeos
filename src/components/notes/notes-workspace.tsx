@@ -136,7 +136,7 @@ function EditorPaneHeader({
         {breadcrumbs.map((item, index) => (
           <span key={item.id}>
             {index > 0 ? <i>/</i> : null}
-            <button type="button" onClick={() => onSelect(item.id)}>{item.title || "未命名页面"}</button>
+            <button type="button" onClick={() => onSelect(item.id)}>{item.title || (item.kind === "folder" ? "未命名文件夹" : "未命名页面")}</button>
           </span>
         ))}
       </div>
@@ -347,8 +347,8 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
     if (!target || deleteNote.isPending || (!id && showTrash) || transitioningRef.current) return;
     const descendants = countNoteDescendants(flatNodes, target.id);
     const message =
-      descendants > 0 || target.kind === "folder"
-        ? `将「${target.title}」及其子页面移入垃圾桶？之后可以从垃圾桶恢复。`
+      descendants > 0
+        ? `将「${target.title}」及其 ${descendants} 个子项移入垃圾桶？之后可以从垃圾桶恢复。`
         : `将「${target.title}」移入垃圾桶？之后可以从垃圾桶恢复。`;
     if (!window.confirm(message)) return;
     transitioningRef.current = true;
@@ -462,10 +462,18 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
 
   const quickActions = useMemo<CommandAction[]>(() => {
     const recent = recentTabs;
-    return [...flatNodes].filter((node) => node.kind !== "folder").sort((a, b) => {
+    return [...flatNodes].sort((a, b) => {
       const rank = (id: string) => recent.includes(id) ? recent.indexOf(id) : recent.length;
       return rank(a.id) - rank(b.id) || b.updatedAt.localeCompare(a.updatedAt);
-    }).map((node) => ({ id: node.id, label: node.title, detail: buildBreadcrumbs(flatNodes, node.id).slice(0, -1).map((item) => item.title).join(" / ") || "知识库", run: () => void selectPage(node.id) }));
+    }).map((node) => {
+      const path = buildBreadcrumbs(flatNodes, node.id).slice(0, -1).map((item) => item.title).join(" / ") || "知识库";
+      return {
+        id: node.id,
+        label: node.title || (node.kind === "folder" ? "未命名文件夹" : "未命名页面"),
+        detail: node.kind === "folder" ? `${path} · 文件夹` : path,
+        run: () => void selectPage(node.id),
+      };
+    });
   }, [flatNodes, recentTabs, selectPage]);
 
   const commands = useMemo<CommandAction[]>(
@@ -662,6 +670,8 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
                   onReady={onEditorReady}
                   title={draft.title}
                   body={draft.body}
+                  titlePlaceholder={draft.kind === "folder" ? "未命名文件夹" : "未命名页面"}
+                  placeholder={draft.kind === "folder" ? "输入文件夹说明或笔记内容，[[ 链接其他页面" : undefined}
                   reading={reading}
                   disabled={draft.archived || transitioning}
                   onTitleChange={(title) => patchDraft({ title })}
