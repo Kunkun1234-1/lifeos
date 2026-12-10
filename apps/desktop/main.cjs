@@ -168,9 +168,28 @@ function ignoreMouse(value) {
   if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(value && config.clickThrough && !drag, { forward: true });
 }
 
+function applyPetWindowFlags() {
+  if (!win || win.isDestroyed()) return;
+  if (process.platform === 'darwin') {
+    win.setAlwaysOnTop(config.alwaysOnTop, config.alwaysOnTop ? 'floating' : 'normal');
+    win.setVisibleOnAllWorkspaces(config.allWorkspaces, {
+      visibleOnFullScreen: config.allWorkspaces,
+      skipTransformProcessType: true,
+    });
+  } else {
+    win.setAlwaysOnTop(config.alwaysOnTop, 'floating');
+    win.setVisibleOnAllWorkspaces(config.allWorkspaces, { visibleOnFullScreen: config.allWorkspaces });
+  }
+}
+
 function showPet() {
   if (!win || win.isDestroyed()) return;
-  win.show();
+  applyPetWindowFlags();
+  if (process.platform === 'darwin' && typeof win.showInactive === 'function') {
+    win.showInactive();
+  } else {
+    win.show();
+  }
   ignoreMouse(false);
   refreshMenus();
 }
@@ -213,8 +232,7 @@ function applyConfig(patch, notify = true) {
   }
   config = next;
   if (win && !win.isDestroyed()) {
-    win.setAlwaysOnTop(config.alwaysOnTop, 'floating');
-    win.setVisibleOnAllWorkspaces(config.allWorkspaces, { visibleOnFullScreen: true });
+    applyPetWindowFlags();
     if (next.size !== previous.size) {
       win.setBounds(fitBounds(win.getBounds(), currentArea(), config.size));
       placeSettings();
@@ -534,6 +552,7 @@ if (!app.requestSingleInstanceLock()) {
     win = new BrowserWindow({
       ...bounds,
       title: 'LifeOS 桌宠',
+      type: process.platform === 'darwin' ? 'panel' : undefined,
       frame: false,
       transparent: true,
       backgroundColor: '#00000000',
@@ -554,7 +573,7 @@ if (!app.requestSingleInstanceLock()) {
         devTools: !app.isPackaged,
       },
     });
-    win.setVisibleOnAllWorkspaces(config.allWorkspaces, { visibleOnFullScreen: true });
+    applyPetWindowFlags();
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('will-navigate', event => event.preventDefault());
     win.webContents.session.setPermissionRequestHandler((_, __, callback) => callback(false));
