@@ -135,11 +135,13 @@ function openSettings() {
   settingsWin = new BrowserWindow({
     ...settingsBounds(win.getBounds(), currentArea()),
     title: 'LifeOS 陪伴设置',
+    type: process.platform === 'darwin' ? 'panel' : undefined,
     backgroundColor: '#fff5e6',
     resizable: false,
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
+    alwaysOnTop: true,
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
@@ -150,6 +152,10 @@ function openSettings() {
       devTools: !app.isPackaged,
     },
   });
+  if (process.platform === 'darwin') {
+    settingsWin.setAlwaysOnTop(true, 'screen-saver', 2);
+    settingsWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  }
   settingsWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   settingsWin.webContents.on('will-navigate', event => event.preventDefault());
   settingsWin.once('ready-to-show', () => { settingsWin.show(); settingsWin.focus(); });
@@ -172,13 +178,14 @@ function ignoreMouse(value) {
 function applyPetWindowFlags() {
   if (!win || win.isDestroyed()) return;
   if (process.platform === 'darwin') {
-    win.setAlwaysOnTop(config.alwaysOnTop, config.alwaysOnTop ? 'floating' : 'normal');
+    // Use screen-saver level + true FullScreenAuxiliary (without skipTransformProcessType)
+    // so macOS WindowServer displays the floating pet across EVERY desktop & native fullscreen Space.
+    win.setAlwaysOnTop(config.alwaysOnTop, config.alwaysOnTop ? 'screen-saver' : 'normal', 1);
     win.setVisibleOnAllWorkspaces(config.allWorkspaces, {
       visibleOnFullScreen: config.allWorkspaces,
-      skipTransformProcessType: true,
     });
   } else {
-    win.setAlwaysOnTop(config.alwaysOnTop, 'floating');
+    win.setAlwaysOnTop(config.alwaysOnTop, 'screen-saver');
     win.setVisibleOnAllWorkspaces(config.allWorkspaces, { visibleOnFullScreen: config.allWorkspaces });
   }
 }
@@ -191,6 +198,7 @@ function showPet() {
   } else {
     win.show();
   }
+  if (config.alwaysOnTop && typeof win.moveTop === 'function') win.moveTop();
   ignoreMouse(false);
   refreshMenus();
 }
