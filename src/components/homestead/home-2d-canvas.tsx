@@ -833,14 +833,56 @@ function ExteriorScene2D({
     triggerBoyReaction("happy", 3.0);
   }, [triggerPetShiba, triggerBoyReaction]);
 
-  // Click-to-walk on exterior island
-  const onDown = useCallback(
-    (e: PointerEvent) => {
-      if (e.button !== 0) return;
-      const canvas = (e.target as HTMLElement).closest("canvas");
+  // Tap/click-to-walk on exterior island (ignores multi-touch pinch & drag gestures)
+  const tapStateRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    cancelled: boolean;
+  } | null>(null);
+  const activePointersRef = useRef<Set<number>>(new Set());
+  const lastMultiTouchAtRef = useRef(0);
+
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      const canvas = (e.target as HTMLElement | null)?.closest("canvas");
+      if (!canvas) return;
+      activePointersRef.current.add(e.pointerId);
+      if (activePointersRef.current.size >= 2) {
+        lastMultiTouchAtRef.current = performance.now();
+        if (tapStateRef.current) tapStateRef.current.cancelled = true;
+        return;
+      }
+      tapStateRef.current = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        cancelled: false,
+      };
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const tap = tapStateRef.current;
+      if (!tap || tap.pointerId !== e.pointerId || tap.cancelled) return;
+      if (Math.hypot(e.clientX - tap.startX, e.clientY - tap.startY) > 12) {
+        tap.cancelled = true;
+      }
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      activePointersRef.current.delete(e.pointerId);
+      const tap = tapStateRef.current;
+      if (!tap || tap.pointerId !== e.pointerId) return;
+      tapStateRef.current = null;
+      if (tap.cancelled || activePointersRef.current.size > 0) return;
+      if (performance.now() - lastMultiTouchAtRef.current < 280) return;
+
+      const canvas = (e.target as HTMLElement | null)?.closest("canvas");
       if (!canvas) return;
       const store = useHome3DStore.getState();
       if (store.buildMode) return;
+
       const rect = canvas.getBoundingClientRect();
       const ndc = new THREE.Vector2(
         ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -856,15 +898,28 @@ function ExteriorScene2D({
         if (store.activeZone) closeZone();
         queueWalk(hit);
         markMoved();
+        window.dispatchEvent(new CustomEvent("homestead:reset-exterior-pan"));
       }
-    },
-    [camera, world, character, closeZone, queueWalk, markMoved],
-  );
+    };
 
-  useEffect(() => {
-    window.addEventListener("pointerdown", onDown);
-    return () => window.removeEventListener("pointerdown", onDown);
-  }, [onDown]);
+    const onPointerCancel = (e: PointerEvent) => {
+      activePointersRef.current.delete(e.pointerId);
+      if (tapStateRef.current?.pointerId === e.pointerId) {
+        tapStateRef.current = null;
+      }
+    };
+
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerCancel);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerCancel);
+    };
+  }, [camera, world, character, closeZone, queueWalk, markMoved]);
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
@@ -916,7 +971,11 @@ function ExteriorScene2D({
 
     const px = st.position.x;
     const pz = st.position.z;
-    const running = k.has("ShiftLeft") || k.has("ShiftRight");
+    const finalTarget = waypoints.current[waypoints.current.length - 1] ?? target.current;
+    const distToFinal = finalTarget
+      ? Math.hypot(finalTarget.x - st.position.x, finalTarget.z - st.position.z)
+      : 0;
+    const running = k.has("ShiftLeft") || k.has("ShiftRight") || distToFinal > 2.6;
     world.physics.stepCharacter(
       st,
       mx,
@@ -1148,8 +1207,10 @@ function ExteriorIsoRig({
   world: LoadedWorld;
   boyPosRef: React.MutableRefObject<THREE.Vector3>;
 }) {
-  const { camera, size } = useThree();
-  const ppm = useRef(56);
+  const { camera, size, gl } = useThree();
+  const isNarrow = size.width < 640;
+  const defaultFollowPpm = isNarrow ? 44 : 56;
+  const ppm = useRef(defaultFollowPpm);
   const cam = camera as THREE.OrthographicCamera;
   const islandSubView = useHome3DStore((s) => s.islandSubView);
   const cameraMode = useHome3DStore((s) => s.cameraMode);
@@ -1158,6 +1219,8 @@ function ExteriorIsoRig({
     new URLSearchParams(window.location.search).get("view") === "overview";
   const overview = forceOverview || cameraMode !== "island" || islandSubView === "ortho";
   const target = useRef(boyPosRef.current.clone());
+  const panOffset = useRef({ sx: 0, sy: 0 });
+  const isPinching = useRef(false);
   const ext = world.extent;
   const center = world.extentCenter;
 
@@ -1172,38 +1235,128 @@ function ExteriorIsoRig({
   }, [cam, size]);
 
   const fit = Math.min(size.width / (ext[1] - ext[0]), size.height / (ext[3] - ext[2])) * 0.96;
-  const maxPpm = PX_PER_M_TERRAIN * 1.25;
-  const minPpm = Math.min(fit, 20);
-  const userPpm = useRef(56);
+  const maxPpm = PX_PER_M_TERRAIN * 1.35;
+  const minPpm = Math.min(fit * 0.85, 18);
+  const userPpm = useRef(defaultFollowPpm);
+
+  // Sync baseline zoom and clear pan offset whenever user switches between Follow and Overview
+  useEffect(() => {
+    userPpm.current = overview ? Math.min(fit, maxPpm) : defaultFollowPpm;
+    panOffset.current = { sx: 0, sy: 0 };
+  }, [overview, fit, maxPpm, defaultFollowPpm]);
+
+  useEffect(() => {
+    const onResetPan = () => {
+      panOffset.current = { sx: 0, sy: 0 };
+    };
+    window.addEventListener("homestead:reset-exterior-pan", onResetPan);
+    return () => window.removeEventListener("homestead:reset-exterior-pan", onResetPan);
+  }, []);
 
   useFrame((_, dt) => {
-    if (!overview) target.current.lerp(boyPosRef.current, 1 - Math.exp(-5 * dt));
-    else target.current.lerp(center, 1 - Math.exp(-3 * dt));
+    const baseTarget = overview ? center : boyPosRef.current;
+    const desired = baseTarget
+      .clone()
+      .addScaledVector(screenRight, panOffset.current.sx)
+      .addScaledVector(screenUp, panOffset.current.sy);
+
+    const followRate = isPinching.current ? 18 : overview ? 4 : 5;
+    target.current.lerp(desired, 1 - Math.exp(-followRate * dt));
 
     const v = new THREE.Vector3().subVectors(target.current, center);
     const sx = THREE.MathUtils.clamp(v.dot(screenRight), ext[0], ext[1]);
     const sy = THREE.MathUtils.clamp(v.dot(screenUp), ext[2], ext[3]);
     target.current.copy(center).addScaledVector(screenRight, sx).addScaledVector(screenUp, sy);
-    const goal = overview ? Math.min(fit, maxPpm) : userPpm.current;
-    ppm.current = THREE.MathUtils.damp(ppm.current, goal, 3.5, dt);
+
+    const zoomRate = isPinching.current ? 20 : 5;
+    ppm.current = THREE.MathUtils.damp(ppm.current, userPpm.current, zoomRate, dt);
     cam.zoom = ppm.current;
     cam.position.copy(target.current).addScaledVector(cameraDir, 300);
     cam.lookAt(target.current);
     cam.updateProjectionMatrix();
   });
 
+  // Mouse wheel zoom + two-finger touch pinch-to-zoom & pan
   useEffect(() => {
+    const dom = gl.domElement;
+
     const onWheel = (e: WheelEvent) => {
-      if (overview) return;
+      const targetEl = e.target as HTMLElement | null;
+      if (targetEl && !targetEl.closest("canvas")) return;
       userPpm.current = THREE.MathUtils.clamp(
         userPpm.current * (e.deltaY > 0 ? 0.92 : 1.09),
         minPpm,
         maxPpm,
       );
     };
+
+    let pinchStartDist = 0;
+    let pinchStartPpm = userPpm.current;
+    let lastMidX = 0;
+    let lastMidY = 0;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        pinchStartDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
+        pinchStartPpm = userPpm.current;
+        lastMidX = (t0.clientX + t1.clientX) / 2;
+        lastMidY = (t0.clientY + t1.clientY) / 2;
+        isPinching.current = true;
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+        if (pinchStartDist > 0 && dist > 0) {
+          userPpm.current = THREE.MathUtils.clamp(
+            pinchStartPpm * (dist / pinchStartDist),
+            minPpm,
+            maxPpm,
+          );
+        }
+        const midX = (t0.clientX + t1.clientX) / 2;
+        const midY = (t0.clientY + t1.clientY) / 2;
+        const dx = midX - lastMidX;
+        const dy = midY - lastMidY;
+        lastMidX = midX;
+        lastMidY = midY;
+        const curZoom = Math.max(12, ppm.current);
+        const maxPanX = (ext[1] - ext[0]) * 0.55;
+        const maxPanY = (ext[3] - ext[2]) * 0.55;
+        panOffset.current = {
+          sx: THREE.MathUtils.clamp(panOffset.current.sx - dx / curZoom, -maxPanX, maxPanX),
+          sy: THREE.MathUtils.clamp(panOffset.current.sy + dy / curZoom, -maxPanY, maxPanY),
+        };
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        isPinching.current = false;
+        pinchStartDist = 0;
+      }
+    };
+
     window.addEventListener("wheel", onWheel, { passive: true });
-    return () => window.removeEventListener("wheel", onWheel);
-  }, [overview, minPpm, maxPpm]);
+    dom.addEventListener("touchstart", onTouchStart, { passive: false });
+    dom.addEventListener("touchmove", onTouchMove, { passive: false });
+    dom.addEventListener("touchend", onTouchEnd);
+    dom.addEventListener("touchcancel", onTouchEnd);
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+      dom.removeEventListener("touchstart", onTouchStart);
+      dom.removeEventListener("touchmove", onTouchMove);
+      dom.removeEventListener("touchend", onTouchEnd);
+      dom.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, [gl.domElement, minPpm, maxPpm, ext]);
 
   return null;
 }

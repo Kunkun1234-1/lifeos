@@ -17,7 +17,7 @@ import {
   WORLD_MIN_X,
   WORLD_MIN_Z,
 } from "@lifeos/domain";
-import { cameraDir, depthOf } from "./iso";
+import { cameraDir, depthOf, screenRight, screenUp } from "./iso";
 import {
   GLOWING_ITEM_KEYS,
   ITEM_KEY_TO_SPRITE,
@@ -430,6 +430,10 @@ export function Interior2DStage({
   const [dragState, setDragState] = useState<ActiveDragState | null>(null);
   const dragRef = useRef<ActiveDragState | null>(null);
   const zoomMulRef = useRef(1);
+  const panOffsetRef = useRef({ sx: 0, sy: 0 });
+  const isPinchingRef = useRef(false);
+  const lastPinchEndRef = useRef(0);
+  const [cameraVersion, setCameraVersion] = useState(0);
 
   const indoorPos = useRef(new THREE.Vector3(0, 0, 2.2));
   const walkTarget = useRef<THREE.Vector3 | null>(null);
@@ -476,7 +480,7 @@ export function Interior2DStage({
     [camera, gl.domElement],
   );
 
-  // Camera framing: roomy & crisp, lifted gently when bottom build panel is open, with wheel zoom
+  // Camera framing: roomy & crisp, lifted gently when bottom build panel is open, with wheel + pinch zoom & pan
   const updateCamera = useCallback(() => {
     const cam = camera as THREE.OrthographicCamera;
     cam.near = 0.1;
@@ -489,27 +493,111 @@ export function Interior2DStage({
     const roomSpanH = buildMode ? 21.5 : 17.2;
     const baseZoom = Math.min(size.width / roomSpanW, size.height / roomSpanH) * 0.94;
     cam.zoom = baseZoom * zoomMulRef.current;
+
+    const panLimit = Math.max(0, (zoomMulRef.current - 0.85) * 6.5);
+    panOffsetRef.current = {
+      sx: clamp(panOffsetRef.current.sx, -panLimit, panLimit),
+      sy: clamp(panOffsetRef.current.sy, -panLimit, panLimit),
+    };
+
     // Shift camera target slightly down when build panel is open so room floats cleanly above panel
-    const center = new THREE.Vector3(0, buildMode ? -0.35 : 1.75, 0);
+    const center = new THREE.Vector3(0, buildMode ? -0.35 : 1.75, 0)
+      .addScaledVector(screenRight, panOffsetRef.current.sx)
+      .addScaledVector(screenUp, panOffsetRef.current.sy);
     cam.position.copy(center).addScaledVector(cameraDir, 260);
     cam.lookAt(center);
     cam.updateProjectionMatrix();
   }, [camera, size, buildMode]);
 
   useEffect(() => {
+    // Re-center gently when switching floors or toggling build mode
+    panOffsetRef.current = { sx: 0, sy: 0 };
     updateCamera();
-  }, [updateCamera]);
+  }, [updateCamera, isLoft]);
 
   useEffect(() => {
+    const dom = gl.domElement;
+
     const onWheel = (e: WheelEvent) => {
       const targetEl = e.target as HTMLElement | null;
       if (targetEl && !targetEl.closest("canvas")) return;
-      zoomMulRef.current = clamp(zoomMulRef.current * (e.deltaY > 0 ? 0.94 : 1.07), 0.72, 1.85);
+      zoomMulRef.current = clamp(zoomMulRef.current * (e.deltaY > 0 ? 0.94 : 1.07), 0.72, 2.2);
       updateCamera();
+      setCameraVersion((v) => v + 1);
     };
+
+    let pinchStartDist = 0;
+    let pinchStartZoom = zoomMulRef.current;
+    let lastMidX = 0;
+    let lastMidY = 0;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+        isPinchingRef.current = true;
+        // Abort any single-finger furniture drag when user starts pinching to zoom
+        if (dragRef.current) {
+          dragRef.current = null;
+          setDragState(null);
+          setDraggingPlacement(false);
+          document.body.style.cursor = "auto";
+        }
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        pinchStartDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
+        pinchStartZoom = zoomMulRef.current;
+        lastMidX = (t0.clientX + t1.clientX) / 2;
+        lastMidY = (t0.clientY + t1.clientY) / 2;
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+        if (pinchStartDist > 0 && dist > 0) {
+          zoomMulRef.current = clamp(pinchStartZoom * (dist / pinchStartDist), 0.72, 2.2);
+        }
+        const midX = (t0.clientX + t1.clientX) / 2;
+        const midY = (t0.clientY + t1.clientY) / 2;
+        const dx = midX - lastMidX;
+        const dy = midY - lastMidY;
+        lastMidX = midX;
+        lastMidY = midY;
+        const cam = camera as THREE.OrthographicCamera;
+        const curZoom = Math.max(12, cam.zoom || 40);
+        panOffsetRef.current = {
+          sx: panOffsetRef.current.sx - dx / curZoom,
+          sy: panOffsetRef.current.sy + dy / curZoom,
+        };
+        updateCamera();
+        setCameraVersion((v) => v + 1);
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2 && isPinchingRef.current) {
+        isPinchingRef.current = false;
+        lastPinchEndRef.current = performance.now();
+        pinchStartDist = 0;
+      }
+    };
+
     window.addEventListener("wheel", onWheel, { passive: true });
-    return () => window.removeEventListener("wheel", onWheel);
-  }, [updateCamera]);
+    dom.addEventListener("touchstart", onTouchStart, { passive: false });
+    dom.addEventListener("touchmove", onTouchMove, { passive: false });
+    dom.addEventListener("touchend", onTouchEnd);
+    dom.addEventListener("touchcancel", onTouchEnd);
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+      dom.removeEventListener("touchstart", onTouchStart);
+      dom.removeEventListener("touchmove", onTouchMove);
+      dom.removeEventListener("touchend", onTouchEnd);
+      dom.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, [gl.domElement, camera, updateCamera, setDraggingPlacement]);
 
   // Direct drag pointermove & pointerup listeners
   useEffect(() => {
@@ -683,6 +771,8 @@ export function Interior2DStage({
   const handleBuildPointerDown = useCallback(
     (placement: HomePlacementDTO, e: ThreeEvent<PointerEvent>) => {
       if (!buildMode || placingItemKey) return;
+      if (isPinchingRef.current || performance.now() - lastPinchEndRef.current < 280) return;
+      if (e.nativeEvent.pointerType === "mouse" && e.button !== 0) return;
       const cell = clientToGridCell(e.clientX, e.clientY);
       const grabOffset =
         placement.surfaceType === "floor" && cell
@@ -742,6 +832,7 @@ export function Interior2DStage({
     placements,
     camera,
     size,
+    cameraVersion,
   ]);
 
   const roomEntry = manifest[isLoft ? "room-loft" : "room-ground"];
@@ -799,7 +890,8 @@ export function Interior2DStage({
 
   const handleFloorClick = useCallback(
     async (e: ThreeEvent<MouseEvent>) => {
-      if (e.delta > 6) return;
+      if (e.delta > 8) return;
+      if (isPinchingRef.current || performance.now() - lastPinchEndRef.current < 280) return;
       e.stopPropagation();
       if (buildMode) {
         if (activePlacingGhost) {
