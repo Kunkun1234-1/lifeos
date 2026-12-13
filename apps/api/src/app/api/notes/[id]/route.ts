@@ -14,7 +14,7 @@ import {
   tagsToString,
   wouldCreateNoteCycle,
 } from "@/lib/notes";
-import type { ZodError } from "zod";
+import { noteValidationError } from "../validation";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -23,14 +23,6 @@ const NOTE_INCLUDE = {
   project: { select: { id: true, title: true } },
   goal: { select: { id: true, objective: true } },
 };
-
-function firstValidationMessage(error: ZodError) {
-  const { fieldErrors } = error.flatten();
-  for (const [field, messages] of Object.entries(fieldErrors)) {
-    if (messages?.[0]) return `${field}: ${messages[0]}`;
-  }
-  return "Invalid body";
-}
 
 function makeGetParentId(userId: string) {
   return async (noteId: string) => {
@@ -60,7 +52,7 @@ export async function PATCH(req: Request, { params }: Params) {
   const parsed = NoteUpdateSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: firstValidationMessage(parsed.error), details: parsed.error.flatten() },
+      noteValidationError(parsed.error),
       { status: 400 }
     );
   }

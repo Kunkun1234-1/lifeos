@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
-import { RoutineCreateSchema } from "@/lib/validators";
+import { RoutineUpdateSchema } from "@/lib/validators";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -9,7 +9,7 @@ export async function PATCH(req: Request, { params }: Params) {
   const userId = await getCurrentUserId();
   const { id } = await params;
   const body = await req.json();
-  const data = RoutineCreateSchema.partial().parse(body);
+  const data = RoutineUpdateSchema.parse(body);
 
   const existing = await prisma.routine.findFirst({ where: { id, userId } });
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });

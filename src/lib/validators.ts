@@ -23,6 +23,18 @@ export {
   PeriodicTaskUpdateSchema,
 } from "@lifeos/contracts/periodic-tasks";
 
+// Zod 4 applies defaults inside .partial(). A PATCH must leave omitted
+// fields untouched, even when creation would supply a value for them.
+function patchSchema<S extends Record<string, z.ZodType>>(base: z.ZodObject<S>) {
+  const fields = Object.fromEntries(
+    Object.entries(base.shape).map(([key, field]) => [
+      key,
+      field instanceof z.ZodDefault ? field.removeDefault() : field,
+    ]),
+  ) as { [K in keyof S]: S[K] extends z.ZodDefault<infer Inner> ? Inner : S[K] };
+  return z.object(fields).partial();
+}
+
 // ---------- Habit ----------
 export const HabitCreateSchema = z.object({
   title: z.string().min(1).max(200),
@@ -32,6 +44,8 @@ export const HabitCreateSchema = z.object({
   xpPerTick: z.number().int().min(0).max(500).optional(),
   goldPerTick: z.number().int().min(0).max(500).optional(),
 });
+
+export const HabitUpdateSchema = patchSchema(HabitCreateSchema);
 
 export const HabitTickSchema = z.object({
   direction: z.enum(["+", "-"]),
@@ -53,6 +67,8 @@ export const RoutineCreateSchema = z.object({
   xpReward: z.number().int().min(0).max(1000).optional(),
   goldReward: z.number().int().min(0).max(1000).optional(),
 });
+
+export const RoutineUpdateSchema = patchSchema(RoutineCreateSchema);
 
 // ---------- Review ----------
 export const ReviewCreateSchema = z.object({
@@ -179,7 +195,7 @@ export const ProjectCreateSchema = z.object({
   gemsReward: z.number().int().min(0).max(100).optional(),
 });
 
-export const ProjectUpdateSchema = ProjectCreateSchema.partial();
+export const ProjectUpdateSchema = patchSchema(ProjectCreateSchema);
 
 export const ProjectTaskBoardOrderSchema = z.object({
   projectId: z.string().min(1),
@@ -238,7 +254,7 @@ function validateRewardPricing(
 }
 
 export const RewardItemSchema = RewardItemBaseSchema.superRefine(validateRewardPricing);
-export const RewardItemUpdateSchema = RewardItemBaseSchema.partial();
+export const RewardItemUpdateSchema = patchSchema(RewardItemBaseSchema);
 
 // ---------- Wallet ----------
 const MoneyCentsSchema = z.number().int().min(0).max(1_000_000_000);
@@ -303,7 +319,7 @@ export const PrincipleCreateSchema = z.object({
   emoji: z.string().max(8).default("📜"),
 });
 
-export const PrincipleUpdateSchema = PrincipleCreateSchema.partial().extend({
+export const PrincipleUpdateSchema = patchSchema(PrincipleCreateSchema).extend({
   archived: z.boolean().optional(),
 });
 
@@ -384,7 +400,7 @@ export const NoteCreateSchema = z.object({
   pinned: z.boolean().default(false),
 });
 
-export const NoteUpdateSchema = NoteCreateSchema.partial().extend({
+export const NoteUpdateSchema = patchSchema(NoteCreateSchema).extend({
   archived: z.boolean().optional(),
 });
 

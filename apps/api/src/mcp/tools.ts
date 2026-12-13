@@ -13,6 +13,7 @@ import {
   GoalCreateSchema,
   GoalUpdateSchema,
   HabitCreateSchema,
+  HabitUpdateSchema,
   HabitTickSchema,
   KRUpdateSchema,
   MilestoneCreateSchema,
@@ -32,6 +33,7 @@ import {
   RewardItemSchema,
   RewardItemUpdateSchema,
   RoutineCreateSchema,
+  RoutineUpdateSchema,
   TaskCreateSchema,
   TaskUpdateSchema,
   UserUpdateSchema,
@@ -60,7 +62,7 @@ const WRITE = ["lifeos:write"];
 const ECONOMY = ["lifeos:economy"];
 const AI = ["lifeos:ai"];
 
-function action(schema: z.ZodTypeAny) {
+function action<S extends z.ZodType>(schema: S) {
   return z.intersection(schema, z.object({ idempotencyKey }));
 }
 
@@ -155,11 +157,11 @@ const definitions: ToolDefinition[] = [
   { name: "delete_task", title: "Delete task", description: "Permanently delete one task by exact ID.", method: "DELETE", route: "/api/tasks/:id", schema: action(idOnly), scopes: WRITE, aliases: ["tasks:write"], pathKeys: ["id"], destructive: true },
   { name: "complete_task", title: "Complete task", description: "Complete one task and grant its configured rewards.", method: "POST", route: "/api/tasks/:id/complete", schema: action(idOnly), scopes: WRITE, aliases: ["tasks:write"], pathKeys: ["id"] },
   { name: "create_habit", title: "Create habit", description: "Create a positive, negative, or bidirectional habit.", method: "POST", route: "/api/habits", schema: action(HabitCreateSchema), scopes: WRITE },
-  { name: "update_habit", title: "Update habit", description: "Update an existing habit's configuration.", method: "PATCH", route: "/api/habits/:id", schema: action(HabitCreateSchema.partial().extend({ id })), scopes: WRITE, pathKeys: ["id"] },
+  { name: "update_habit", title: "Update habit", description: "Update an existing habit's configuration.", method: "PATCH", route: "/api/habits/:id", schema: action(HabitUpdateSchema.extend({ id })), scopes: WRITE, pathKeys: ["id"] },
   { name: "archive_habit", title: "Archive habit", description: "Archive a habit so it no longer appears as active.", method: "DELETE", route: "/api/habits/:id", schema: action(idOnly), scopes: WRITE, pathKeys: ["id"], destructive: true },
   { name: "tick_habit", title: "Tick habit", description: "Record or toggle a positive or negative habit tick for a civil day.", method: "POST", route: "/api/habits/:id/tick", schema: action(HabitTickSchema.and(idOnly)), scopes: WRITE, pathKeys: ["id"] },
   { name: "create_routine", title: "Create routine", description: "Create a recurring weekly routine.", method: "POST", route: "/api/routines", schema: action(RoutineCreateSchema), scopes: WRITE },
-  { name: "update_routine", title: "Update routine", description: "Update an existing routine's schedule or rewards.", method: "PATCH", route: "/api/routines/:id", schema: action(RoutineCreateSchema.partial().extend({ id })), scopes: WRITE, pathKeys: ["id"] },
+  { name: "update_routine", title: "Update routine", description: "Update an existing routine's schedule or rewards.", method: "PATCH", route: "/api/routines/:id", schema: action(RoutineUpdateSchema.extend({ id })), scopes: WRITE, pathKeys: ["id"] },
   { name: "archive_routine", title: "Archive routine", description: "Archive a routine so it is no longer active.", method: "DELETE", route: "/api/routines/:id", schema: action(idOnly), scopes: WRITE, pathKeys: ["id"], destructive: true },
   { name: "complete_routine", title: "Complete routine", description: "Complete a routine for today and grant rewards.", method: "POST", route: "/api/routines/:id/complete", schema: action(idOnly), scopes: WRITE, pathKeys: ["id"] },
   { name: "create_periodic_task", title: "Create periodic task", description: "Create a daily, weekly, or monthly task with optional rewards and life-area linkage.", method: "POST", route: "/api/periodic-tasks", schema: action(PeriodicTaskCreateSchema), scopes: WRITE },

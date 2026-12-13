@@ -39,6 +39,8 @@ const server = spawn(
   },
 );
 
+const serverClosed = new Promise((resolve) => server.once("close", resolve));
+
 for (const stream of [server.stdout, server.stderr]) {
   stream.on("data", (chunk) => {
     serverLogs.push(chunk.toString());
@@ -189,6 +191,9 @@ async function main() {
     } catch {
       server.kill("SIGTERM");
     }
+    // The completion endpoint runs achievement writes after the response.
+    // Wait for the server to finish them before deleting the test user.
+    await serverClosed;
     if (smokeUserId) {
       await prisma.user.deleteMany({ where: { id: smokeUserId } });
     }

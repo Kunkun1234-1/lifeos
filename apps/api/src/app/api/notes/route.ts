@@ -14,21 +14,13 @@ import {
   tagFilterPattern,
 } from "@/lib/notes";
 import type { Prisma } from "@prisma/client";
-import type { ZodError } from "zod";
+import { noteValidationError } from "./validation";
 
 const NOTE_INCLUDE = {
   area: { select: { id: true, name: true, icon: true, color: true } },
   project: { select: { id: true, title: true } },
   goal: { select: { id: true, objective: true } },
 };
-
-function firstValidationMessage(error: ZodError) {
-  const { fieldErrors } = error.flatten();
-  for (const [field, messages] of Object.entries(fieldErrors)) {
-    if (messages?.[0]) return `${field}: ${messages[0]}`;
-  }
-  return "Invalid body";
-}
 
 async function resolveParentDepth(userId: string, parentId: string | null | undefined) {
   if (!parentId) return -1;
@@ -94,7 +86,7 @@ export async function POST(req: Request) {
   const parsed = NoteCreateSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: firstValidationMessage(parsed.error), details: parsed.error.flatten() },
+      noteValidationError(parsed.error),
       { status: 400 }
     );
   }

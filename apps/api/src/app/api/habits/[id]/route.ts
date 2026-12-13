@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
-import { HabitCreateSchema } from "@/lib/validators";
+import { HabitUpdateSchema } from "@/lib/validators";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -9,7 +9,7 @@ export async function PATCH(req: Request, { params }: Params) {
   const userId = await getCurrentUserId();
   const { id } = await params;
   const body = await req.json();
-  const data = HabitCreateSchema.partial().parse(body);
+  const data = HabitUpdateSchema.parse(body);
 
   const existing = await prisma.habit.findFirst({ where: { id, userId } });
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });

@@ -12,7 +12,7 @@
     "open": "cap open ios"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.6.3"
+    "@capacitor/cli": "8.7.1"
   },
   "dependencies": {
     "@capacitor/core": "8.6.3",
