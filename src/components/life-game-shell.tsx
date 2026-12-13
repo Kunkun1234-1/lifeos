@@ -57,6 +57,7 @@ import { useCompanionSync, useCompanionStore } from "@/stores/companion";
 import { CompanionBubble } from "@/components/companion/companion-bubble";
 import { MusicPlayer } from "@/components/music-player";
 import { useHome3DStore } from "@/stores/home-3d";
+import { Providers } from "@/app/providers";
 import styles from "./life-game-shell.module.css";
 import { DesktopPetLauncher } from "@/components/desktop-pet/desktop-pet-launcher";
 
@@ -118,7 +119,7 @@ const ROUTE_META = [
   { prefix: "/areas", title: "成长领域", description: "深入查看不同生活领域的成长状态。" },
 ] as const;
 
-const STANDALONE_ROUTES = ["/login", "/onboarding", "/desktop-pet"];
+const STANDALONE_ROUTES = ["/login", "/onboarding", "/desktop-pet", "/demo/home/sky"];
 const SYSTEM_CHILD_ROUTES = [
   "/habits",
   "/achievements",
@@ -224,6 +225,25 @@ export function LifeGameShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const viewMode = useHome3DStore((s) => s.viewMode);
   const hydrateViewMode = useHome3DStore((s) => s.hydrateViewMode);
+  const hydrated = useHome3DStore(s=>s.viewModeHydrated);
+  const timing = useHome3DStore(s => s.pomodoroRunning);
+  useEffect(() => {
+    if (!timing) return;
+    // Keep one clock across the dashboard, both homes and background tabs.
+    let last = Date.now();
+    const update = () => {
+      const elapsed = Math.floor((Date.now() - last) / 1000);
+      if (elapsed <= 0) return;
+      last += elapsed * 1000;
+      useHome3DStore.getState().tickPomodoro(elapsed);
+    };
+    const interval = window.setInterval(update, 1000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [timing]);
 
   useEffect(() => {
     hydrateViewMode();
@@ -236,17 +256,20 @@ export function LifeGameShell({ children }: { children: ReactNode }) {
     return <>{children}</>;
   }
 
-  const isHomesteadRoute = pathname === "/" || pathname.startsWith("/demo/home");
-  if (isHomesteadRoute && viewMode === "3d") {
-    return (
-      <HomesteadShellFrame>
-        {children}
-      </HomesteadShellFrame>
-    );
-  }
-
-  if (pathname.startsWith("/demo/home")) {
-    return <DemoAppShell pathname={pathname}>{children}</DemoAppShell>;
+  const demo = pathname.startsWith("/demo/home");
+  if (pathname === "/" || demo) {
+    if (!hydrated) return <div role="status" className="grid h-dvh place-items-center">正在载入家园…</div>;
+    // The public sandbox seeds dashboard queries. Keep those snapshots out
+    // of the signed-in user's cache, even across client-side navigation.
+    if (demo) {
+      return (
+        <Providers>
+          {viewMode === "3d" ? <HomesteadShellFrame>{children}</HomesteadShellFrame> :
+            <DemoAppShell pathname={pathname}>{children}</DemoAppShell>}
+        </Providers>
+      );
+    }
+    if(viewMode === "3d") return <HomesteadShellFrame>{children}</HomesteadShellFrame>;
   }
 
   return <LiveAppShell pathname={pathname}>{children}</LiveAppShell>;
@@ -713,7 +736,7 @@ function AppShellFrame({
               className="inline-flex items-center gap-1.5 rounded-full border border-[#2f754a]/25 bg-[#3c8d5b] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#2f754a] active:translate-y-[1px]"
             >
               <Home size={14} aria-hidden="true" className="shrink-0" />
-              <span>进入浮岛家园</span>
+              <span><span className="hidden sm:inline">进入 </span>3D 家园</span>
             </button>
           ) : null}
 

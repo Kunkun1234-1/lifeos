@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  Box,
   Coins,
   Compass,
   DoorOpen,
@@ -34,7 +35,6 @@ import { useHomeData } from "./home-data-context";
 import { PIXEL_ASCII_FONT_STYLE, PixelBar, PixelButton, PixelPanel } from "./pixel-ui";
 import { getEffectiveTimeOfDayLighting } from "./time-lighting";
 import { type LightingPreviewMode, useHome3DStore } from "@/stores/home-3d";
-import { useRewardsStore } from "@/stores/rewards";
 
 function formatTimer(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
@@ -61,37 +61,6 @@ export function HomeHud() {
   const pomodoroRunning = useHome3DStore((s) => s.pomodoroRunning);
   const togglePomodoroPause = useHome3DStore((s) => s.togglePomodoroPause);
   const stopCompanionMode = useHome3DStore((s) => s.stopCompanionMode);
-  const tickPomodoro = useHome3DStore((s) => s.tickPomodoro);
-  const pushReward = useRewardsStore((s) => s.push);
-  const pomodoroDoneNotifiedRef = useRef(false);
-
-  useEffect(() => {
-    if (companionMode !== "pomodoro" || !pomodoroRunning) return;
-    pomodoroDoneNotifiedRef.current = false;
-    const timer = window.setInterval(() => {
-      tickPomodoro();
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [companionMode, pomodoroRunning, tickPomodoro]);
-
-  useEffect(() => {
-    if (
-      companionMode === "pomodoro" &&
-      pomodoroSecondsLeft === 0 &&
-      !pomodoroDoneNotifiedRef.current
-    ) {
-      pomodoroDoneNotifiedRef.current = true;
-      pushReward({
-        xp: 45,
-        gold: 25,
-        gems: 0,
-        fate: 0,
-        areaKey: null,
-        label: "番茄专注完成",
-      });
-    }
-  }, [companionMode, pomodoroSecondsLeft, pushReward]);
-
   if (activeZone || buildMode) {
     return (
       <header
@@ -395,6 +364,14 @@ function HomeQuickActions() {
         </button>
       )}
 
+      <button type="button"
+        onClick={() => useHome3DStore.getState().setHomeStyle("sky")}
+        aria-label="探索 3D 家园"
+        className="inline-flex items-center gap-1 rounded-full bg-[#e3f4e6] px-2.5 py-1.5 text-[11px] font-semibold text-[#226630] transition hover:brightness-105 sm:px-3 sm:text-xs"
+      >
+        <Box className="h-3.5 w-3.5" />
+        3D<span className="hidden sm:inline">家园</span>
+      </button>
       <button
         type="button"
         data-testid="hud-build-mode"

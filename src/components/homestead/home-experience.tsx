@@ -14,6 +14,11 @@ import { ZoneDrawers } from "@/components/homestead/zone-drawers";
 import { useHome3DStore } from "@/stores/home-3d";
 import { useThemeStore } from "@/stores/theme";
 
+const SkyHome = dynamic(() => import("./sky/game-home"), {
+  ssr: false,
+  loading: () => <HomeCanvasLoading />,
+});
+
 const DynamicHome2DCanvas = dynamic(() => import("./home-2d-canvas"), {
   ssr: false,
   loading: () => <HomeCanvasLoading />,
@@ -39,7 +44,7 @@ function HomeCanvasLoading() {
             正在布置浮岛家园…
           </p>
           <p className="mt-1 text-xs text-[#7d6249]">
-            加载手绘庭院、暖木小屋与柯基伙伴
+            正在准备庭院、小屋和柯基伙伴
           </p>
         </div>
         <PixelButton
@@ -55,6 +60,7 @@ function HomeCanvasLoading() {
 }
 
 export function HomeExperience() {
+  const sky = useHome3DStore(s => s.homeStyle === "sky");
   const { placements, updatePlacements, isDemo } = useHomeData();
   const setPlacementFeedback = useHome3DStore((s) => s.setPlacementFeedback);
   const hasWallpaper = useThemeStore(
@@ -100,15 +106,19 @@ export function HomeExperience() {
         }
       `}</style>
       <div className="relative min-h-0 flex-1">
-        <DynamicHome2DCanvas
-          placements={placements}
-          onUpdatePlacements={handleUpdatePlacements}
-          isDemo={isDemo}
-        />
-        <HomeHud />
-        <ZoneDrawers />
+        {sky ? <SkyHome /> : (
+          <>
+            <DynamicHome2DCanvas
+              placements={placements}
+              onUpdatePlacements={handleUpdatePlacements}
+              isDemo={isDemo}
+            />
+            <HomeHud />
+            <ZoneDrawers />
+          </>
+        )}
       </div>
-      <BuildShopPanel />
+      {!sky && <BuildShopPanel />}
     </div>
   );
 }

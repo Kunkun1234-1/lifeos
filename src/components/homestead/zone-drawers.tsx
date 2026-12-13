@@ -28,7 +28,7 @@ import {
   useMusicPlayerStore,
 } from "@/stores/music-player";
 
-const ROUTE_LABELS: Record<string, string> = {
+export const ROUTE_LABELS: Record<string, string> = {
   "/tasks": "任务计划",
   "/projects": "项目工坊",
   "/goals": "人生目标",
@@ -153,24 +153,26 @@ export function ZoneDrawers() {
 
         {/* Scrollable Body */}
         <div className="sidebar-scroll flex-1 space-y-4 overflow-y-auto p-4">
-          {activeZone === "desk_study" ? <DeskStudyContent /> : null}
-          {activeZone === "finance_desk" ? <FinanceDeskContent /> : null}
-          {activeZone === "lounge_sofa" ? <LoungeSofaContent /> : null}
-          {activeZone === "sleep_bed" ? <SleepBedContent /> : null}
-          {activeZone === "bookshelf_notes" ? <BookshelfNotesContent /> : null}
-          {activeZone === "courtyard_workout" ? (
-            <CourtyardWorkoutContent />
-          ) : null}
-          {activeZone === "courtyard_stroll" ? (
-            <CourtyardStrollContent />
-          ) : null}
+          <ZoneContent zone={activeZone} />
         </div>
       </PixelPanel>
     </aside>
   );
 }
 
-function DeskStudyContent() {
+export function ZoneContent({zone,projectId=""}:{zone:HomeZoneId;projectId?:string}) {
+  switch(zone) {
+    case "desk_study": return <DeskStudyContent projectId={projectId} />;
+    case "finance_desk": return <FinanceDeskContent />;
+    case "lounge_sofa": return <LoungeSofaContent />;
+    case "sleep_bed": return <SleepBedContent />;
+    case "bookshelf_notes": return <BookshelfNotesContent />;
+    case "courtyard_workout": return <CourtyardWorkoutContent />;
+    case "courtyard_stroll": return <CourtyardStrollContent />;
+  }
+}
+
+function DeskStudyContent({projectId}:{projectId:string}) {
   const {
     tasksTodo,
     projects,
@@ -186,11 +188,18 @@ function DeskStudyContent() {
   const triggerBoyReaction = useHome3DStore((s) => s.triggerBoyReaction);
 
   const [newTaskTitle, setNewTaskTitle] = useState("");
-  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+  const [selectedProjectId, setSelectedProjectId] = useState(projectId);
+  const visibleTasks = selectedProjectId ? tasksTodo.filter(t=>t.projectId===selectedProjectId) : tasksTodo;
+  const [showAll,setShowAll] = useState(false);
   const [taskError, setTaskError] = useState<string | null>(null);
 
   const handleCompleteTask = async (taskId: string) => {
-    await completeTask(taskId);
+    setTaskError(null);
+    const result = await completeTask(taskId);
+    if (!result.ok) {
+      setTaskError(result.error ?? "未能完成任务，请重试");
+      return;
+    }
     triggerBoyReaction("happy", 2.6);
   };
 
@@ -265,7 +274,7 @@ function DeskStudyContent() {
       {/* Quick Todo List */}
       <section className="space-y-2.5">
         <h3 className="text-xs font-bold tracking-wide text-[#9a5c14]">
-          待办任务 ({tasksTodo.length})
+          待办任务 ({visibleTasks.length})
         </h3>
 
         <form onSubmit={handleAddTask} className="space-y-2">
@@ -301,9 +310,9 @@ function DeskStudyContent() {
                 onClick={() => setSelectedProjectId("")}
                 className="px-2 py-1 text-[12px]"
               >
-                日常不关联
+                全部待办
               </PixelButton>
-              {projects.slice(0, 4).map((p) => {
+              {projects.map((p) => {
                 const active = selectedProjectId === p.id;
                 return (
                   <PixelButton
@@ -320,17 +329,17 @@ function DeskStudyContent() {
           ) : null}
 
           {taskError ? (
-            <p className="text-[12px] font-bold text-[#ff9f94]">{taskError}</p>
+            <p role="alert" className="text-[12px] font-bold text-[#ad3530]">{taskError}</p>
           ) : null}
         </form>
 
         <div className="space-y-2">
-          {tasksTodo.length === 0 ? (
+          {visibleTasks.length === 0 ? (
             <PixelParchmentCard className="p-3 text-center text-xs text-[#6f5034]">
               当前待办已全部清零，去享受生活吧！
             </PixelParchmentCard>
           ) : (
-            tasksTodo.slice(0, 6).map((task) => (
+            visibleTasks.slice(0, showAll ? visibleTasks.length : 6).map((task) => (
               <PixelParchmentCard
                 key={task.id}
                 className="flex items-start gap-2.5 p-2.5"
@@ -373,6 +382,11 @@ function DeskStudyContent() {
             ))
           )}
         </div>
+        {visibleTasks.length > 6 && (
+          <PixelButton onClick={()=>setShowAll(!showAll)} className="w-full py-2 text-xs">
+            {showAll ? "收起" : "显示全部待办"}
+          </PixelButton>
+        )}
       </section>
 
       {/* Active Projects */}
@@ -849,6 +863,7 @@ function SleepBedContent() {
   const stopCompanionMode = useHome3DStore((s) => s.stopCompanionMode);
   const closeZone = useHome3DStore((s) => s.closeZone);
 
+  const [routineError, setRoutineError] = useState(false);
   const today = todayYMD();
   const scheduleItems = useMemo(() => {
     const commissionMap = new Map<string, CommissionItem>(
@@ -907,6 +922,7 @@ function SleepBedContent() {
         <h3 className="text-xs font-bold tracking-wide text-[#9a5c14]">
           今日日程时间轴 ({scheduleItems.length})
         </h3>
+        {routineError && <p role="alert" className="text-xs text-red-700">日程打卡未保存，请稍后重试</p>}
         {scheduleItems.length === 0 ? (
           <PixelParchmentCard className="p-3 text-center text-xs text-[#6f5034]">
             今天还没有日程安排，去日程页添加吧。
@@ -951,9 +967,10 @@ function SleepBedContent() {
                   <PixelButton
                     variant="green"
                     disabled={pendingOps.routine}
-                    onClick={() =>
-                      void completeRoutine(item.id, item.commissionId)
-                    }
+                    onClick={() => {
+                      setRoutineError(false);
+                      void completeRoutine(item.id, item.commissionId).catch(()=>setRoutineError(true));
+                    }}
                     className="shrink-0 px-2.5 py-1 text-[12px]"
                   >
                     打卡{" "}
@@ -1151,10 +1168,15 @@ function CourtyardWorkoutContent() {
 
   const periodicTasks = periodicTasksByFreq[freq] ?? [];
 
+  const [feedback, setFeedback] = useState<string | null>(null);
   const handleHabitTick = async (habitId: string, dir: "+" | "-") => {
-    await tickHabit(habitId, dir);
-    if (dir === "+") {
-      triggerBoyReaction("happy", 2.2);
+    setFeedback(null);
+    try {
+      await tickHabit(habitId, dir);
+      setFeedback(dir === "+" ? "本次打卡已记录" : "已记录一次负向习惯");
+      if (dir === "+") triggerBoyReaction("happy", 2.2);
+    } catch {
+      setFeedback("习惯打卡未保存，请重试");
     }
   };
 
@@ -1163,9 +1185,13 @@ function CourtyardWorkoutContent() {
     targetFreq: PeriodicTaskFrequency,
     nextDone: boolean,
   ) => {
-    await checkInPeriodicTask(taskId, targetFreq, nextDone);
-    if (nextDone) {
-      triggerBoyReaction("happy", 2.4);
+    setFeedback(null);
+    try {
+      await checkInPeriodicTask(taskId, targetFreq, nextDone);
+      setFeedback(nextDone ? "周期任务已打卡" : "已撤销本次打卡");
+      if (nextDone) triggerBoyReaction("happy", 2.4);
+    } catch {
+      setFeedback("周期任务未能更新，请重试");
     }
   };
 
@@ -1175,6 +1201,7 @@ function CourtyardWorkoutContent() {
         <h3 className="text-xs font-bold tracking-wide text-[#9a5c14]">
           习惯快速打卡 ({habits.length})
         </h3>
+        {feedback && <p role="status" className="text-xs font-semibold">{feedback}</p>}
         {habits.length === 0 ? (
           <PixelParchmentCard className="p-3 text-center text-xs text-[#6f5034]">
             暂无习惯，前往习惯页创建第一项习惯。

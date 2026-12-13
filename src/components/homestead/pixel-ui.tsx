@@ -47,6 +47,7 @@ export function PixelPanel({
     <div
       data-testid={testId}
       aria-label={ariaLabel}
+      data-panel={variant}
       className={`${hasExplicitPosition ? "" : "relative "}${PANEL_VARIANT_CLASSES[variant]} ${className}`}
     >
       {children}
@@ -115,6 +116,7 @@ export function PixelButton({
       title={title}
       aria-label={ariaLabel}
       aria-pressed={ariaPressed}
+      data-variant={variant}
       className={`inline-flex items-center justify-center font-semibold transition-all duration-150 active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_VARIANT_CLASSES[variant]} ${className}`}
     >
       {children}

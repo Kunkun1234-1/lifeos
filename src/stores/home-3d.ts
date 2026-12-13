@@ -60,6 +60,8 @@ function nextRotation90(current: HomeRotation): HomeRotation {
 }
 
 export interface Home3DState {
+  homeStyle: "sky" | "painted";
+  setHomeStyle: (style: "sky" | "painted") => void;
   viewMode: HomeViewMode;
   viewModeHydrated: boolean;
   hydrateViewMode: () => void;
@@ -111,7 +113,7 @@ export interface Home3DState {
   stopCompanionMode: () => void;
   startNapMode: () => void;
   startStrollMode: () => void;
-  tickPomodoro: () => void;
+  tickPomodoro: (elapsed?: number) => void;
 
   buildMode: boolean;
   buildFloor: "ground" | "loft";
@@ -150,6 +152,8 @@ export interface Home3DState {
 }
 
 export const useHome3DStore = create<Home3DState>((set, get) => ({
+  homeStyle: "sky",
+  setHomeStyle: (homeStyle) => set({homeStyle, activeZone:null, pendingNavZone:null, nearbyPrompt:null}),
   viewMode: "2d",
   viewModeHydrated: false,
   hydrateViewMode: () => {
@@ -158,7 +162,12 @@ export const useHome3DStore = create<Home3DState>((set, get) => ({
   },
   setViewMode: (mode) => {
     writeStoredViewMode(mode);
-    set({ viewMode: mode, viewModeHydrated: true });
+    set({
+      viewMode: mode, viewModeHydrated: true, homeStyle:"sky", buildMode:false,
+      companionMode:get().companionMode==="pomodoro" ? "pomodoro" : "none",
+      activeZone:null, pendingNavZone:null, nearbyPrompt:null,
+      movingPlacementId:null, selectedPlacementId:null, placingItemKey:null,
+    });
   },
 
   cameraMode: "island",
@@ -245,27 +254,27 @@ export const useHome3DStore = create<Home3DState>((set, get) => ({
           : s.boyAnimState,
     })),
   startNapMode: () =>
-    set((s) => ({
+    set(() => ({
       companionMode: "nap",
       pomodoroRunning: false,
       pendingNavZone: "sleep_bed",
     })),
   startStrollMode: () =>
-    set((s) => ({
+    set(() => ({
       companionMode: "stroll",
       pomodoroRunning: false,
       pendingNavZone: "courtyard_stroll",
     })),
-  tickPomodoro: () =>
+  tickPomodoro: (elapsed = 1) =>
     set((s) => {
       if (s.companionMode !== "pomodoro" || !s.pomodoroRunning) return s;
-      if (s.pomodoroSecondsLeft <= 1) {
+      if (s.pomodoroSecondsLeft <= elapsed) {
         return {
           pomodoroSecondsLeft: 0,
           pomodoroRunning: false,
         };
       }
-      return { pomodoroSecondsLeft: s.pomodoroSecondsLeft - 1 };
+      return { pomodoroSecondsLeft: s.pomodoroSecondsLeft - elapsed };
     }),
 
   buildMode: false,
@@ -281,8 +290,7 @@ export const useHome3DStore = create<Home3DState>((set, get) => ({
             cameraMode: "island",
             activeZone: null,
             pendingNavZone: null,
-            companionMode: "none",
-            pomodoroRunning: false,
+            companionMode: s.companionMode === "pomodoro" ? "pomodoro" : "none",
             nearbyPrompt: null,
           }
         : {

@@ -7,6 +7,7 @@ import type {
   OwnedHomeItemDTO,
   SaveHomeLayoutInput,
 } from "@lifeos/contracts";
+import type { UserSnapshot } from "@/lib/types";
 import { qk } from "@/hooks/queries";
 import { api } from "@/lib/fetcher";
 
@@ -69,6 +70,8 @@ export function useBuyHomeItem() {
       }),
     onSuccess: (data) => {
       if (data?.item) {
+        qc.setQueryData<UserSnapshot>(qk.user,prev=>prev?.currency
+          ? {...prev,currency:{...prev.currency,gold:data.gold}} : prev);
         qc.setQueryData<HomeSnapshotDTO>(homeQueryKeys.home, (prev) => {
           if (!prev) return prev;
           const exists = prev.items.some(

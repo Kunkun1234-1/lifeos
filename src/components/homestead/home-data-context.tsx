@@ -164,7 +164,7 @@ export interface HomeDataContextValue {
     layout: boolean;
     shop: boolean;
   };
-  completeTask: (taskId: string) => Promise<void>;
+  completeTask: (taskId: string) => Promise<HomeActionResult>;
   createTask: (input: CreateQuickTaskInput) => Promise<HomeActionResult>;
   createWalletTransaction: (
     input: CreateQuickTransactionInput,
@@ -1299,7 +1299,7 @@ function DemoHomeDataProvider({ children }: { children: ReactNode }) {
   const completeTask = useCallback(
     async (taskId: string) => {
       const target = state.tasks.find((t) => t.id === taskId);
-      if (!target || target.status === "DONE") return;
+      if (!target || target.status === "DONE") return {ok:false, error:"这条任务已完成或不可用"};
 
       const xp = target.xpReward || 40;
       const gold = target.goldReward || 20;
@@ -1329,6 +1329,7 @@ function DemoHomeDataProvider({ children }: { children: ReactNode }) {
         areaKey: null,
         label: "任务完成",
       });
+      return {ok:true};
     },
     [pushReward, state.tasks, updateAndPersist],
   );
@@ -1908,14 +1909,13 @@ function LiveHomeDataProvider({ children }: { children: ReactNode }) {
   const [fallbackHome, setFallbackHome] = useState<LiveFallbackHomeState>(() =>
     createInitialLiveFallbackHome(),
   );
-  const [forceOfflineFallback, setForceOfflineFallback] = useState(false);
 
   useEffect(() => {
     setFallbackHome(readLiveFallbackHome());
   }, []);
 
   const isHomeOfflineFallback =
-    forceOfflineFallback || homeQuery.isError || !homeQuery.data;
+    homeQuery.isError || !homeQuery.data;
 
   const placements = useMemo(
     () =>
@@ -1957,7 +1957,12 @@ function LiveHomeDataProvider({ children }: { children: ReactNode }) {
 
   const completeTask = useCallback(
     async (taskId: string) => {
-      await completeTaskMutation.mutateAsync(taskId).catch(() => {});
+      try {
+        await completeTaskMutation.mutateAsync(taskId);
+        return {ok:true};
+      } catch (err) {
+        return {ok:false, error:err instanceof Error ? err.message : "任务未能完成，请重试"};
+      }
     },
     [completeTaskMutation],
   );
@@ -2036,14 +2041,10 @@ function LiveHomeDataProvider({ children }: { children: ReactNode }) {
 
   const completeRoutine = useCallback(
     async (routineId: string, commissionId?: string) => {
-      try {
-        if (commissionId) {
-          await completeCommissionMutation.mutateAsync(commissionId);
-        } else {
-          await completeRoutineMutation.mutateAsync(routineId);
-        }
-      } catch {
-        // React Query exposes error state if needed
+      if (commissionId) {
+        await completeCommissionMutation.mutateAsync(commissionId);
+      } else {
+        await completeRoutineMutation.mutateAsync(routineId);
       }
     },
     [completeCommissionMutation, completeRoutineMutation],
@@ -2095,9 +2096,7 @@ function LiveHomeDataProvider({ children }: { children: ReactNode }) {
 
   const tickHabit = useCallback(
     async (habitId: string, direction: "+" | "-") => {
-      await tickHabitMutation
-        .mutateAsync({ id: habitId, direction, date: todayYMD() })
-        .catch(() => {});
+      await tickHabitMutation.mutateAsync({ id: habitId, direction, date: todayYMD() });
     },
     [tickHabitMutation],
   );
@@ -2108,9 +2107,7 @@ function LiveHomeDataProvider({ children }: { children: ReactNode }) {
       _frequency: PeriodicTaskFrequency,
       completed: boolean,
     ) => {
-      await checkInPeriodicMutation
-        .mutateAsync({ id: taskId, completed })
-        .catch(() => {});
+      await checkInPeriodicMutation.mutateAsync({ id: taskId, completed });
     },
     [checkInPeriodicMutation],
   );
@@ -2128,20 +2125,16 @@ function LiveHomeDataProvider({ children }: { children: ReactNode }) {
         placements: nextPlacements,
         items: syncPlacedCounts(homeItems, nextPlacements),
       };
+      if (!homeQuery.isError) {
+        try {
+          await saveHomeLayoutMutation.mutateAsync({ placements: nextPlacements });
+        } catch (error) {
+          return { ok:false, error:error instanceof Error ? error.message : "保存失败，请重试" };
+        }
+      }
       setFallbackHome(nextFallback);
       writeLiveFallbackHome(nextFallback);
-
-      if (homeQuery.isError) {
-        return { ok: true };
-      }
-
-      try {
-        await saveHomeLayoutMutation.mutateAsync({ placements: nextPlacements });
-        return { ok: true };
-      } catch {
-        setForceOfflineFallback(true);
-        return { ok: true };
-      }
+      return { ok: true };
     },
     [fallbackHome, homeItems, homeQuery.isError, saveHomeLayoutMutation],
   );
@@ -2152,7 +2145,7 @@ function LiveHomeDataProvider({ children }: { children: ReactNode }) {
       if (!def) return { ok: false, error: "未知家居好物" };
       const totalCost = def.priceGold * quantity;
 
-      if (!homeQuery.isError && !forceOfflineFallback) {
+      if (!homeQuery.isError) {
         try {
           await buyHomeItemMutation.mutateAsync({ itemKey, quantity });
           pushReward({
@@ -2165,12 +2158,7 @@ function LiveHomeDataProvider({ children }: { children: ReactNode }) {
           });
           return { ok: true };
         } catch (err) {
-          const msg = err instanceof Error ? err.message : "";
-          // Business rejection (insufficient gold, validation) should report directly
-          if (msg.includes("金币") || msg.includes("400") || msg.includes("409")) {
-            return { ok: false, error: msg };
-          }
-          setForceOfflineFallback(true);
+          return { ok:false, error:err instanceof Error ? err.message : "无法确认购买，请检查背包" };
         }
       }
 
@@ -2210,7 +2198,6 @@ function LiveHomeDataProvider({ children }: { children: ReactNode }) {
     [
       buyHomeItemMutation,
       fallbackHome.goldDelta,
-      forceOfflineFallback,
       gold,
       homeItems,
       homeQuery.isError,
@@ -2239,7 +2226,7 @@ function LiveHomeDataProvider({ children }: { children: ReactNode }) {
     () => ({
       mode: "live",
       isDemo: false,
-      isLoading: userQuery.isLoading,
+      isLoading: userQuery.isLoading || homeQuery.isLoading,
       isHomeOfflineFallback,
       user: {
         id: userQuery.data?.id ?? "live-user",
@@ -2354,6 +2341,7 @@ function LiveHomeDataProvider({ children }: { children: ReactNode }) {
       updatePlacements,
       userQuery.data,
       userQuery.isLoading,
+      homeQuery.isLoading,
       walletTxQuery.data,
       weeklyPeriodicQuery.data?.tasks,
     ],
