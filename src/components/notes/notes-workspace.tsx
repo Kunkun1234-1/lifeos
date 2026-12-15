@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
   Code2,
@@ -32,6 +33,7 @@ import {
   useNotesTree,
   useNotesTrash,
   useNote,
+  noteQueryOptions,
   useCreateNote,
   useMoveNote,
   useDeleteNote,
@@ -42,8 +44,10 @@ import { countNoteDescendants } from "@/lib/notes";
 import type { NoteDTO, NoteTreeNodeDTO } from "@/lib/types";
 import styles from "./notes-workspace.module.css";
 
+const loadPageEditor = () => import("./page-editor").then((module) => module.PageEditor);
+
 const PageEditor = dynamic(
-  () => import("./page-editor").then((module) => module.PageEditor),
+  loadPageEditor,
   {
     ssr: false,
     loading: () => <div className={styles.editorLoading}>正在打开编辑器…</div>,
@@ -179,6 +183,7 @@ function EditorPaneHeader({
 
 export function NotesWorkspace({ initialId = null, initialTrash = false }: NotesWorkspaceProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [showArchived, setShowArchived] = useState(false);
   const [showTrash, setShowTrash] = useState(initialTrash);
   const [selectedId, setSelectedId] = useState<string | null>(initialId);
@@ -202,10 +207,26 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
 
   const archived = showArchived ? ("1" as const) : ("0" as const);
   const { data: treeData, isLoading: treeLoading, error: treeError, refetch: reloadTree } = useNotesTree(archived);
-  const { data: trashedNotes } = useNotesTrash();
-  const { data: note, isLoading: noteLoading, error: noteError, refetch: reloadNote } = useNote(selectedId);
-  const { data: goals } = useGoals();
-  const { data: projects } = useProjects();
+  const { data: trashedNotes } = useNotesTrash({ enabled: showTrash });
+  const { data: note, error: noteError, refetch: reloadNote } = useNote(selectedId);
+  const loadProperties = Boolean(selectedId) && !showTrash && !rightCollapsed && rightView === "properties";
+  const { data: goals } = useGoals({ enabled: loadProperties });
+  const { data: projects } = useProjects(undefined, { enabled: loadProperties });
+
+  useEffect(() => {
+    if (initialId || initialTrash || showTrash || showArchived) return;
+    // Fetch only the last-opened document alongside the directory request.
+    // The returned tree still decides whether the document may reopen.
+    const last = readLastNoteId();
+    if (last) void queryClient.prefetchQuery(noteQueryOptions(last));
+  }, [initialId, initialTrash, queryClient, showArchived, showTrash]);
+
+  useEffect(() => {
+    // Download the editor bundle while the tree or document is loading.
+    if (!initialTrash && !showTrash && (initialId || treeLoading || treeData?.nodes.length)) {
+      void loadPageEditor().catch(() => { /* The lazy editor retains its normal error handling. */ });
+    }
+  }, [initialId, initialTrash, showTrash, treeLoading, treeData?.nodes.length]);
 
   const createNote = useCreateNote();
   const moveNote = useMoveNote();
@@ -295,6 +316,8 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
     if (transitioningRef.current) return;
     transitioningRef.current = true;
     setTransitioning(true);
+    // Start the read now; navigation still waits for pending edits to save.
+    void queryClient.prefetchQuery(noteQueryOptions(id));
     try {
       if (!(await flushSave())) return;
       registerRecent(id);
@@ -308,7 +331,7 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
       transitioningRef.current = false;
       setTransitioning(false);
     }
-  }, [flushSave, registerRecent, router, selectedId]);
+  }, [flushSave, queryClient, registerRecent, router, selectedId]);
 
   const handleCreate = useCallback(
     async (parentId: string | null, kind: "note" | "folder" = "note") => {
@@ -632,6 +655,8 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
                   </p>
                 ) : null}
               </div>
+            ) : !selectedId && treeLoading ? (
+              <div className={styles.editorLoading}>正在打开知识库…</div>
             ) : !selectedId ? (
               <div className={styles.emptyState}>
                 <div className={styles.emptyMark}>
@@ -653,7 +678,7 @@ export function NotesWorkspace({ initialId = null, initialTrash = false }: Notes
                   </button>
                 </div>
               </div>
-            ) : (!draft || draft.id !== selectedId) && (noteLoading || treeLoading) ? (
+            ) : !activeDocumentId && !noteError ? (
               <div className={styles.editorLoading}>正在打开笔记…</div>
             ) : draft && draft.id === activeDocumentId ? (
               <>

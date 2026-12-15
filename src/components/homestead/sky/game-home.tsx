@@ -14,9 +14,9 @@ import { openScene, shots, type View } from "./scene";
 import { GamePanels, zones, type Panel } from "./game-panels";
 import type { World } from "./navigation";
 import { useStick } from "./use-stick";
+import { SKY_HOME_MODELS } from "./model-urls";
 import styles from "./game-home.module.css";
 
-const models={island:"/models/sky-home/island.glb",studio:"/models/sky-home/studio.glb?v=furniture-1"};
 type Controller=NonNullable<Awaited<ReturnType<typeof openScene>>>;
 
 function Clock(){
@@ -132,7 +132,7 @@ export default function GameHome(){
       if(e.key==="Escape" && !document.querySelector("dialog[open]"))setHidden(false);
     };
     window.addEventListener("keydown",key,{signal});
-    openScene(node,models,(next,w)=>{setView(next);setWorld(w);},signal,{
+    openScene(node,SKY_HOME_MODELS,(next,w)=>{setView(next);setWorld(w);},signal,{
       open, nearby:setNear,
     }).then(api=>{
       if(!api || signal.aborted)return;

@@ -5,7 +5,12 @@ export async function middleware(request: NextRequest) {
   const origin = request.headers.get("origin");
 
   if (request.method === "OPTIONS") {
-    return withCors(new NextResponse(null, { status: 204 }), origin);
+    const response = withCors(new NextResponse(null, { status: 204 }), origin);
+    if (response.headers.has("Access-Control-Allow-Origin")) {
+      // Browser preflight cache only. API responses and authorization stay unchanged.
+      response.headers.set("Access-Control-Max-Age", "600");
+    }
+    return response;
   }
 
   const authorization = request.headers.get("authorization");
