@@ -1830,6 +1830,11 @@ button.outgoingItem { cursor: pointer; }
   overflow-wrap: anywhere;
 }
 
+/* Tailwind Preflight removes markers from ol; restore them in note content. */
+.editor :global(.vditor-reset ol) {
+  list-style-type: decimal;
+}
+
 .editor :global(.vditor-reset h1),
 .editor :global(.vditor-reset h2),
 .editor :global(.vditor-reset h3),
