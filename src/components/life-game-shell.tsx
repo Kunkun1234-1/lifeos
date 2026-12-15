@@ -43,14 +43,15 @@ import { useQuery } from "@tanstack/react-query";
 import {
   qk,
   type ResinSnapshot,
-  useAssets,
+  type AssetsHeaderSnapshot,
+  useAssetsHeader,
   useResin,
   useTasks,
   useUpdateUser,
   useUser,
 } from "@/hooks/queries";
 import { getDesktopBridge } from "@/lib/desktop-bridge";
-import type { AssetsSnapshotDTO, UserSnapshot } from "@/lib/types";
+import type { UserSnapshot } from "@/lib/types";
 import { ThemeBackdrop } from "@/components/theme-backdrop";
 import { useThemeSync } from "@/stores/theme";
 import { useCompanionSync, useCompanionStore } from "@/stores/companion";
@@ -325,7 +326,7 @@ function LiveAppShell({
 }) {
   const { data: user } = useUser();
   const { data: resin } = useResin();
-  const { data: assets } = useAssets({ staleTime: 60_000 });
+  const { data: assets } = useAssetsHeader();
   const updateUser = useUpdateUser();
 
   return (
@@ -357,21 +358,20 @@ function AppShellFrame({
   pathname: string;
   user?: UserSnapshot;
   resin?: ResinSnapshot;
-  assets?: AssetsSnapshotDTO;
+  assets?: AssetsHeaderSnapshot;
   onPersistMotto: (motto: string) => void;
 }) {
   const setViewMode = useHome3DStore((s) => s.setViewMode);
   const routeMeta = ROUTE_META.find(({ prefix }) => pathname.startsWith(prefix));
   const isOverview = pathname === "/" || pathname.startsWith("/demo/home");
   const avatarSrc = user?.avatarUrl || "/art-packs/legacy-lifeos/lifeos/profile_avatar.png";
-  const livingPool = assets?.pools.find((pool) => pool.type === "living");
   const livingChip = (() => {
     if (!assets) return { text: "—", max: "", negative: false, full: "本月生活费" };
-    if (assets.plan.initialized === false) {
+    if (assets.initialized === false) {
       return { text: "未设置", max: "", negative: false, full: "本月生活费 未设置" };
     }
-    const balance = livingPool?.balanceCents ?? 0;
-    const budget = assets.plan.livingTargetCents;
+    const balance = assets.livingBalanceCents;
+    const budget = assets.livingTargetCents;
     return {
       text: compactYuan(balance / 100),
       max: compactYuan(budget / 100),

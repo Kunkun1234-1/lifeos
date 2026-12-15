@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback } from "react";
+import { preload } from "react-dom";
 import type { HomePlacementDTO } from "@lifeos/contracts";
 import { BuildShopPanel } from "@/components/homestead/build-shop-panel";
 import { useHomeData } from "@/components/homestead/home-data-context";
@@ -13,6 +14,7 @@ import {
 import { ZoneDrawers } from "@/components/homestead/zone-drawers";
 import { useHome3DStore } from "@/stores/home-3d";
 import { useThemeStore } from "@/stores/theme";
+import { SKY_HOME_MODELS } from "./sky/model-urls";
 
 const SkyHome = dynamic(() => import("./sky/game-home"), {
   ssr: false,
@@ -61,6 +63,11 @@ function HomeCanvasLoading() {
 
 export function HomeExperience() {
   const sky = useHome3DStore(s => s.homeStyle === "sky");
+  if (sky && typeof window !== "undefined") {
+    // Start model downloads in parallel with the 3D runtime chunk, not after it.
+    preload(SKY_HOME_MODELS.studio, { as: "fetch", crossOrigin: "anonymous" });
+    preload(SKY_HOME_MODELS.island, { as: "fetch", crossOrigin: "anonymous" });
+  }
   const { placements, updatePlacements, isDemo } = useHomeData();
   const setPlacementFeedback = useHome3DStore((s) => s.setPlacementFeedback);
   const hasWallpaper = useThemeStore(

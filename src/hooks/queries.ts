@@ -75,6 +75,7 @@ export const qk = {
   events: ["events"] as const,
   equipment: ["equipment"] as const,
   assets: ["assets"] as const,
+  assetsHeader: ["assets", "header"] as const,
   walletTransactions: (filters?: WalletTransactionFilters) =>
     ["wallet-transactions", filters ?? {}] as const,
   inventory: ["inventory"] as const,
@@ -704,12 +705,13 @@ export function useRegenerateCommissions() {
 
 // ---------- Phase 2/3 ----------
 
-export const useGoals = () =>
-  useQuery({ queryKey: qk.goals, queryFn: () => api<GoalDTO[]>("/api/goals") });
+export const useGoals = (options: QueryOptions = {}) =>
+  useQuery({ queryKey: qk.goals, queryFn: () => api<GoalDTO[]>("/api/goals"), enabled: options.enabled });
 
-export const useProjects = (status?: string) =>
+export const useProjects = (status?: string, options: QueryOptions = {}) =>
   useQuery({
     queryKey: qk.projects(status),
+    enabled: options.enabled,
     queryFn: () => api<ProjectDTO[]>(`/api/projects${status ? `?status=${status}` : ""}`),
   });
 
@@ -806,6 +808,30 @@ export const useAssets = (options: QueryOptions = {}) =>
     queryFn: () => api<AssetsSnapshotDTO>("/api/assets"),
     enabled: options.enabled,
     staleTime: options.staleTime,
+  });
+
+export type AssetsHeaderSnapshot = {
+  livingBalanceCents: number;
+  livingTargetCents: number;
+  initialized: boolean;
+};
+
+export const useAssetsHeader = () =>
+  useQuery({
+    queryKey: qk.assetsHeader,
+    queryFn: async (): Promise<AssetsHeaderSnapshot> => {
+      const data = await api<AssetsHeaderSnapshot | AssetsSnapshotDTO>("/api/assets?view=header");
+      // The web and API deploy independently; support the older API during rollout.
+      if ("plan" in data) {
+        return {
+          livingBalanceCents: data.pools.find((pool) => pool.type === "living")?.balanceCents ?? 0,
+          livingTargetCents: data.plan.livingTargetCents,
+          initialized: data.plan.initialized ?? true,
+        };
+      }
+      return data;
+    },
+    staleTime: 60_000,
   });
 
 export const useWalletTransactions = (
@@ -1503,16 +1529,18 @@ export const useNotesTree = (archived: "1" | "0" = "0") =>
     },
   });
 
-export const useNote = (id: string | null | undefined) =>
-  useQuery({
-    queryKey: qk.note(id ?? ""),
-    queryFn: () => api<NoteDTO>(`/api/notes/${id}`),
-    enabled: Boolean(id),
-  });
+export const noteQueryOptions = (id: string) => ({
+  queryKey: qk.note(id),
+  queryFn: () => api<NoteDTO>(`/api/notes/${encodeURIComponent(id)}`),
+});
 
-export const useNotesTrash = () =>
+export const useNote = (id: string | null | undefined) =>
+  useQuery({ ...noteQueryOptions(id ?? ""), enabled: Boolean(id) });
+
+export const useNotesTrash = (options: QueryOptions = {}) =>
   useQuery({
     queryKey: qk.notesTrash,
+    enabled: options.enabled,
     queryFn: () => api<NoteDTO[]>("/api/notes/trash"),
   });
 

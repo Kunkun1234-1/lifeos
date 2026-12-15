@@ -1,10 +1,20 @@
 import { NextResponse } from "next/server";
 import { ensureWalletDefaults, monthWindow } from "@/lib/finance";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/user";
+import { getCurrentUser, getCurrentUserId } from "@/lib/user";
 import { walletTransactionInclude } from "@/lib/wallet-ledger";
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (new URL(request.url).searchParams.get("view") === "header") {
+    const userId = await getCurrentUserId();
+    const { plan, pools } = await ensureWalletDefaults(userId);
+    return NextResponse.json({
+      livingBalanceCents: pools.find((pool) => pool.type === "living")?.balanceCents ?? 0,
+      livingTargetCents: plan.livingTargetCents,
+      initialized: plan.initialized,
+    });
+  }
+
   const user = await getCurrentUser();
   const { start, end } = monthWindow();
 
