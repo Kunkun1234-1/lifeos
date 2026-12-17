@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Sheet, SheetContent, SheetHeader } from "@/components/ui/sheet";
 import {
+  CalendarDays, Layers, LayoutGrid, Flag, Map as MapIcon, SlidersHorizontal,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -12,13 +13,10 @@ import {
   ChevronRight,
   ChevronUp,
   ListChecks,
-  ListTodo,
   MoreHorizontal,
   Pencil,
-  Play,
   Plus,
   Trash2,
-  TriangleAlert,
   X,
 } from "lucide-react";
 import { AreaSelect } from "@/components/area-select";
@@ -38,6 +36,7 @@ import { defaultTaskPriorityNumber } from "@/lib/settings-prefs";
 import { AREA_META, type AreaName } from "@/lib/area-meta";
 import type { TaskDTO, ProjectDTO } from "@/lib/types";
 import styles from "./page.module.css";
+import { EnergyBadge, EnergyTop } from "@/components/energy/controls";
 import { ProjectBoard } from "./project-board";
 import { decodeNotes, routineMatchesDate } from "@/app/routines/schedule-model";
 
@@ -61,11 +60,11 @@ const VIEW_TABS: Array<{ id: ViewTab; label: string; short: string }> = [
   { id: "projects", label: "项目视图", short: "项目" },
 ];
 
-const TYPE_CATEGORIES: Array<{ id: TypeId; label: string; icon: string }> = [
-  { id: "all", label: "全部任务", icon: "☰" },
-  { id: "main", label: "主线任务", icon: "⚔" },
-  { id: "side", label: "支线任务", icon: "🗺" },
-  { id: "done", label: "已完成", icon: "✓" },
+const TYPE_CATEGORIES: Array<{ id: TypeId; label: string; icon: typeof Flag }> = [
+  { id: "all", label: "全部任务", icon: LayoutGrid },
+  { id: "main", label: "主线任务", icon: Flag },
+  { id: "side", label: "支线任务", icon: MapIcon },
+  { id: "done", label: "已完成", icon: CheckCircle2 },
 ];
 
 const RECOMMENDATIONS = [
@@ -209,36 +208,6 @@ function priorityLabel(p: number) {
   if (p === 1) return "高";
   if (p === 3) return "低";
   return "中";
-}
-
-function Ring({ value, label, color }: { value: number; label: string; color: string }) {
-  const r = 30;
-  const c = 2 * Math.PI * r;
-  const pct = Math.max(0, Math.min(100, value));
-  const offset = c * (1 - pct / 100);
-
-  return (
-    <div className={styles.ringWrap}>
-      <div className={styles.ring}>
-        <svg viewBox="0 0 72 72" aria-hidden>
-          <circle cx="36" cy="36" r={r} fill="none" stroke="#e6e8d8" strokeWidth="7" />
-          <circle
-            cx="36"
-            cy="36"
-            r={r}
-            fill="none"
-            stroke={color}
-            strokeWidth="7"
-            strokeLinecap="round"
-            strokeDasharray={c}
-            strokeDashoffset={offset}
-          />
-        </svg>
-        <div className={styles.ringValue}>{pct}%</div>
-      </div>
-      <div className={styles.ringLabel}>{label}</div>
-    </div>
-  );
 }
 
 export default function TasksPage() {
@@ -574,7 +543,7 @@ export default function TasksPage() {
 
   const renderFilterBody = () => (
     <>
-      <h2 className={styles.sectionTitle}>任务类型</h2>
+      <h2 className={styles.sectionTitle}><Layers size={19} />任务类型</h2>
           <ul className={styles.catList}>
             {TYPE_CATEGORIES.map((c) => (
               <li key={c.id}>
@@ -583,14 +552,15 @@ export default function TasksPage() {
                   className={typeId === c.id ? styles.catBtnActive : styles.catBtn}
                   onClick={() => selectType(c.id)}
                 >
-                  <span className={styles.catIcon}>{c.icon}</span>
+                  <span className={styles.catIcon}><c.icon size={17} /></span>
                   <span className={styles.catLabel}>{c.label}</span>
                   <span className={styles.catCount}>{typeCounts[c.id]}</span>
                 </button>
               </li>
             ))}
           </ul>
-          <p className={styles.sideHint}>日/周循环请到「日常习惯」</p>
+          <details className={styles.advanced} open={activeFilterCount > Number(typeId !== "all") || undefined}>
+            <summary><SlidersHorizontal size={15} />更多筛选<ChevronDown size={15} /></summary>
 
           <div className={styles.divider} />
 
@@ -700,6 +670,7 @@ export default function TasksPage() {
               </select>
             </label>
           </div>
+          </details>
     </>
   );
 
@@ -711,6 +682,7 @@ export default function TasksPage() {
             <button
               key={tab.id}
               type="button"
+              aria-pressed={view === tab.id}
               className={view === tab.id ? styles.viewTabActive : styles.viewTab}
               onClick={() => switchView(tab.id)}
             >
@@ -719,7 +691,21 @@ export default function TasksPage() {
             </button>
           ))}
         </div>
-        {view !== "projects" ? <div className={styles.toolbarActions}>
+        {view !== "projects" ? (
+          <div className={styles.iosFilterRow}>
+            <button
+              type="button"
+              className={styles.filterPill}
+              aria-label={activeFilterCount ? `筛选，已选 ${activeFilterCount} 项` : "筛选"}
+              aria-expanded={filterSheetOpen}
+              onClick={() => setFilterSheetOpen(true)}
+            >
+              <SlidersHorizontal size={18} />
+              {activeFilterCount > 0 && <span>{activeFilterCount}</span>}
+            </button>
+          </div>
+        ) : null}
+        {view !== "projects" ? <div className={styles.toolbarActions} data-selection={bulk && selected.size > 0}>
           <button type="button" className={`${styles.btnPrimary} ${styles.desktopOnly}`} onClick={() => setCreating(true)}>
             <Plus size={14} /> 添加任务
           </button>
@@ -772,18 +758,6 @@ export default function TasksPage() {
           </div>
         </aside> : null}
 
-        {view !== "projects" ? (
-          <div className={styles.iosFilterRow}>
-            <button
-              type="button"
-              className={styles.filterPill}
-              onClick={() => setFilterSheetOpen(true)}
-            >
-              筛选{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ""}
-            </button>
-          </div>
-        ) : null}
-
         <Sheet open={filterSheetOpen} onOpenChange={setFilterSheetOpen}>
           <SheetContent
             className={styles.filterDialog}
@@ -801,43 +775,40 @@ export default function TasksPage() {
         </Sheet>
 
         <main className={styles.center}>
+          {view === "mine" && typeId !== "done" && <EnergyTop />}
           {view === "mine" ? (
             <section className={`${styles.panel} ${styles.overview}`}>
               <div className={styles.statRow}>
                 <div className={styles.statCard} data-tone="green" role="button" tabIndex={0}
                   onClick={() => setStatusFilter("IN_PROGRESS")}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setStatusFilter("IN_PROGRESS"); } }}>
-                  <span className={styles.statIcon}><Play size={15} /></span>
                   <div className={styles.statLabel}>进行中</div>
                   <div className={styles.statValue}>{overview.inProgress}</div>
                 </div>
                 <div className={styles.statCard} data-tone="blue" role="button" tabIndex={0}
                   onClick={() => setStatusFilter("TODO")}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setStatusFilter("TODO"); } }}>
-                  <span className={styles.statIcon}><ListTodo size={15} /></span>
                   <div className={styles.statLabel}>待开始</div>
                   <div className={styles.statValue}>{overview.todo}</div>
                 </div>
                 <div className={styles.statCard} data-tone="purple" role="button" tabIndex={0}
                   onClick={() => setStatusFilter("DONE")}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setStatusFilter("DONE"); } }}>
-                  <span className={styles.statIcon}><CheckCircle2 size={15} /></span>
                   <div className={styles.statLabel}>本周完成</div>
                   <div className={styles.statValue}>{overview.weekDone}</div>
                 </div>
                 <div className={styles.statCard} data-tone="red" role="button" tabIndex={0}
                   onClick={() => setDueFilter("overdue")}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDueFilter("overdue"); } }}>
-                  <span className={styles.statIcon}><TriangleAlert size={15} /></span>
                   <div className={styles.statLabel}>已逾期</div>
                   <div className={styles.statValue}>{overview.overdue}</div>
                 </div>
               </div>
               <div className={styles.iosFootnote}>今日 {overview.todayDone}/{overview.todayTotal} 已完成</div>
-              <div className={styles.rings}>
-                <Ring value={overview.todayRate} label="今日完成度" color="var(--accent)" />
-                <Ring value={overview.weekRate} label="本周完成度" color="#5b9ec9" />
-              </div>
+              <dl className={styles.rates}>
+                <div><dt>今日完成度</dt><dd>{overview.todayRate}%</dd></div>
+                <div><dt>本周完成度</dt><dd>{overview.weekRate}%</dd></div>
+              </dl>
             </section>
           ) : view !== "projects" ? (
             <section className={`${styles.panel} ${styles.viewBar}`}>
@@ -1168,7 +1139,7 @@ export default function TasksPage() {
 
         {view !== "projects" ? <aside className={styles.rightStack}>
           <section className={`${styles.panel} ${styles.rightCard}`}>
-            <h2 className={styles.sectionTitle}>今日待办</h2>
+            <h2 className={styles.sectionTitle}><CalendarDays size={19} />今日待办 <small>{planItems.length}</small></h2>
             <ul className={styles.timeline}>
               {planItems.map((item) => (
                 <li key={item.id} className={styles.timeItem}>
@@ -1342,6 +1313,7 @@ function TaskListBody({
                   {task.notes ? <p className={styles.taskNotes}>{task.notes}</p> : null}
                 </div>
               </button>
+              {task.status !== "DONE" && <EnergyBadge task={task} />}
             </div>
 
             <div onClick={() => onEdit(task)}>

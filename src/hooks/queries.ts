@@ -41,6 +41,8 @@ import type {
   InventorySnapshotDTO,
   InventoryRewardInstanceDTO,
 } from "@/lib/types";
+import { useEnergyEvents } from "@/stores/energy";
+import type { EnergyReceipt, EnergyToday } from "@lifeos/contracts/energy";
 import { useRewardsStore } from "@/stores/rewards";
 
 export const qk = {
@@ -180,6 +182,18 @@ export function useUpdateUser() {
   });
 }
 
+function refreshEnergyProfile(qc: ReturnType<typeof useQueryClient>, task: TaskDTO, input: Record<string, unknown>) {
+  if (input.schedule && (Number(task.mindDelta) <= -20 || Number(task.bodyDelta) <= -20)) {
+    useEnergyEvents.setState({ heavyScheduled: Date.now() });
+  }
+  if (task.energySource !== "user" && (input.title || "areaId" in input || "notes" in input) && qc.getQueryData<EnergyToday>(["energy", "today"])?.aiEnabled) {
+    for (const delay of [3000, 11000]) setTimeout(() => {
+      qc.invalidateQueries({ queryKey: ["tasks"] });
+      qc.invalidateQueries({ queryKey: ["energy", "today"] });
+    }, delay);
+  }
+}
+
 export function useCreateTask() {
   const qc = useQueryClient();
   return useMutation({
@@ -189,9 +203,11 @@ export function useCreateTask() {
         json: body,
         backend: true,
       }),
-    onSuccess: () => {
+    onSuccess: (task, input) => {
+      refreshEnergyProfile(qc, task, input);
       invalidatePlanning(qc);
       qc.invalidateQueries({ queryKey: ["tasks"] });
+      qc.invalidateQueries({ queryKey: ["energy"] });
       qc.invalidateQueries({ queryKey: qk.commissions });
       invalidateDashboard(qc);
     },
@@ -203,7 +219,7 @@ export function useCompleteTask() {
   const push = useRewardsStore((s) => s.push);
   return useMutation({
     mutationFn: (id: string) =>
-      api<{ task: TaskDTO; reward: RewardResult }>(`/api/tasks/${id}/complete`, {
+      api<{ task: TaskDTO; reward: RewardResult; energy: EnergyReceipt | null }>(`/api/tasks/${id}/complete`, {
         method: "POST",
         backend: true,
       }),
@@ -211,6 +227,10 @@ export function useCompleteTask() {
     // the server confirms. Eliminates the visible Neon-roundtrip stall
     // (the user's "5-7s wait after clicking complete" pain).
     onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: ["energy", "today"] });
+      qc.setQueryData<EnergyToday>(["energy", "today"], old => old && ({
+        ...old, candidates: old.candidates.filter(t => t.id !== id),
+      }));
       await qc.cancelQueries({ queryKey: ["tasks"] });
       const snapshots = qc.getQueriesData<TaskDTO[]>({ queryKey: ["tasks"] });
       qc.setQueriesData<TaskDTO[]>({ queryKey: ["tasks"] }, (old) =>
@@ -231,6 +251,7 @@ export function useCompleteTask() {
       }
     },
     onSuccess: (data) => {
+      useEnergyEvents.getState().receive(data.energy);
       push({
         xp: data.reward.xpGranted,
         gold: data.reward.goldGranted,
@@ -243,6 +264,7 @@ export function useCompleteTask() {
     onSettled: () => {
       invalidatePlanning(qc);
       qc.invalidateQueries({ queryKey: ["tasks"] });
+      qc.invalidateQueries({ queryKey: ["energy"] });
       qc.invalidateQueries({ queryKey: qk.user });
       qc.invalidateQueries({ queryKey: qk.areas });
       qc.invalidateQueries({ queryKey: qk.commissions });
@@ -259,6 +281,7 @@ export function useDeleteTask() {
     onSuccess: () => {
       invalidatePlanning(qc);
       qc.invalidateQueries({ queryKey: ["tasks"] });
+      qc.invalidateQueries({ queryKey: ["energy"] });
       invalidateDashboard(qc);
     },
   });
@@ -273,9 +296,11 @@ export function useUpdateTask() {
         json: body,
         backend: true,
       }),
-    onSuccess: () => {
+    onSuccess: (task, input) => {
+      refreshEnergyProfile(qc, task, input);
       invalidatePlanning(qc);
       qc.invalidateQueries({ queryKey: ["tasks"] });
+      qc.invalidateQueries({ queryKey: ["energy"] });
       qc.invalidateQueries({ queryKey: qk.commissions });
       invalidateDashboard(qc);
     },
@@ -507,6 +532,7 @@ export function useCreateRoutine() {
       api<RoutineDTO>("/api/routines", { method: "POST", json: body }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.routines });
+      qc.invalidateQueries({ queryKey: ["energy"] });
       qc.invalidateQueries({ queryKey: qk.commissions });
       invalidateDashboard(qc);
     },
@@ -520,6 +546,7 @@ export function useUpdateRoutine() {
       api<RoutineDTO>(`/api/routines/${id}`, { method: "PATCH", json: body }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.routines });
+      qc.invalidateQueries({ queryKey: ["energy"] });
       qc.invalidateQueries({ queryKey: qk.commissions });
       invalidateDashboard(qc);
     },
@@ -574,6 +601,7 @@ export function useCompleteRoutine() {
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: qk.routines });
+      qc.invalidateQueries({ queryKey: ["energy"] });
       qc.invalidateQueries({ queryKey: qk.user });
       qc.invalidateQueries({ queryKey: qk.areas });
       qc.invalidateQueries({ queryKey: qk.commissions });
@@ -587,7 +615,9 @@ export function useDeleteRoutine() {
   return useMutation({
     mutationFn: (id: string) => api(`/api/routines/${id}`, { method: "DELETE" }),
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["tasks"] });
       qc.invalidateQueries({ queryKey: qk.routines });
+      qc.invalidateQueries({ queryKey: ["energy"] });
       invalidateDashboard(qc);
     },
   });
@@ -600,6 +630,7 @@ export function useCompleteCommission() {
     mutationFn: (itemId: string) =>
       api<{
         items: unknown;
+        energy: EnergyReceipt | null;
         completedCount: number;
         bonusClaimed: boolean;
         reward: RewardResult;
@@ -661,6 +692,7 @@ export function useCompleteCommission() {
       }
     },
     onSuccess: (data) => {
+      useEnergyEvents.getState().receive(data.energy);
       push({
         xp: data.reward.xpGranted,
         gold: data.reward.goldGranted,
@@ -687,6 +719,7 @@ export function useCompleteCommission() {
       qc.invalidateQueries({ queryKey: ["tasks"] });
       qc.invalidateQueries({ queryKey: qk.habits });
       qc.invalidateQueries({ queryKey: qk.routines });
+      qc.invalidateQueries({ queryKey: ["energy"] });
       invalidateDashboard(qc);
     },
   });
@@ -727,12 +760,14 @@ export function useMoveProjectTask() {
   const push = useRewardsStore((state) => state.push);
   return useMutation({
     mutationFn: (body: ProjectTaskBoardMove) =>
-      api<{ tasks: TaskDTO[]; reward: RewardResult | null }>("/api/tasks/board-move", {
+      api<{ tasks: TaskDTO[]; reward: RewardResult | null; energy: EnergyReceipt | null }>("/api/tasks/board-move", {
         method: "PATCH",
         json: body,
       }),
     onSuccess: (result) => {
+      useEnergyEvents.getState().receive(result.energy);
       qc.invalidateQueries({ queryKey: ["tasks"] });
+      qc.invalidateQueries({ queryKey: ["energy"] });
       invalidatePlanning(qc);
       if (result.reward) {
         push({ xp: result.reward.xpGranted, gold: result.reward.goldGranted, gems: 0, fate: 0, areaKey: result.reward.areaKey, label: "Task done" });
@@ -784,6 +819,7 @@ export function useUpdateMilestone() {
     onSuccess: () => {
       invalidatePlanning(qc);
       qc.invalidateQueries({ queryKey: ["tasks"] });
+      qc.invalidateQueries({ queryKey: ["energy"] });
     },
   });
 }
@@ -795,6 +831,7 @@ export function useDeleteMilestone() {
     onSuccess: () => {
       invalidatePlanning(qc);
       qc.invalidateQueries({ queryKey: ["tasks"] });
+      qc.invalidateQueries({ queryKey: ["energy"] });
     },
   });
 }
@@ -1114,6 +1151,7 @@ export function useDeleteProject() {
     onSuccess: () => {
       invalidatePlanning(qc);
       qc.invalidateQueries({ queryKey: ["tasks"] });
+      qc.invalidateQueries({ queryKey: ["energy"] });
     },
   });
 }

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUserId } from "@/lib/user";
-import { chatJSON, llmConfigured, LLMError } from "@/lib/llm";
+import { chatJSON, getLLM, LLMError } from "@/lib/llm";
 import { rateLimit } from "@/lib/rate-limit";
 import { spendResin, refundResin, ResinError, RESIN_COSTS } from "@/lib/resin";
 
@@ -33,11 +33,11 @@ type ScheduleCoachOutput = {
 };
 
 export async function POST(req: Request) {
-  if (!llmConfigured()) {
-    return NextResponse.json({ error: "AI 日程教练未启用：缺少 DEEPSEEK_API_KEY 配置" }, { status: 503 });
-  }
-
   const userId = await getCurrentUserId();
+  const llm = await getLLM(userId);
+  if (!llm) {
+    return NextResponse.json({ error: "请先在设置中的「AI 模型」连接服务。" }, { status: 503 });
+  }
   const limit = rateLimit(`${userId}:ai-schedule-coach`, 8, 60_000);
   if (!limit.ok) {
     return NextResponse.json(
@@ -79,7 +79,7 @@ ${JSON.stringify({ schedules: parsed.data.schedules, tasks: parsed.data.tasks })
 }`;
 
   try {
-    const coach = await chatJSON<ScheduleCoachOutput>({
+    const coach = await chatJSON<ScheduleCoachOutput>(llm, {
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },
@@ -108,7 +108,7 @@ ${JSON.stringify({ schedules: parsed.data.schedules, tasks: parsed.data.tasks })
       console.error("[schedule-coach] resin refund failed", refundError),
     );
     if (error instanceof LLMError) {
-      return NextResponse.json({ error: error.message, detail: error.detail }, { status: error.status ?? 502 });
+      return NextResponse.json({ error: error.message }, { status: error.status ?? 502 });
     }
     throw error;
   }

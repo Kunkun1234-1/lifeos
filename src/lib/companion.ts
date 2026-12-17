@@ -10,6 +10,7 @@ export type CompanionConfig = {
   liveActivity: boolean;
   /** 结束提醒. */
   notify: boolean;
+  energyQuiet?: boolean;
   floating: {
     enabled: boolean;
     side: "left" | "right";
@@ -52,6 +53,7 @@ export const CompanionConfigSchema = z
     restMinutes: clampInt(1, 180, 5),
     liveActivity: z.boolean().catch(true),
     notify: z.boolean().catch(true),
+    energyQuiet: z.boolean().optional(),
     floating: z
       .object({
         enabled: z.boolean().catch(true),

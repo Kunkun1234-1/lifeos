@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
-import { chatJSON, llmConfigured, LLMError } from "@/lib/llm";
+import { chatJSON, getLLM, LLMError } from "@/lib/llm";
 import { computeEV } from "@/lib/decisions";
 import { rateLimit } from "@/lib/rate-limit";
 import { spendResin, refundResin, ResinError, RESIN_COSTS } from "@/lib/resin";
@@ -40,13 +40,11 @@ type CoachOutput = {
 };
 
 export async function POST(req: Request) {
-  if (!llmConfigured()) {
-    return NextResponse.json(
-      { error: "AI 教练未启用：缺少 DEEPSEEK_API_KEY 配置" },
-      { status: 503 }
-    );
-  }
   const userId = await getCurrentUserId();
+  const llm = await getLLM(userId);
+  if (!llm) {
+    return NextResponse.json({ error: "请先在设置中的「AI 模型」连接服务。" }, { status: 503 });
+  }
   const limit = rateLimit(`${userId}:ai-decision-coach`, 8, 60_000);
   if (!limit.ok) {
     return NextResponse.json(
@@ -133,7 +131,7 @@ ${principlesPalette || "（用户尚未写下原则）"}
   "ev_commentary": "EV 数学的一句解读 — 比如最高 EV 是否其实方差很大、或者 EV 差距其实在 noise 范围内"
 }`;
 
-  // Spend resin BEFORE calling DeepSeek (refund on LLM failure)
+  // Spend resin BEFORE calling the model (refund on LLM failure)
   let resinAfter;
   try {
     resinAfter = await spendResin(userId, RESIN_COSTS.decisionCoach);
@@ -149,7 +147,7 @@ ${principlesPalette || "（用户尚未写下原则）"}
 
   let coach: CoachOutput;
   try {
-    coach = await chatJSON<CoachOutput>({
+    coach = await chatJSON<CoachOutput>(llm, {
       messages: [
         { role: "system", content: sys },
         { role: "user", content: user },
@@ -164,7 +162,7 @@ ${principlesPalette || "（用户尚未写下原则）"}
     );
     if (e instanceof LLMError) {
       return NextResponse.json(
-        { error: e.message, detail: e.detail },
+        { error: e.message },
         { status: e.status ?? 502 }
       );
     }

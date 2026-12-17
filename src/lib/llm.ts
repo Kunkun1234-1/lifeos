@@ -1,126 +1,135 @@
-/**
- * Thin DeepSeek (OpenAI-compatible) chat wrapper.
- *
- * Server-only. Do not import from client components.
- * Returns parsed text on success; throws LLMError on failure.
- */
+// Server only. Credentials never belong in user preferences or client responses.
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
+import type { AiConnection } from "@prisma/client";
+import { prisma } from "./prisma";
+import type { AiEndpoint, AiSettings } from "./ai-types";
 
-const DEFAULT_TIMEOUT_MS = 30_000;
-const DEFAULT_MAX_TOKENS = 800;
-
-export type ChatMessage = {
-  role: "system" | "user" | "assistant";
-  content: string;
+type ChatOptions = {
+  messages: { role: "system" | "user" | "assistant"; content: string }[];
+  maxTokens?: number;
+  temperature?: number;
+  timeoutMs?: number;
 };
 
+type Connection = { endpoint: string; model: string; key: string };
+
 export class LLMError extends Error {
-  constructor(message: string, public status?: number, public detail?: unknown) {
+  constructor(message: string, public status = 502) {
     super(message);
     this.name = "LLMError";
   }
 }
 
-type ChatOptions = {
-  messages: ChatMessage[];
-  maxTokens?: number;
-  temperature?: number;
-  timeoutMs?: number;
-  /** When true, ask the model to return strict JSON (sets response_format). */
-  json?: boolean;
-};
+const deepseek = "https://api.deepseek.com";
+const serverModel = () => process.env.DEEPSEEK_MODEL?.trim() || "deepseek-chat";
+const serverEndpoint = () => (process.env.DEEPSEEK_BASE_URL?.trim() || deepseek).replace(/\/+$/, "");
 
-type ChatResult = {
-  text: string;
-  tokensIn: number;
-  tokensOut: number;
-};
-
-export function llmConfigured(): boolean {
-  return !!process.env.DEEPSEEK_API_KEY;
+// Only administrator-approved destinations may receive credentials. Never follow redirects.
+function endpoints(): AiEndpoint[] {
+  const list = [
+    { url: deepseek, label: "DeepSeek", model: "deepseek-chat" },
+    { url: "https://api.openai.com/v1", label: "OpenAI", model: "gpt-4o-mini" },
+  ];
+  for (const entry of (process.env.LLM_ALLOWED_BASE_URLS || "").split(",")) {
+    const url = entry.trim().replace(/\/+$/, "");
+    if (!url || list.some(item => item.url === url) || !URL.canParse(url)) continue;
+    const parsed = new URL(url);
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) continue;
+    if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname))) continue;
+    list.push({ url, label: parsed.host, model: "" });
+  }
+  return list;
 }
 
-/**
- * Run one chat completion.
- * - Throws LLMError if not configured / timeout / non-2xx / malformed response.
- */
-export async function chat(opts: ChatOptions): Promise<ChatResult> {
-  const apiKey = process.env.DEEPSEEK_API_KEY;
-  if (!apiKey) {
-    throw new LLMError("DEEPSEEK_API_KEY is not configured", 503);
+function encryptionKey(userId: string) {
+  const secret = process.env.LLM_ENCRYPTION_KEY || process.env.API_JWT_SECRET || process.env.AUTH_SECRET;
+  if (!secret || secret.length < 32) throw new LLMError("服务端尚未配置密钥保护。", 503);
+  return Buffer.from(hkdfSync("sha256", secret, userId, "lifeos/ai-key/v1", 32));
+}
+
+export function sealKey(userId: string, endpoint: string, key: string) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", encryptionKey(userId), iv);
+  cipher.setAAD(Buffer.from(endpoint));
+  const encrypted = Buffer.concat([cipher.update(key, "utf8"), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString("base64");
+}
+
+function openKey(row: AiConnection) {
+  const buf = Buffer.from(row.sealedKey!, "base64");
+  const decoder = createDecipheriv("aes-256-gcm", encryptionKey(row.userId), buf.subarray(0, 12));
+  decoder.setAAD(Buffer.from(row.endpoint!));
+  decoder.setAuthTag(buf.subarray(12, 28));
+  return Buffer.concat([decoder.update(buf.subarray(28)), decoder.final()]).toString("utf8");
+}
+
+export async function aiState(userId: string) {
+  const row = await prisma.aiConnection.findUnique({ where: { userId } });
+  const providers = endpoints();
+  const serverKey = process.env.DEEPSEEK_API_KEY?.trim();
+  const enabled = row?.enabled ?? true;
+  let connection: Connection | null = null;
+  if (row?.endpoint) {
+    if (row.model && row.sealedKey && providers.some(p => p.url === row.endpoint)) {
+      try {
+        connection = { endpoint: row.endpoint, key: openKey(row), model: row.model };
+      } catch { /* Key rotation requires re-entry. Never fall back to a different provider. */ }
+    }
+  } else if (serverKey) {
+    connection = { endpoint: serverEndpoint(), key: serverKey, model: serverModel() };
   }
-  const baseUrl = process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com";
-  const model = process.env.DEEPSEEK_MODEL || "deepseek-chat";
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const settings: AiSettings = {
+    endpoints: providers, serverModel: serverKey ? serverModel() : null,
+    endpoint: row?.endpoint ?? null, model: row?.model ?? connection?.model ?? "",
+    enabled, configured: enabled && !!connection, hasKey: !!row?.endpoint && !!connection,
+  };
+  return { settings, connection };
+}
 
+export async function getLLM(userId: string) {
+  const { settings, connection } = await aiState(userId);
+  return settings.enabled ? connection : null;
+}
+
+export async function chat(connection: Connection, opts: ChatOptions, json = false): Promise<string> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-
+  const timeout = setTimeout(() => controller.abort(), opts.timeoutMs ?? 30000);
   try {
-    const res = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
+    const res = await fetch(connection.endpoint + "/chat/completions", {
+      method: "POST", redirect: "error", cache: "no-store",
+      headers: { Authorization: "Bearer " + connection.key, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model,
-        messages: opts.messages,
-        max_tokens: opts.maxTokens ?? DEFAULT_MAX_TOKENS,
-        temperature: opts.temperature ?? 0.7,
-        ...(opts.json
-          ? { response_format: { type: "json_object" } }
-          : {}),
+        model: connection.model, messages: opts.messages,
+        max_tokens: opts.maxTokens ?? 800, temperature: opts.temperature ?? 0.7,
+        ...(json ? { response_format: { type: "json_object" } } : {}),
       }),
       signal: controller.signal,
     });
-
     if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      throw new LLMError(
-        `DeepSeek returned ${res.status}`,
-        res.status,
-        detail.slice(0, 500)
-      );
+      if ([401, 403].includes(res.status)) throw new LLMError("模型服务拒绝了密钥，请在设置中检查。");
+      if (res.status === 429) throw new LLMError("模型请求过于频繁或额度不足，请稍后再试。", 429);
+      if ([400, 404].includes(res.status)) throw new LLMError("请检查模型名称和接口兼容性。");
+      throw new LLMError("模型服务暂时不可用，请稍后再试。");
     }
-
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-      usage?: { prompt_tokens?: number; completion_tokens?: number };
-    };
-    const text = data.choices?.[0]?.message?.content?.trim();
-    if (!text) {
-      throw new LLMError("DeepSeek returned no content", 502, data);
-    }
-    return {
-      text,
-      tokensIn: data.usage?.prompt_tokens ?? 0,
-      tokensOut: data.usage?.completion_tokens ?? 0,
-    };
+    const data = await res.json();
+    const text = data?.choices?.[0]?.message?.content;
+    if (typeof text !== "string" || !text.trim()) throw new LLMError("模型没有返回文字，请重试。");
+    return text.trim();
   } catch (e) {
     if (e instanceof LLMError) throw e;
-    if (e instanceof Error && e.name === "AbortError") {
-      throw new LLMError(`DeepSeek timeout after ${timeoutMs}ms`, 504);
-    }
-    const msg = e instanceof Error ? e.message : String(e);
-    throw new LLMError(`DeepSeek request failed: ${msg}`, 502);
+    if (controller.signal.aborted) throw new LLMError("模型响应超时，请重试。", 504);
+    throw new LLMError("未能连接模型服务，请检查网络和设置。");
   } finally {
     clearTimeout(timeout);
   }
 }
 
-/**
- * Same as chat() but parses the response as JSON.
- * The prompt should explicitly request JSON output for reliability.
- */
-export async function chatJSON<T = unknown>(opts: ChatOptions): Promise<T> {
-  const result = await chat({ ...opts, json: true });
+export async function chatJSON<T = unknown>(connection: Connection, opts: ChatOptions): Promise<T> {
+  const text = await chat(connection, opts, true);
   try {
-    return JSON.parse(result.text) as T;
-  } catch (e) {
-    throw new LLMError(
-      "DeepSeek returned non-JSON content",
-      502,
-      result.text.slice(0, 500)
-    );
+    return JSON.parse(text) as T;
+  } catch {
+    throw new LLMError("模型返回格式异常，请重试。");
   }
 }

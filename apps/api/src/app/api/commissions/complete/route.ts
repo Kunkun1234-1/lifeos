@@ -1,3 +1,5 @@
+import { analyzeFatigue } from "@/lib/energy-server";
+import { settleRoutineEnergy, settleTaskEnergy } from "@lifeos/domain/energy-log";
 import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -40,10 +42,14 @@ export async function POST(req: Request) {
 
   // Cascade: update underlying entity
   const today = todayYMD();
+  let energy = null;
   if (item.sourceType === "task") {
-    await prisma.task.updateMany({
-      where: { id: item.sourceId, userId, status: "TODO" },
-      data: { status: "DONE", completedAt: new Date() },
+    energy = await prisma.$transaction(async tx => {
+      const changed = await tx.task.updateMany({
+        where: { id: item.sourceId, userId, status: "TODO" },
+        data: { status: "DONE", completedAt: new Date() },
+      });
+      return changed.count ? settleTaskEnergy(tx, userId, item.sourceId) : null;
     });
   } else if (item.sourceType === "habit") {
     await prisma.$transaction([
@@ -66,19 +72,21 @@ export async function POST(req: Request) {
         const newStreak = routine.lastCompletedDate === yesterday
           ? routine.streakCurrent + 1
           : 1;
-        await prisma.$transaction([
-          prisma.routine.update({
+        await prisma.$transaction(async tx => {
+          const updated = await tx.routine.update({
+            include: { area: true },
             where: { id: item.sourceId },
             data: {
               streakCurrent: newStreak,
               streakBest: Math.max(routine.streakBest, newStreak),
               lastCompletedDate: today,
             },
-          }),
-          prisma.routineCompletion.create({
+          });
+          await tx.routineCompletion.create({
             data: { routineId: item.sourceId, date: today },
-          }),
-        ]);
+          });
+          await settleRoutineEnergy(tx, userId, routine.id, routine.title, updated.area?.attributeKey);
+        });
       }
     }
   }
@@ -117,6 +125,8 @@ export async function POST(req: Request) {
   });
 
   after(() => safeCheck(userId));
+  const receipt = energy;
+  if (receipt?.redLine) after(() => analyzeFatigue(userId, receipt.logId));
   return NextResponse.json({
     id: updated.id,
     items,
@@ -125,6 +135,7 @@ export async function POST(req: Request) {
     reward,
     bonusReward,
     allDone,
+    energy,
     unlocks: [],
   });
 }

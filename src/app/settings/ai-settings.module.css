@@ -1,0 +1,74 @@
+.panel {
+  padding: clamp(16px, 2vw, 24px);
+  border-radius: 16px;
+  background: var(--reading-surface);
+  backdrop-filter: blur(16px);
+  color: var(--fg-strong);
+}
+.panel header, .panel strong, .actions, .panel button, .privacy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel header { justify-content: space-between; }
+.panel strong { font-size: 17px; font-weight: 620; }
+.panel svg { flex: none; }
+.panel header span { font-size: 13px; color: var(--fg-muted); }
+.panel header span[data-on=true] { color: var(--accent-strong); }
+.panel p { margin: 8px 0 0; color: var(--fg-muted); font-size: 13px; line-height: 1.7; }
+.panel p[role=alert] { color: var(--danger, #ac3528); }
+.panel fieldset { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; margin: 20px 0 12px; min-width: 0; }
+.key { grid-column: 1 / -1; }
+.panel label { display: grid; gap: 6px; min-width: 0; color: var(--fg); font-size: 14px; font-weight: 550; }
+.panel input, .panel select {
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  padding: 0 10px;
+  color: var(--fg-strong);
+  height: 44px;
+  width: 100%;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 400;
+}
+.panel :is(select,input):focus { outline: 2px solid var(--accent); }
+.privacy { align-items: flex-start; }
+.privacy svg { margin-top: 3px; color: var(--accent); }
+.actions { margin-top: 18px; flex-wrap: wrap; }
+.panel button {
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--accent-strong);
+  background: var(--tint);
+}
+.panel button:hover { filter: brightness(.95); }
+.panel .save { color: white; background: var(--accent); }
+.panel button:disabled { cursor: default; opacity: .54; }
+@media (max-width: 600px) {
+  .panel fieldset { grid-template-columns: 1fr; gap: 12px; }
+  .panel input, .panel select { font-size: 16px; }
+  .actions { display: grid; grid-template-columns: 1fr 1.25fr; }
+  .panel button { min-height: 44px; padding-inline: 5px; }
+}
+
+.memory { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+.memory header button { background: transparent; padding-inline: 0; font-size: 13px; }
+.memory i { display: flex; width: 36px; height: 22px; border-radius: 13px; background: var(--fg-subtle); padding: 3px; }
+.memory i::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: white; }
+.memory [aria-checked=true] i { justify-content: end; background: var(--accent); }
+.memory ul { margin-top: 12px; max-height: 244px; overflow: auto; background: var(--tint); border-radius: 12px; padding-inline: 12px; }
+.memory li, .memory form { display: flex; gap: 5px; align-items: center; font-size: 14px; padding-block: 4px; }
+.memory li + li { border-top: 1px solid var(--border); }
+.memory li span { flex: 1; overflow-wrap: anywhere; line-height: 1.6; }
+.memory li button { min-width: 38px; padding: 6px; background: transparent; }
+.memory li button:hover { background: var(--selection); }
+.memory form { flex-wrap: wrap; margin-top: 10px; justify-content: end; }
+.memory form input { flex: 1 1 240px; }
+.memory .actions { display: flex; }
+.memory .actions button, .memory form button { padding-inline: 11px; }

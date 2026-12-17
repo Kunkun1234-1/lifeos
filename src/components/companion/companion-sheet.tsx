@@ -153,36 +153,30 @@ export function CompanionSheet() {
     updateConfig({ notify: v });
   };
 
+  const header = (
+    <SheetHeader
+      title="陪伴计时"
+      right={<button type="button" className={styles.navBtn} onClick={() => useCompanionStore.getState().setChatOpen(true)}>问猫猫</button>}
+      left={<button type="button" className={styles.navBtn} onClick={() => setOpen(false)}>完成</button>}
+    />
+  );
+
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent
-        className={styles.sheet}
-        header={
-          <SheetHeader
-            title="陪伴计时"
-            left={
-              <button
-                type="button"
-                className={styles.navBtn}
-                onClick={() => setOpen(false)}
-              >
-                完成
-              </button>
-            }
-          />
-        }
-      >
+      <SheetContent className={styles.sheet} header={header}>
+        <div className={styles.tabletHeader}>{header}</div>
         <div className={styles.body}>
           <div className={styles.board}>
             <Image
               src={
                 timer.phase === "work"
-                  ? "/art-packs/desktop-pet/companion-work.webp"
-                  : "/art-packs/desktop-pet/companion-rest.webp"
+                  ? "/art-packs/desktop-pet/cat-awake.webp"
+                  : "/art-packs/desktop-pet/cat-sleep.webp"
               }
-              alt={timer.phase === "work" ? "工作的小伙伴" : "休息的小伙伴"}
-              width={220}
-              height={201}
+              alt={timer.phase === "work" ? "专注的像素猫" : "熟睡的像素猫"}
+              width={144}
+              height={107}
+              unoptimized
               className={styles.pose}
               priority
             />

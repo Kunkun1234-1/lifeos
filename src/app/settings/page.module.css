@@ -7,12 +7,9 @@
   --green: var(--accent);
   --green-deep: var(--accent-strong);
   --green-ink: var(--bg-panel-ink);
-  --ink: #15231c;
-  --fg: #34423b;
-  --muted: #65736c;
-  --subtle: #89948e;
-  --border: #d9dcc3;
-  --border-soft: #e8ead8;
+  --ink: var(--fg-strong);
+  --muted: var(--fg-muted);
+  --subtle: var(--fg-subtle);
   --danger: #c5554a;
   --warn: #c9902c;
   --radius: 16px;
@@ -511,8 +508,8 @@
 
 .swatch {
   position: relative;
-  width: 28px;
-  height: 28px;
+  flex: 1;
+  height: 38px;
   border: 2px solid #fff;
   border-radius: 8px;
   box-shadow: 0 0 0 1px var(--border);
@@ -521,7 +518,7 @@
 }
 
 .swatchActive {
-  box-shadow: 0 0 0 2px var(--green);
+  box-shadow: 0 0 0 2px var(--accent-strong);
 }
 
 .swatchCheck {
@@ -1161,9 +1158,9 @@
 
 .themePreviewCard {
   position: absolute;
-  left: 10px;
-  bottom: 10px;
+  inset: auto 10px 10px;
   display: flex;
+  justify-content: space-between;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
@@ -1174,13 +1171,14 @@
 }
 
 .themePreviewText {
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--fg-muted);
 }
 
 .themePreviewBtn {
-  padding: 4px 10px;
+  background: var(--accent);
+  padding: 5px 10px;
   border-radius: 7px;
   color: #fff;
   font-size: 11px;
@@ -1258,19 +1256,29 @@
   grid-auto-flow: column;
 }
 
-.swatchAuto {
-  overflow: hidden;
-  background: linear-gradient(135deg, var(--accent) 0%, #3b82c4 50%, #8b6bb8 100%);
+.paletteHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  margin: 12px 0;
 }
 
-.autoSwatch {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  margin: 0 4px -2px 0;
-  border-radius: 4px;
-  border: 1px solid var(--border-soft);
+.followWallpaper {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-strong);
+  background: var(--bg-sunken);
+  border-radius: 10px;
+  cursor: pointer;
 }
+.followWallpaper[aria-pressed="true"] { background: var(--selection); }
+.followWallpaper:disabled { opacity: .55; cursor: default; }
+.swatchAuto { flex: 1.35; }
 
 .portraitRow {
   display: flex;
@@ -1823,6 +1831,45 @@ html[data-wallpaper="on"] .grpBody {
   line-height: 1.9;
   color: var(--fg);
 }
+
+.sheetThemeWrap {
+  padding-inline: 16px;
+  --green: var(--accent);
+  --green-deep: var(--accent-strong);
+  --green-ink: var(--bg-panel-ink);
+  --ink: var(--fg-strong);
+  --muted: var(--fg-muted);
+  --subtle: var(--fg-subtle);
+  --paper: var(--bg-card);
+  --raised: var(--bg-raised);
+}
+.sheetThemeWrap .themeCols {
+  display: flex;
+  flex-direction: column;
+}
+.sheetThemeWrap :is(.themeColLeft, .themeColRight) { display: contents; }
+.sheetThemeWrap .themePreview { aspect-ratio: 2.2; margin: 0; }
+.sheetThemeWrap .swatchRow { margin: 0 2px 18px; }
+.sheetThemeWrap .sectionLabel { font-size: 14px; font-weight: 600; color: var(--fg); }
+.sheetThemeWrap .phoneFrame { width: 74px; }
+.sheetThemeWrap .focalLayout { gap: 10px; }
+.sheetThemeWrap .wallGrid {
+  grid-template-columns: none;
+  grid-template-rows: repeat(2, auto);
+  justify-content: start;
+  grid-auto-flow: column;
+  grid-auto-columns: 29%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding: 4px;
+  margin: 0 -4px 10px;
+}
+.sheetThemeWrap .wallTile { width: 100%; scroll-snap-align: center; }
+.sheetThemeWrap .focalBlockWall { order: 1; }
+.sheetThemeWrap .sliderBlock { order: 2; }
+.sheetThemeWrap .toggleRow { order: 3; }
+.sheetThemeWrap :is(.followWallpaper, .focalTab, .focalTabActive, .swatch) { min-height: 40px; }
 
 .sheetThemeWrap .card {
   border: 0;

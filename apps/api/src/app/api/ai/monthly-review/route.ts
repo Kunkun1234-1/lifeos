@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
-import { chatJSON, llmConfigured, LLMError } from "@/lib/llm";
+import { chatJSON, getLLM, LLMError } from "@/lib/llm";
 import { startOfMonth, endOfMonth, format } from "date-fns";
 import { rateLimit } from "@/lib/rate-limit";
 import { spendResin, refundResin, ResinError, RESIN_COSTS } from "@/lib/resin";
@@ -18,13 +18,11 @@ type CoachOutput = {
 };
 
 export async function GET(req: Request) {
-  if (!llmConfigured()) {
-    return NextResponse.json(
-      { error: "AI 教练未启用：缺少 DEEPSEEK_API_KEY 配置" },
-      { status: 503 }
-    );
-  }
   const userId = await getCurrentUserId();
+  const llm = await getLLM(userId);
+  if (!llm) {
+    return NextResponse.json({ error: "请先在设置中的「AI 模型」连接服务。" }, { status: 503 });
+  }
   const limit = rateLimit(`${userId}:ai-monthly-review`, 3, 60_000);
   if (!limit.ok) {
     return NextResponse.json(
@@ -160,7 +158,7 @@ ${JSON.stringify(summary, null, 2)}
 
   let coach: CoachOutput;
   try {
-    coach = await chatJSON<CoachOutput>({
+    coach = await chatJSON<CoachOutput>(llm, {
       messages: [
         { role: "system", content: sys },
         { role: "user", content: user },
@@ -174,7 +172,7 @@ ${JSON.stringify(summary, null, 2)}
     );
     if (e instanceof LLMError) {
       return NextResponse.json(
-        { error: e.message, detail: e.detail },
+        { error: e.message },
         { status: e.status ?? 502 }
       );
     }

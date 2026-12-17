@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { analyzeEnergy } from "@/lib/energy-server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
@@ -26,6 +28,7 @@ export async function POST(req: Request) {
 
   try {
     const task = await createTask(prisma, userId, data);
+    after(async () => { await analyzeEnergy(userId, task.id); });
     return NextResponse.json(task, { status: 201 });
   } catch (error) {
     if (error instanceof TaskLinkError) {

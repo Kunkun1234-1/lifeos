@@ -14,28 +14,26 @@ function pixelsFromSource(source: CanvasImageSource): Uint8ClampedArray {
 }
 
 export async function paletteFromImageUrl(url: string): Promise<ThemeTokens> {
-  const bitmap = await createImageBitmap(await (await fetch(url)).blob());
-  const px = pixelsFromSource(bitmap);
-  bitmap.close();
-  return extractPalette(px, SAMPLE_W, SAMPLE_H);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("壁纸读取失败");
+  return paletteFromFile(await response.blob());
 }
 
-export async function paletteFromFile(file: File): Promise<ThemeTokens> {
+export async function paletteFromFile(file: Blob): Promise<ThemeTokens> {
   if (file.type.startsWith("video/")) {
     const frame = await videoFrameFromFile(file);
-    const px = pixelsFromSource(frame.bitmap);
-    frame.bitmap.close();
-    frame.release();
-    return extractPalette(px, SAMPLE_W, SAMPLE_H);
+    return extractPalette(pixelsFromSource(frame), SAMPLE_W, SAMPLE_H);
   }
   if (typeof createImageBitmap === "function") {
     try {
       const bitmap = await createImageBitmap(file);
-      const px = pixelsFromSource(bitmap);
-      bitmap.close();
-      return extractPalette(px, SAMPLE_W, SAMPLE_H);
+      try {
+        return extractPalette(pixelsFromSource(bitmap), SAMPLE_W, SAMPLE_H);
+      } finally {
+        bitmap.close();
+      }
     } catch {
-      // Fallback to HTMLImageElement on iOS WebKit for HEIC or very large photos.
+      // Fall back to HTMLImageElement for unsupported formats and iOS WebKit.
     }
   }
   const objectUrl = URL.createObjectURL(file);
@@ -53,51 +51,41 @@ export async function paletteFromFile(file: File): Promise<ThemeTokens> {
   }
 }
 
-async function videoFrameFromFile(
-  file: File,
-): Promise<{ bitmap: ImageBitmap; release: () => void }> {
+async function videoFrameFromFile(file: Blob): Promise<HTMLCanvasElement> {
   const url = URL.createObjectURL(file);
   const video = document.createElement("video");
   video.muted = true;
   video.preload = "auto";
   video.playsInline = true;
-  video.src = url;
+  let timeout: number | undefined;
   try {
     await new Promise<void>((resolve, reject) => {
-      video.onloadeddata = () => resolve();
-      video.onerror = () => reject(new Error("video decode failed"));
-    });
-    video.currentTime = Math.min(1, (video.duration || 2) / 2);
-    await new Promise<void>((resolve) => {
+      timeout = window.setTimeout(() => reject(new Error("视频解码超时")), 10000);
+      video.onerror = () => reject(new Error("视频读取失败"));
       video.onseeked = () => resolve();
+      video.onloadeddata = () => {
+        const time = Math.min(1, video.duration / 2);
+        if (time > 0) video.currentTime = time;
+        else resolve();
+      };
+      video.src = url;
     });
-    const bitmap = await createImageBitmap(video);
-    return { bitmap, release: () => URL.revokeObjectURL(url) };
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.min(1920, video.videoWidth);
+    canvas.height = Math.round((video.videoHeight * canvas.width) / video.videoWidth);
+    canvas.getContext("2d")!.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas;
   } finally {
-    video.src = "";
+    window.clearTimeout(timeout);
+    video.removeAttribute("src");
     video.load();
+    URL.revokeObjectURL(url);
   }
 }
 
 export async function posterFromVideoFile(file: File): Promise<Blob> {
-  const { bitmap, release } = await videoFrameFromFile(file);
-  try {
-    const w = Math.min(1920, bitmap.width);
-    const h = Math.round((bitmap.height * w) / bitmap.width);
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, w, h);
-    const type = "image/webp";
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, type, 0.8),
-    );
-    if (blob) return blob;
-    return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("poster encode failed"))), "image/jpeg", 0.85),
-    );
-  } finally {
-    bitmap.close();
-    release();
-  }
+  const canvas = await videoFrameFromFile(file);
+  return new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("封面生成失败"))), "image/webp", 0.8),
+  );
 }

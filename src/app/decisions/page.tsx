@@ -367,7 +367,7 @@ function NewDecisionForm({
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="font-display-en text-[max(var(--min-font,0px),10px)] uppercase tracking-[0.22em] text-[var(--gold-pale)]">
-                AI Decision Coach · DeepSeek
+                AI Decision Coach
               </div>
               <div className="mt-1 font-display text-[14px] font-bold text-[var(--fg-on-ink)]">
                 让 AI 看一眼这个决策的盲点

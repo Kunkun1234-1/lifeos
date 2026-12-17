@@ -35,6 +35,10 @@ import {
 import { useThemePortrait } from "@/stores/theme";
 import type { CommissionItem } from "@/lib/commissions";
 import type { GoalDTO, TaskDTO } from "@/lib/types";
+import { EnergyBlock, usePlan } from "./energy/plan";
+import energyStyles from "./energy/energy.module.css";
+import { useEnergy } from "./energy/provider";
+import { EnergyTop } from "./energy/controls";
 import { buildEntries } from "@/app/routines/schedule-model";
 import { todayYMD } from "@/lib/date";
 import styles from "./life-game-dashboard.module.css";
@@ -61,14 +65,18 @@ export function LifeGameDashboard() {
   return (
     <div className={styles.dashboard}>
       <div className={styles.grid}>
-        <CharacterProfile />
-        <DailyTimeline />
-        <QuestList />
-        <QuickActions />
-        <div className={styles.rightRail}>
-          <GoalPanel />
-          <AttributeRadar />
-          <RecentAchievements />
+        <div className={styles.agenda}>
+          <DailyTimeline />
+          <QuestList />
+          <QuickActions />
+        </div>
+        <div className={styles.progressRail}>
+          <CharacterProfile />
+          <div className={styles.rightRail}>
+            <GoalPanel />
+            <AttributeRadar />
+            <RecentAchievements />
+          </div>
         </div>
       </div>
     </div>
@@ -91,7 +99,7 @@ function CharacterProfile() {
         style={{ objectPosition: portrait.objectPosition }}
         alt="角色立绘"
         fill
-        sizes="270px"
+        sizes="(max-width: 760px) 100vw, 340px"
         priority
         unoptimized
       />
@@ -123,8 +131,9 @@ function DailyTimeline() {
   const routines = dashboard.data?.routines ?? queryRoutines;
   const commissions = dashboard.data?.commissions ?? queryCommissions;
   const complete = useCompleteCommission();
-  const today = todayYMD();
+  const today = useEnergy()?.data?.localDate ?? todayYMD();
 
+  const blocks = usePlan(routines ?? [], today);
   const scheduleItems = useMemo(() => {
     const routineCommissions = new globalThis.Map<string, CommissionItem>(
       (commissions?.items ?? [])
@@ -143,6 +152,7 @@ function DailyTimeline() {
       };
     });
   }, [commissions, routines, today]);
+  const unscheduled = scheduleItems.filter(item => !blocks.some(b => b.id === item.id));
 
   return (
     <section className={`${styles.panel} ${styles.schedule}`}>
@@ -156,10 +166,14 @@ function DailyTimeline() {
         })}
         href="/routines"
       />
-      {scheduleItems.length === 0 ? (
+      {blocks.length > 0 && <div className={energyStyles.strip}>
+        {[...blocks].sort((a,b) => Number(b.active) - Number(a.active) || Number(a.elapsed) - Number(b.elapsed)).map(b =>
+          <EnergyBlock key={b.id} compact block={b} commissionId={scheduleItems.find(i => i.id === b.id && !i.done)?.commissionId} />)}
+      </div>}
+      {scheduleItems.length === 0 && !blocks.length ? (
         <Link href="/routines" className={styles.scheduleNoItems}>今天尚无安排，去添加日程 →</Link>
-      ) : <div className={styles.timeline} role="list">
-        {scheduleItems.map((item) => (
+      ) : !unscheduled.length ? null : <div className={styles.timeline} role="list">
+        {unscheduled.map((item) => (
           <div
             className={styles.timeBlock}
             key={item.id}
@@ -203,7 +217,8 @@ function QuestList() {
   const [tab, setTab] = useState<"todo" | "done">("todo");
   const todo = dashboard.data?.tasksTodo ?? queryTodo ?? [];
   const done = dashboard.data?.tasksDone ?? queryDone ?? [];
-  const items = (tab === "todo" ? todo : done).slice(0, 4);
+  const energy = useEnergy();
+  const items = (tab === "todo" ? todo.filter(t => !energy?.top.some(r => r.id === t.id)) : done).slice(0, 4);
 
   return (
     <section className={`${styles.panel} ${styles.tasks}`}>
@@ -234,7 +249,8 @@ function QuestList() {
         </Link>
       </div>
 
-      {items.length === 0 ? (
+      {tab === "todo" && <EnergyTop compact />}
+      {items.length === 0 && tab === "todo" && energy?.top.length ? null : items.length === 0 ? (
         <Link href="/tasks" className={styles.empty}>
           <Sparkles size={25} />
           <span>{tab === "todo" ? "当前没有待办任务" : "还没有已完成任务"}</span>
@@ -403,14 +419,14 @@ function AttributeRadar() {
                 key={level}
                 points={radarGeometry(DIMENSIONS.map(() => level * 100)).points}
                 fill="none"
-                stroke="#d6d8c8"
+                stroke="var(--border)"
                 strokeWidth="1"
               />
             ))}
             {geometry.axes.map(([x, y], index) => (
-              <line key={index} x1="95" y1="81.5" x2={x} y2={y} stroke="#dedfd1" />
+              <line key={index} x1="95" y1="81.5" x2={x} y2={y} stroke="var(--border-soft)" />
             ))}
-            <polygon points={geometry.points} fill="rgba(57, 179, 113, .34)" stroke="#199b68" strokeWidth="2" />
+            <polygon points={geometry.points} fill="var(--accent-glow)" stroke="var(--accent)" strokeWidth="2" />
           </svg>
           {geometry.labels.map(([x, y], index) => (
             <span className={styles.radarLabel} style={{ left: x, top: y }} key={DIMENSIONS[index].key}>

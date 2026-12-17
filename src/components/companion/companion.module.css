@@ -31,8 +31,8 @@
   inset: 6px;
   width: 44px;
   height: 44px;
-  border-radius: 50%;
-  object-fit: cover;
+  image-rendering: pixelated;
+  object-fit: contain;
   pointer-events: none;
 }
 
@@ -123,6 +123,7 @@
 }
 
 .bannerIcon {
+  object-fit: contain;
   width: 30px;
   height: 30px;
   border-radius: 8px;
@@ -156,6 +157,19 @@
   width: min(430px, 94vw);
 }
 
+.tabletHeader { display: none; }
+
+@media (min-width: 721px) {
+  .tabletHeader { display: block; }
+  .sheet {
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    max-height: 88dvh;
+    overflow-y: auto;
+    border-radius: 20px;
+  }
+}
+
 .body {
   padding: 4px 16px 24px;
 }
@@ -176,14 +190,16 @@
   gap: 10px;
   padding: 18px 14px 14px;
   border-radius: 18px;
-  background: linear-gradient(180deg, #f4ead2, #e9dcbd);
-  box-shadow: inset 0 0 0 1px rgba(120, 96, 48, 0.18);
-  color: #4a3a22;
+  background: linear-gradient(180deg, var(--tint), var(--selection));
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--fg-strong);
 }
 
 .pose {
-  width: 150px;
-  height: auto;
+  width: 144px;
+  height: 82px;
+  object-fit: contain;
+  image-rendering: pixelated;
 }
 
 .segWrap {
@@ -195,24 +211,24 @@
   display: flex;
   padding: 2px;
   border-radius: 10px;
-  background: rgba(60, 50, 20, 0.12);
+  background: var(--accent-glow);
 }
 
 .seg button {
   flex: 1;
-  min-height: 32px;
+  min-height: 40px;
   padding: 4px 0;
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #4a3a22;
+  color: var(--fg-strong);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
 }
 
 .seg button[data-selected] {
-  background: #fffdf6;
+  background: var(--bg-page);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
   font-weight: 700;
 }
@@ -224,7 +240,7 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: 1px;
   line-height: 1;
-  color: #3d2f18;
+  color: var(--fg-strong);
 }
 
 .clockDone {
@@ -235,7 +251,7 @@
   width: 100%;
   height: 5px;
   border-radius: 999px;
-  background: rgba(60, 50, 20, 0.14);
+  background: var(--accent-glow);
   overflow: hidden;
 }
 
@@ -435,4 +451,19 @@ html[data-wallpaper="on"] .group {
   .banner:hover {
     filter: brightness(1.02);
   }
+}
+
+@media (max-width: 1050px) {
+  .bubble[data-docked] {
+    top: var(--safe-top);
+    left: 57px;
+    width: 44px;
+    height: 44px;
+    transform: none;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .bubble[data-docked] .bubbleHead { inset: 2px; width: 40px; height: 40px; }
+  :global(body:has(.vditor-reset:focus, .vditor-sv:focus)) .bubble { display: none; }
 }

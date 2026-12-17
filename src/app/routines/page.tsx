@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ChevronLeft,
@@ -10,7 +10,8 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
-import { useDeleteRoutine, useRoutines, useTasks } from "@/hooks/queries";
+import { Planner, usePlan } from "@/components/energy/plan";
+import { useUpdateTask, useDeleteRoutine, useRoutines, useTasks } from "@/hooks/queries";
 import { addDaysYMD, dayOfWeek, todayYMD, toYMD } from "@/lib/date";
 import type { RoutineDTO, TaskDTO } from "@/lib/types";
 import { ScheduleFormPanel } from "./components/schedule-form-panel";
@@ -20,6 +21,7 @@ import {
   buildEntries,
   calendarDatesMonday,
   decodeNotes,
+  formatTime,
   formatFullDate,
   isCalendarSchedule,
   shiftMonth,
@@ -75,7 +77,7 @@ const TONE_STYLE: Record<CategoryTone, { bg: string; fg: string; dot: string }> 
   other: { bg: "#eef0e6", fg: "#5b645f", dot: "#8a948c" },
 };
 
-const DAY_HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+const DAY_HOURS = Array.from({ length: 24 }, (_, i) => i);
 
 function toneFromArea(attributeKey?: string | null, name?: string | null): CategoryTone {
   const key = `${attributeKey ?? ""} ${name ?? ""}`.toLowerCase();
@@ -162,13 +164,15 @@ function buildCalEvents(routines: RoutineDTO[], tasks: TaskDTO[], rangeDates: st
 
   for (const task of tasks) {
     if (task.status === "CANCELED") continue;
-    const due = task.dueDate ? toYMD(new Date(task.dueDate)) : null;
+    if (task.routineId && task.scheduledDate) continue;
+    const due = task.scheduledDate ?? (task.dueDate ? toYMD(new Date(task.dueDate)) : null);
     if (!due || !dateSet.has(due)) continue;
     const tone = task.projectId
       ? "work"
       : toneFromArea(task.area?.attributeKey, task.area?.name);
     let startTime: string | null = null;
-    if (task.dueDate) {
+    if (task.scheduledStart != null) startTime = formatTime(task.scheduledStart);
+    else if (task.dueDate) {
       const d = new Date(task.dueDate);
       if (d.getHours() || d.getMinutes()) {
         startTime = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -179,7 +183,7 @@ function buildCalEvents(routines: RoutineDTO[], tasks: TaskDTO[], rangeDates: st
       title: task.title,
       date: due,
       startTime,
-      endTime: null,
+      endTime: task.scheduledEnd != null ? formatTime(task.scheduledEnd) : null,
       note: task.notes ?? "",
       tone,
       label: task.project?.title || task.area?.name || (task.projectId ? "主线" : "任务"),
@@ -219,6 +223,16 @@ export default function RoutinesPage() {
   const { data: tasks = [], isLoading: tasksLoading, isError: tasksError, refetch: refetchTasks } = useTasks();
   const [actionError, setActionError] = useState<string | null>(null);
   const deleteRoutine = useDeleteRoutine();
+  const updateTask = useUpdateTask();
+  const blocks = usePlan(routines, selectedDate);
+  const dayView = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = dayView.current;
+    if (!el || view !== "day") return;
+    const hour = selectedDate === today ? Math.max(0, new Date().getHours() - 2) : 7;
+    const row = el.children[hour] as HTMLElement;
+    el.scrollTop = row.offsetTop - (el.children[0] as HTMLElement).offsetTop;
+  }, [view, selectedDate, today]);
 
   const colorForTitle = useMemo(
     () => createEventColors([...routines.map((r) => r.title), ...tasks.map((t) => t.title)]),
@@ -597,7 +611,7 @@ export default function RoutinesPage() {
           ) : null}
 
           {view === "day" ? (
-            <div className={styles.dayView}>
+            <div className={styles.dayView} ref={dayView}>
               {DAY_HOURS.map((hour) => {
                 const label = `${String(hour).padStart(2, "0")}:00`;
                 const hourEvents = selectedEvents.filter((ev) => {
@@ -605,21 +619,38 @@ export default function RoutinesPage() {
                   return Number(ev.startTime.slice(0, 2)) === hour;
                 });
                 return (
-                  <div key={hour} className={styles.dayHourRow}>
+                  <div key={hour} className={styles.dayHourRow}
+                    onDragOver={event => { if (event.dataTransfer.types.includes("application/x-lifeos-task")) event.preventDefault(); }}
+                    onDrop={event => {
+                      event.preventDefault();
+                      const task = tasks.find(t => t.id === event.dataTransfer.getData("application/x-lifeos-task"));
+                      if (!task) return;
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      const start = hour * 60 + 15 * Math.min(3, Math.floor((event.clientY - rect.top) / rect.height * 4));
+                      updateTask.mutate({ id: task.id, schedule: { scheduledDate: selectedDate, scheduledStart: start,
+                        scheduledEnd: Math.min(1440, start + (task.estimatedMinutes ?? 30)) } },
+                        { onError: () => setActionError("未排入，请重试") });
+                    }}>
                     <div className={styles.dayHourLabel}>{label}</div>
                     <div className={styles.dayHourTrack}>
                       {hourEvents.map((ev) => {
                         const tone = colorForTitle(ev.title);
+                        const block = blocks.find(b => b.id === (ev.routine?.id ?? ev.task?.id));
                         return (
                           <button
+                            draggable={!!ev.task}
+                            onDragStart={e => ev.task && e.dataTransfer.setData("application/x-lifeos-task", ev.task.id)}
                             key={ev.id}
                             type="button"
                             className={styles.dayEvent}
-                            style={{ background: tone.bg, color: tone.fg, borderColor: tone.dot }}
+                            data-active={block?.active}
+                            style={{ background: block?.warning ? "#fff4df" : tone.bg, color: tone.fg,
+                              borderInlineStartColor: block?.warning ? "#bd7926" : tone.dot }}
                             onClick={() => openEdit(ev)}
                           >
                             <span className={styles.eventDot} style={{ background: tone.dot }} />
-                            <strong>{ev.title}</strong>
+                            <strong>{block?.active && "进行中 · "}{ev.title}</strong>
+                            {block && <span>{block.routine && block.tasks[0]?.title} {block.before}% → {block.after}%{block.warning && " · 透支预警"}</span>}
                             <span style={{ marginLeft: "auto", opacity: 0.75 }}>
                               {ev.startTime ?? "全天"}
                             </span>
@@ -659,6 +690,7 @@ export default function RoutinesPage() {
               </span>
             </div>
 
+            <Planner date={selectedDate} routines={routines} />
             {selectedEvents.length === 0 ? (
               <div className={styles.empty}>这一天还没有课表或重要事项</div>
             ) : (

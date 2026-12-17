@@ -169,6 +169,13 @@ export function applyTheme(config: ThemeConfig, root?: HTMLElement | null) {
     (typeof document !== "undefined" ? document.documentElement : null);
   if (!el) return;
   const tokens = resolveTokens(config);
+  if (typeof document !== "undefined" && el === document.documentElement) {
+    // The inline bootstrap only covers the first paint. Its wallpaper rules can
+    // otherwise survive a switch back to a solid background.
+    document.getElementById("theme-init")?.remove();
+    const chrome = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (chrome) chrome.content = tokens.bgPage;
+  }
   el.style.setProperty("--accent", tokens.accent);
   el.style.setProperty("--accent-strong", tokens.accentStrong);
   el.style.setProperty("--accent-glow", tokens.accentGlow);

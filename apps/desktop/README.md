@@ -13,17 +13,21 @@ npx install-electron --no
 npm run desktop:dev
 ```
 
-生成 macOS Apple 芯片应用与 ZIP：
+生成 macOS Apple 芯片应用、ZIP 和 DMG。
 
 ```sh
 npm run desktop:package
 ```
 
-输出 `dist/desktop/LifeOS Pet-darwin-arm64/LifeOS Pet.app` 和
-`dist/desktop/LifeOS-Pet-mac-arm64.zip`。先打开一次 `.app`，注册 `lifeos-pet://` 协议。
+版本号由 `apps/desktop/package.json` 统一管理。打包输出到 `dist/desktop/`。
+
+- `LifeOS-darwin-arm64/LifeOS.app` 是应用本体，首次打开会注册 `lifeos-pet://` 和 `lifeos://` 协议。
+- `LifeOS-mac-arm64.zip` 供本地网页下载。
+- `LifeOS-mac-arm64.dmg` 用于拖放安装。
+
 开发模式的 `desktop:dev` 不注册 macOS 协议，也不支持设置登录启动。
 应用可留在本项目目录运行，或复制到「应用程序」。不要在应用运行时重新打包覆盖它。
-此构建仅作本机使用，使用 ad-hoc 签名。分发到其他 Mac 前需 Developer ID 签名与公证。
+脚本优先使用本机开发者签名，无可用身份时回退到 ad-hoc 签名。分发到其他 Mac 前需 Developer ID 签名与公证。
 
 ## 项目入口
 
@@ -50,7 +54,7 @@ npm run desktop:package
 ## DeepSeek 翻译与问答
 
 - 桌宠旁的对话按钮、陪伴设置和托盘菜单均可打开340 × 400 的紧凑 AI 窗口，自动放在桌宠旁边；主界面只显示模式切换、回答、输入和发送，连接配置收在右上角齿轮中。
-- 在其他应用选中英文，按 **⌘⌥T** 读取选中文字并翻译成中文。需要在 macOS「系统设置 → 隐私与安全性 → 辅助功能」允许 LifeOS Pet。某些应用不提供选中文字，可复制后在 AI 窗口点「粘贴原文」，再点「翻译成中文」。未取得选中文字时不会自动发送剪贴板。
+- 在其他应用选中英文，按 **⌘⌥T** 读取选中文字并翻译成中文。需要在 macOS「系统设置 → 隐私与安全性 → 辅助功能」允许 LifeOS。某些应用不提供选中文字，可复制后在 AI 窗口点「粘贴原文」，再点「翻译成中文」。未取得选中文字时不会自动发送剪贴板。
 - 「问答」支持当前会话上下文、流式回答、停止、复制和清空；⌘Enter 发送。关闭应用后不保留对话。
 - 连接设置支持保存、更换、移除本机密钥和测试连接。默认 `deepseek-flash`，可选 `deepseek-v4-pro`。请求只发往 `https://api.deepseek.com/chat/completions`，费用由用户的 DeepSeek 账户承担。
 - 密钥通过 Electron safeStorage / macOS 钥匙串保护后保存在用户目录 `deepseek-connection-v1.json`（权限 0600），不进入源码、网页配置或安装包。前端只收到是否已配置，不会取回密钥。
@@ -63,7 +67,7 @@ npm run desktop:package
 - Electron main 创建透明无边框窗口，preload 仅公开白名单 IPC，渲染器不具备 Node.js 权限。
 - 只加载本地文件；CSP 禁止网络连接和任意脚本，拦截页面导航与新窗口。
 - 协议严格校验地址、动作及配置字段。网页消息不允许任意 URL、命令或文件路径。
-- 配置/窗口位置/计时截止时间：`~/Library/Application Support/LifeOS Pet/companion-v1.json`。
+- 配置/窗口位置/计时截止时间：`~/Library/Application Support/LifeOS/companion-v1.json`。
 - 显示器移除、尺寸变动、系统唤醒时，把窗口约束到可见工作区。
 - 透明区按当前 Canvas alpha 命中测试；计时器、设置弹窗和按钮始终可交互。
 - 渲染素材及字体位于 `renderer/assets`，字体许可见 `timer-font-license.txt`。

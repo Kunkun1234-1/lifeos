@@ -1,14 +1,12 @@
 "use client";
 
+import { EnergyInsights } from "@/components/energy/report";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  BookOpen,
-  CalendarClock,
-  CalendarDays,
-  CalendarRange,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -93,13 +91,11 @@ type ParsedContent = {
 const TABS: Array<{
   value: Tab;
   cn: string;
-  en: string;
-  icon: typeof BookOpen;
 }> = [
-  { value: "daily", cn: "每日", en: "Daily", icon: BookOpen },
-  { value: "weekly", cn: "每周", en: "Weekly", icon: CalendarDays },
-  { value: "monthly", cn: "每月", en: "Monthly", icon: CalendarRange },
-  { value: "quarterly", cn: "每季", en: "Quarterly", icon: CalendarClock },
+  { value: "daily", cn: "每日" },
+  { value: "weekly", cn: "每周" },
+  { value: "monthly", cn: "每月" },
+  { value: "quarterly", cn: "每季" },
 ];
 
 const DEFAULT_TEMPLATES: Record<Tab, ReflectionTemplate> = {
@@ -433,25 +429,20 @@ export default function ReviewPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1500px] px-3 py-4 md:px-5 lg:px-6">
+    <div className={styles.page}>
       <div
-        className={`grid gap-3 transition-[grid-template-columns] duration-200 lg:min-h-[calc(100vh-112px)] ${
-          sidebarCollapsed ? "md:grid-cols-1" : "md:grid-cols-[280px_1fr]"
+        className={`grid min-w-0 gap-5 transition-[grid-template-columns] duration-200 lg:min-h-[calc(100vh-112px)] ${
+          sidebarCollapsed ? "md:grid-cols-1" : "md:grid-cols-[240px_minmax(0,1fr)]"
         }`}
       >
         {!sidebarCollapsed ? (
-        <aside className="panel-ink ornate order-last flex flex-col overflow-hidden rounded-sm md:order-none lg:min-h-[360px]">
-          <div className="border-b border-[var(--gold)]/25 p-4">
+        <aside className={styles.archive}>
+          <div className="border-b border-[var(--border-strong)]/25 p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="font-display text-lg tracking-[0.14em] text-[var(--fg-on-ink)]">
-                  反思
-                  <span className="ml-2 font-display-en text-[11px] text-[var(--gold-pale)]">
-                    Recent
-                  </span>
-                </div>
-                <p className="mt-1.5 text-[12px] text-[var(--fg-on-ink)]/68">
-                  最近 7 周写作热力
+                <h2 className={styles.historyTitle}>书写记录</h2>
+                <p className="mt-1.5 text-[12px] text-[var(--fg-muted)]">
+                  最近 7 周
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
@@ -461,7 +452,7 @@ export default function ReviewPage() {
                   aria-label="收起反思目录"
                   aria-expanded={true}
                   onClick={toggleSidebar}
-                  className="grid h-9 w-9 place-items-center rounded-sm border border-[var(--gold)]/50 bg-white/5 text-[var(--gold-pale)] transition hover:bg-[var(--gold)]/15"
+                  className="grid h-9 w-9 place-items-center rounded-sm border border-[var(--border-strong)]/50 bg-white/5 text-[var(--accent-strong)] transition hover:bg-[var(--accent)]/15"
                 >
                   <ChevronLeft size={16} />
                 </button>
@@ -470,7 +461,7 @@ export default function ReviewPage() {
                   title="新建反思"
                   onClick={newDraft}
                   disabled={create.isPending}
-                  className="grid h-9 w-9 place-items-center rounded-sm border border-[var(--gold)]/70 bg-white/5 text-[var(--gold-pale)] transition hover:bg-[var(--gold)]/15"
+                  className="grid h-9 w-9 place-items-center rounded-sm border border-[var(--border-strong)]/70 bg-white/5 text-[var(--accent-strong)] transition hover:bg-[var(--accent)]/15"
                 >
                   <Plus size={15} />
                 </button>
@@ -489,7 +480,7 @@ export default function ReviewPage() {
                 />
               ))}
             </div>
-            <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--fg-on-ink)]/62">
+            <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--fg-muted)]">
               <span>少</span>
               <div className="flex gap-1.5">
                 {[0, 1, 2, 3].map((count) => (
@@ -502,17 +493,17 @@ export default function ReviewPage() {
 
           <div className="flex min-h-0 flex-1 flex-col p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <div className="font-display text-base tracking-[0.11em] text-[var(--fg-on-ink)]">
+              <div className="font-display text-base tracking-[0.11em] text-[var(--fg-strong)]">
                 反思目录
               </div>
-              <span className="rounded-sm border border-[var(--gold)]/35 px-2 py-0.5 font-mono text-[11px] text-[var(--gold-pale)]">
+              <span className="rounded-sm border border-[var(--border-strong)]/35 px-2 py-0.5 font-mono text-[11px] text-[var(--accent-strong)]">
                 {sortedReviews.length}
               </span>
             </div>
 
             <div className="flex-1 overflow-y-auto pr-1 lg:min-h-[280px]">
               {reviewTree.length === 0 ? (
-                <div className="grid min-h-[112px] place-items-center rounded-sm border border-dashed border-[var(--gold)]/32 bg-white/[0.04] px-4 text-center text-sm text-[var(--fg-on-ink)]/62">
+                <div className="grid min-h-[112px] place-items-center rounded-sm border border-dashed border-[var(--border-strong)]/32 bg-white/[0.04] px-4 text-center text-sm text-[var(--fg-muted)]">
                   还没有反思记录
                 </div>
               ) : (
@@ -524,13 +515,13 @@ export default function ReviewPage() {
                         <button
                           type="button"
                           onClick={() => setOpenYears((prev) => ({ ...prev, [year.year]: !yearOpen }))}
-                          className="flex w-full items-center gap-1.5 font-display text-sm tracking-[0.08em] text-[var(--fg-on-ink)]"
+                          className="flex w-full items-center gap-1.5 font-display text-sm tracking-[0.08em] text-[var(--fg-strong)]"
                         >
                           {yearOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                           {year.year}
                         </button>
                         {yearOpen && (
-                          <div className="mt-2 space-y-2 border-l border-[var(--gold)]/24 pl-3">
+                          <div className="mt-2 space-y-2 border-l border-[var(--border-strong)]/24 pl-3">
                             {year.months.map((month) => {
                               const monthKey = `${year.year}-${month.month}`;
                               const monthOpen = openMonths[monthKey] ?? true;
@@ -541,7 +532,7 @@ export default function ReviewPage() {
                                     onClick={() =>
                                       setOpenMonths((prev) => ({ ...prev, [monthKey]: !monthOpen }))
                                     }
-                                    className="flex w-full items-center gap-1.5 text-[12px] font-semibold text-[var(--gold-pale)]"
+                                    className="flex w-full items-center gap-1.5 text-[12px] font-semibold text-[var(--accent-strong)]"
                                   >
                                     {monthOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                                     {month.label}
@@ -550,7 +541,7 @@ export default function ReviewPage() {
                                     <div className="mt-1 space-y-1">
                                       {month.days.map((day) => (
                                         <div key={day.key} className="space-y-1">
-                                          <div className="px-2 pt-1 text-[max(var(--min-font,0px),10px)] text-[var(--fg-on-ink)]/48">
+                                          <div className="px-2 pt-1 text-[max(var(--min-font,0px),10px)] text-[var(--fg-muted)]">
                                             {day.label}
                                           </div>
                                           {day.entries.map((entry) => (
@@ -561,20 +552,20 @@ export default function ReviewPage() {
                       disabled={create.isPending}
                                               className={`w-full rounded-sm border px-2.5 py-2 text-left transition ${
                                                 selectedReviewId === entry.review.id
-                                                  ? "border-[var(--gold)] bg-[var(--gold)]/16"
-                                                  : "border-transparent hover:border-[var(--gold)]/30 hover:bg-white/[0.06]"
+                                                  ? "border-[var(--border-strong)] bg-[var(--selection)]"
+                                                  : "border-transparent hover:border-[var(--border-strong)]/30 hover:bg-white/[0.06]"
                                               }`}
                                             >
                                               <div className="flex items-center justify-between gap-2">
-                                                <span className="truncate text-[12px] font-semibold text-[var(--fg-on-ink)]">
+                                                <span className="truncate text-[12px] font-semibold text-[var(--fg-strong)]">
                                                   {entry.title}
                                                 </span>
-                                                <span className="shrink-0 rounded-sm bg-white/8 px-1.5 py-0.5 text-[max(var(--min-font,0px),9px)] uppercase tracking-[0.14em] text-[var(--gold-pale)]">
+                                                <span className="shrink-0 rounded-sm bg-white/8 px-1.5 py-0.5 text-[max(var(--min-font,0px),9px)] uppercase tracking-[0.14em] text-[var(--accent-strong)]">
                                                   {entry.kindLabel}
                                                 </span>
                                               </div>
                                               {entry.preview && (
-                                                <div className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[var(--fg-on-ink)]/55">
+                                                <div className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[var(--fg-muted)]">
                                                   {entry.preview}
                                                 </div>
                                               )}
@@ -599,11 +590,10 @@ export default function ReviewPage() {
         </aside>
         ) : null}
 
-        <article className={`${styles.iosCard} panel-cream framed flex min-w-0 flex-col overflow-hidden rounded-sm`}>
+        <article className={styles.iosCard}>
           <header className="border-b border-[var(--border)] px-4 py-4 md:px-6">
-            <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-              <div>
-                <div className="flex items-center gap-3">
+            <div className={styles.toolbar}>
+              <div className={styles.editorTitle}>
                   <button
                     type="button"
                     title={sidebarCollapsed ? "展开目录" : "收起目录"}
@@ -614,19 +604,11 @@ export default function ReviewPage() {
                   >
                     {sidebarCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
                   </button>
-                  <h1 className="ios-hide-mobile font-display text-3xl tracking-[0.12em] text-[var(--fg-strong)] md:text-4xl">
-                    反思
-                  </h1>
-                  <PenLine size={22} className="ios-hide-mobile text-[var(--gold-deep)]" />
-                </div>
-                <p className="ios-hide-mobile mt-1.5 max-w-2xl text-[13px] leading-relaxed text-[var(--fg-muted)]">
-                  像写随笔一样记录：左侧回看时间线，右侧切换反思周期，中间保持一张完整纸面。
-                </p>
+                  <PenLine size={20} />
+                  <h1>{selectedReview ? draft.title : "自由书写"}</h1>
               </div>
-
-              <div className="flex flex-col items-stretch gap-2 sm:items-end">
-                <div className="ios-segmented grid grid-cols-2 rounded-sm border border-[var(--border)] bg-[color-mix(in_srgb,var(--bg-card)_54%,transparent)] p-1 sm:flex">
-                  {TABS.map(({ value, cn, en, icon: Icon }) => (
+              <div className={styles.periods}>
+                  {TABS.map(({ value, cn }) => (
                     <button
                       key={value}
                       type="button"
@@ -638,37 +620,23 @@ export default function ReviewPage() {
                       }}
                       disabled={create.isPending}
                       data-selected={tab === value}
-                      className={`flex h-9 min-w-[84px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[13px] transition ${
-                        tab === value
-                          ? "bg-[var(--bg-panel-ink)] text-[var(--fg-on-ink)] shadow-sm"
-                          : "text-[var(--fg-muted)] hover:bg-[var(--gold-tint)] hover:text-[var(--fg-strong)]"
-                      }`}
+                      aria-pressed={tab === value}
                     >
-                      <Icon size={15} className="shrink-0" />
-                      <span className="font-display whitespace-nowrap">{cn}</span>
-                      <span className="hidden font-display-en whitespace-nowrap text-[max(var(--min-font,0px),9px)] min-[1400px]:inline">{en}</span>
+                      {cn}
                     </button>
                   ))}
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button
-                    type="button"
-                    variant={modelOpen ? "primary" : "secondary"}
-                    onClick={() => setModelOpen((value) => !value)}
-                    className="h-9 min-w-[108px]"
-                  >
-                    <SlidersHorizontal size={15} />
-                    Model
-                  </Button>
-                  <div className="text-[13px] text-[var(--fg-muted)]">
-                    选择模板
-                    <span className="mx-2 text-[var(--border-strong)]">·</span>
-                    <span className="font-semibold text-[var(--gold-deep)]">{templateNote?.title ?? "自由书写"}</span>
-                  </div>
-                </div>
               </div>
+              <Button
+                type="button"
+                variant={modelOpen ? "primary" : "secondary"}
+                onClick={() => setModelOpen((value) => !value)}
+                className="h-9"
+                aria-expanded={modelOpen}
+              >
+                <SlidersHorizontal size={15} />
+                模板
+              </Button>
             </div>
-
             <AnimatePresence initial={false}>
               {modelOpen && (
                 <motion.div
@@ -708,10 +676,17 @@ export default function ReviewPage() {
               )}
             </AnimatePresence>
           </header>
+          {tab !== "quarterly" && <EnergyInsights key={tab + selectedReviewId} kind={tab}
+            date={selectedReviewId ? reviews.find(r => r.id === selectedReviewId)?.createdAt.slice(0, 10) : undefined}
+            insert={text => {
+              if (!canChangeReviewContext(saveInFlight.current, uploadInFlight.current)) return;
+              updateDraft({ body: [draft.body.trimEnd(), text].filter(Boolean).join("\n\n") });
+              bumpEditorRevision(tab);
+            }} />}
 
           <section className="flex flex-1 flex-col px-4 py-4 md:px-6 md:py-5">
-            <div className={`${styles.iosInner} flex flex-1 flex-col overflow-hidden rounded-sm border border-[var(--border)] bg-[rgba(255,252,242,0.76)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.48)]`}>
-              <div className={`${styles.iosEditor} flex min-h-[420px] flex-1 flex-col bg-[linear-gradient(180deg,rgba(255,252,242,0.98),rgba(247,239,218,0.96))]`}>
+            <div className={styles.iosInner}>
+              <div className={styles.iosEditor}>
                 <PageEditor
                   key={`${tab}-${editorRevisions[tab]}`}
                   noteId={`review-${tab}`}
@@ -719,7 +694,7 @@ export default function ReviewPage() {
                   onSelectNote={(id) => router.push(`/notes/${id}`)}
                   showTitle={false}
                   outline={false}
-                  placeholder="开始书写今天的反思…"
+                  placeholder={tab === "daily" ? "今天，有什么想记下来？" : "这一段时间，有什么想记下来？"}
                   title={draft.title}
                   body={draft.body}
                   onTitleChange={() => undefined}
@@ -728,18 +703,18 @@ export default function ReviewPage() {
               </div>
 
               <div className="flex flex-col gap-3 border-t border-[var(--border)] bg-white/32 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6">
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-[var(--fg-muted)]">
-                  <span role="status" aria-live="polite">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-[var(--fg-muted)]">
+                  <span role="status" aria-live="polite" className="empty:hidden">
                     {saveStates[tab] === "dirty" ? (draftStorageStatus === "stored" ? "未保存 · 草稿已暂存本机" : draftStorageStatus === "pending" ? "未保存 · 正在暂存本机" : "未保存 · 本机暂存不可用，请保存后离开")
                       : saveStates[tab] === "saving" ? "保存中…"
                       : saveStates[tab] === "saved" ? "已保存到反思记录"
                       : saveStates[tab] === "failed" ? (draftStorageStatus === "stored" ? "保存失败 · 草稿仍在本机" : draftStorageStatus === "pending" ? "保存失败 · 正在暂存草稿" : "保存失败 · 本机暂存不可用")
-                      : selectedReview ? "历史反思已载入，保存会创建新记录。" : "手动保存"}
+                      : selectedReview ? "历史反思已载入，保存会创建新记录。" : ""}
                   </span>
                   {saveMessage && <span>{saveMessage}</span>}
-                  <span className="hidden md:inline">{templateNote?.title ?? "模板"} · {templateQuestions(templateNote?.body ?? "").length} 个问题</span>
+                  {templateNote && <span className="hidden md:inline">{templateNote.title}</span>}
                   <span>字数：{countCjkAwareWords(draft.body)}</span>
-                  <span>图片：{draft.images.length}</span>
+                  {draft.images.length > 0 && <span>图片：{draft.images.length}</span>}
                 </div>
                 <div className="flex items-center gap-2">
                   <Button
@@ -932,10 +907,10 @@ function buildHeatmap(reviews: ReviewDTO[]) {
 }
 
 function heatTone(count: number): string {
-  if (count >= 3) return "border-[var(--gold-pale)]/80 bg-[var(--gold-bright)]";
-  if (count === 2) return "border-[var(--gold)]/70 bg-[var(--gold)]/70";
-  if (count === 1) return "border-[var(--gold)]/50 bg-[var(--gold)]/35";
-  return "border-white/10 bg-white/10";
+  if (count >= 3) return "border-transparent bg-[var(--accent-strong)]";
+  if (count === 2) return "border-transparent bg-[color-mix(in_srgb,var(--accent)_68%,white)]";
+  if (count === 1) return "border-transparent bg-[color-mix(in_srgb,var(--accent)_32%,white)]";
+  return "border-transparent bg-[var(--bg-sunken)]";
 }
 
 function buildReviewTree(reviews: ReviewDTO[]) {

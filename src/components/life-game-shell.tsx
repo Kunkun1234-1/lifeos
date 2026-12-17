@@ -32,20 +32,19 @@ import {
   Library,
   Hammer,
   MoreHorizontal,
+  Music2,
   Settings,
-  Sparkles,
+  ChartNoAxesColumnIncreasing,
   Timer,
   Wallet,
   X,
-  Zap,
+
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import {
   qk,
-  type ResinSnapshot,
   type AssetsHeaderSnapshot,
   useAssetsHeader,
-  useResin,
   useTasks,
   useUpdateUser,
   useUser,
@@ -55,11 +54,15 @@ import type { UserSnapshot } from "@/lib/types";
 import { ThemeBackdrop } from "@/components/theme-backdrop";
 import { useThemeSync } from "@/stores/theme";
 import { useCompanionSync, useCompanionStore } from "@/stores/companion";
+import { CatChat } from "@/components/companion/cat-chat";
 import { CompanionBubble } from "@/components/companion/companion-bubble";
+import { useMusicPlayerStore } from "@/stores/music-player";
 import { MusicPlayer } from "@/components/music-player";
 import { useHome3DStore } from "@/stores/home-3d";
 import { Providers } from "@/app/providers";
 import styles from "./life-game-shell.module.css";
+import { EnergyCapsule } from "./energy/controls";
+import { EnergyProvider } from "./energy/provider";
 import { DesktopPetLauncher } from "@/components/desktop-pet/desktop-pet-launcher";
 
 const NAV_ITEMS = [
@@ -270,10 +273,10 @@ export function LifeGameShell({ children }: { children: ReactNode }) {
         </Providers>
       );
     }
-    if(viewMode === "3d") return <HomesteadShellFrame>{children}</HomesteadShellFrame>;
+    if(viewMode === "3d") return <EnergyProvider><HomesteadShellFrame>{children}</HomesteadShellFrame></EnergyProvider>;
   }
 
-  return <LiveAppShell pathname={pathname}>{children}</LiveAppShell>;
+  return <EnergyProvider><LiveAppShell pathname={pathname}>{children}</LiveAppShell></EnergyProvider>;
 }
 
 function HomesteadShellFrame({ children }: { children: ReactNode }) {
@@ -299,17 +302,10 @@ function DemoAppShell({
     queryFn: async () => undefined,
     enabled: false,
   });
-  const { data: resin } = useQuery<ResinSnapshot | undefined>({
-    queryKey: qk.resin,
-    queryFn: async () => undefined,
-    enabled: false,
-  });
-
   return (
     <AppShellFrame
       pathname={pathname}
       user={user}
-      resin={resin}
       onPersistMotto={() => {}}
     >
       {children}
@@ -325,7 +321,6 @@ function LiveAppShell({
   pathname: string;
 }) {
   const { data: user } = useUser();
-  const { data: resin } = useResin();
   const { data: assets } = useAssetsHeader();
   const updateUser = useUpdateUser();
 
@@ -333,7 +328,6 @@ function LiveAppShell({
     <AppShellFrame
       pathname={pathname}
       user={user}
-      resin={resin}
       assets={assets}
       onPersistMotto={(next) => {
         void updateUser.mutateAsync({ motto: next }).catch(() => {
@@ -350,14 +344,12 @@ function AppShellFrame({
   children,
   pathname,
   user,
-  resin,
   assets,
   onPersistMotto,
 }: {
   children: ReactNode;
   pathname: string;
   user?: UserSnapshot;
-  resin?: ResinSnapshot;
   assets?: AssetsHeaderSnapshot;
   onPersistMotto: (motto: string) => void;
 }) {
@@ -610,7 +602,6 @@ function AppShellFrame({
           </span>
           <span className={styles.brandTitle}>
             <strong>GAME LIFE</strong>
-            <span className={styles.brandSub}>LIFE OS</span>
           </span>
         </Link>
 
@@ -623,10 +614,11 @@ function AppShellFrame({
                 href={href}
                 className={`${styles.navLink} ${active ? styles.navLinkActive : ""}`}
                 title={label}
+                aria-current={active ? "page" : undefined}
                 aria-label={label}
               >
                 <span className={styles.navIcon}>
-                  <Icon size={20} strokeWidth={2.4} />
+                  <Icon size={20} strokeWidth={1.75} />
                 </span>
                 <span className={styles.navLabel}>{label}</span>
               </Link>
@@ -635,15 +627,12 @@ function AppShellFrame({
         </nav>
 
         <div className={styles.sideQuest}>
-          <Image
-            className={styles.guide}
-            src="/art-packs/legacy-lifeos/life-game/pixel-dragon-v1.png"
-            alt="像素龙向导"
-            width={168}
-            height={128}
-            priority
-            unoptimized
-          />
+          <button
+            type="button" className={styles.guide} aria-label="和猫猫聊天" title="和猫猫聊天"
+            onClick={() => useCompanionStore.getState().setChatOpen(true)}
+          >
+            <Image src="/art-packs/desktop-pet/cat-sleep.webp" alt="" width={126} height={63} unoptimized />
+          </button>
           {editingMottoSource === "side" ? (
             <textarea
               ref={sideEditorRef}
@@ -733,7 +722,7 @@ function AppShellFrame({
               type="button"
               data-testid="topbar-enter-3d-home"
               onClick={() => setViewMode("3d")}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#2f754a]/25 bg-[#3c8d5b] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#2f754a] active:translate-y-[1px]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-transparent bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[var(--accent-strong)] active:translate-y-[1px]"
             >
               <Home size={14} aria-hidden="true" className="shrink-0" />
               <span><span className="hidden sm:inline">进入 </span>3D 家园</span>
@@ -741,20 +730,16 @@ function AppShellFrame({
           ) : null}
 
           <div className={styles.statusArea}>
-            <div className={styles.statusCompact} role="group" data-testid="header-resin"
-              aria-label={`体力 ${resin?.current ?? 0} / ${resin?.max ?? 100}`}
-              title={`体力 ${resin?.current ?? 0} / ${resin?.max ?? 100} · ${resin?.isFull ? "体力已满" : "持续恢复中"}`}>
-              <Zap size={17} fill="#f2c728" color="#615819" aria-hidden="true" />
-              <span>{resin?.current ?? "—"}<span className={styles.statusMaximum}> / {resin?.max ?? 100}</span></span>
-            </div>
+            <EnergyCapsule className={styles.statusCompact} />
             <Link
               href="/assets"
               className={styles.statusCompact}
               data-testid="header-living"
+              data-configured={!!assets?.initialized}
               aria-label={livingChip.full}
               title={livingChip.full}
             >
-              <Banknote size={17} color="#3d8a5f" aria-hidden="true" />
+              <Banknote size={17} color="var(--accent)" aria-hidden="true" />
               <span>
                 <span className={livingChip.negative ? styles.statusNegative : undefined}>{livingChip.text}</span>
                 {livingChip.max ? <span className={styles.statusMaximum}> / {livingChip.max}</span> : null}
@@ -763,13 +748,17 @@ function AppShellFrame({
             <div className={styles.statusCompact} role="group" data-testid="header-xp"
               aria-label={`经验值 ${user?.xpIntoLevel ?? 0} / ${user?.xpForNext ?? 1000}，等级 ${user?.level ?? 1}`}
               title={`经验值 ${user?.xpIntoLevel ?? 0} / ${user?.xpForNext ?? 1000} · Lv.${user?.level ?? 1}`}>
-              <Sparkles size={17} color="#7b8e21" aria-hidden="true" />
+              <ChartNoAxesColumnIncreasing size={17} color="var(--accent)" aria-hidden="true" />
               <span className={styles.statusLevel}>Lv.{user?.level ?? 1}</span>
               <span>{user?.xpIntoLevel ?? "—"}<span className={styles.statusMaximum}> / {user?.xpForNext ?? 1000}</span></span>
             </div>
           </div>
 
           <div className={styles.utility}>
+            <button type="button" className={styles.compactCat} aria-label="和猫猫聊天"
+              onClick={() => useCompanionStore.getState().setChatOpen(true)}>
+              <Image src="/art-packs/desktop-pet/cat-awake.webp" alt="" width={38} height={28} unoptimized />
+            </button>
             <span className={styles.petLauncher}>
               <DesktopPetLauncher />
             </span>
@@ -914,12 +903,20 @@ function AppShellFrame({
                 <span className={styles.moreIconTile}><Timer size={20} /></span>
                 <span>陪伴计时</span>
               </button>
+              <button type="button" onClick={() => {
+                setMobileMoreOpen(false);
+                useMusicPlayerStore.getState().setPanelOpen(true);
+              }}>
+                <span className={styles.moreIconTile}><Music2 size={20} /></span>
+                <span>音乐播放器</span>
+              </button>
             </div>
             <Link className={styles.moreAllLink} href="/system" onClick={() => setMobileMoreOpen(false)}>打开全部模块 →</Link>
         </SheetContent>
       </Dialog.Root>
 
-      <CompanionBubble />
+      <CatChat key={user?.id} />
+      <CompanionBubble dockIdle={!detailParent} />
       <MusicPlayer />
     </div>
   );

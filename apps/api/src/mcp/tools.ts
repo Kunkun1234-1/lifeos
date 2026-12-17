@@ -1,3 +1,4 @@
+import { CalibrationSchema } from "@lifeos/contracts/energy";
 import { Buffer } from "node:buffer";
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -91,12 +92,12 @@ function omit(args: Args, keys: string[]) {
 function path(template: string, args: Args) {
   return template.replace(/:([A-Za-z][A-Za-z0-9]*)/g, (_match, key: string) => {
     const value = args[key];
-    if (typeof value !== "string" || !value) throw new Error(`Missing route parameter: ${key}`);
+    if (typeof value !== "string" || !value || value === "." || value === "..") throw new Error(`Missing route parameter: ${key}`);
     return encodeURIComponent(value);
   });
 }
 
-type ToolDefinition = {
+export type ToolDefinition = {
   name: string;
   title: string;
   description: string;
@@ -113,11 +114,14 @@ type ToolDefinition = {
   openWorld?: boolean;
 };
 
-const definitions: ToolDefinition[] = [
+export const definitions: ToolDefinition[] = [
   // Overview and read-only state
   { name: "get_dashboard", title: "Get dashboard", description: "Get the user's current LifeOS dashboard, priorities, currencies, and progress.", method: "GET", route: "/api/dashboard", schema: empty, scopes: READ },
   { name: "get_analytics", title: "Get analytics", description: "Get the user's LifeOS analytics and trend summaries.", method: "GET", route: "/api/analytics", schema: empty, scopes: READ },
   { name: "list_areas", title: "List life areas", description: "List active life areas and resolve their IDs.", method: "GET", route: "/api/areas", schema: empty, scopes: READ },
+  { name: "energy_get_report", title: "Read energy report", description: "Read an energy report ending on the given date.", method: "GET", route: "/api/energy/report", schema: z.object({ kind: z.enum(["daily", "weekly", "monthly"]), date: z.string().date().optional() }), scopes: READ, queryKeys: ["kind", "date"] },
+  { name: "energy_get_today", title: "Read energy", description: "Read today's energy, recovery status and ranked tasks.", method: "GET", route: "/api/energy/today", schema: empty, scopes: READ },
+  { name: "energy_calibrate", title: "Calibrate energy", description: "Set one or more self-reported energy levels to 20, 40, 60, 80 or 95, or record last night's sleep.", method: "POST", route: "/api/energy/calibrate", schema: action(CalibrationSchema.strip()), scopes: WRITE },
   { name: "list_tasks", title: "List tasks", description: "List tasks, optionally filtered by status, project, or milestone.", method: "GET", route: "/api/tasks", schema: z.object({ status: z.enum(["TODO", "IN_PROGRESS", "REVIEW", "DONE", "CANCELED"]).optional(), projectId: z.string().optional(), milestoneId: z.string().optional() }), scopes: READ, queryKeys: ["status", "projectId", "milestoneId"] },
   { name: "list_habits", title: "List habits", description: "List the user's active habits and recent ticks.", method: "GET", route: "/api/habits", schema: empty, scopes: READ },
   { name: "list_routines", title: "List routines", description: "List active routines and completion state.", method: "GET", route: "/api/routines", schema: empty, scopes: READ },
@@ -236,6 +240,42 @@ const definitions: ToolDefinition[] = [
   { name: "quarterly_review_coach", title: "Run quarterly review coach", description: "Spend AI resin to generate a quarterly review such as Q3-2026.", method: "GET", route: "/api/ai/quarterly-review", schema: action(z.object({ quarter: z.string().regex(/^Q[1-4]-\d{4}$/).optional() })), scopes: AI, queryKeys: ["quarter"], destructive: true, openWorld: true },
 ];
 
+// Callers authenticate the actor first. Every write still passes the same schema and audit log.
+export async function executeLifeOsTool(
+  definition: ToolDefinition, rawArgs: unknown, actor: { userId: string; clientId: string }, apiOrigin: string,
+) {
+  const args = definition.schema.parse(rawArgs) as Args;
+  const key = typeof args.idempotencyKey === "string" ? args.idempotencyKey : undefined;
+  const pathKeys = definition.pathKeys ?? [];
+  const queryKeys = definition.queryKeys ?? [];
+  const query = definition.query
+    ? definition.query(args)
+    : Object.fromEntries(queryKeys.map((name) => [name, args[name]])) as Record<string, string | number | boolean | null | undefined>;
+  const body = definition.body
+    ? definition.body(args)
+    : definition.method === "GET" || definition.method === "DELETE"
+      ? undefined
+      : omit(args, ["idempotencyKey", ...pathKeys, ...queryKeys]);
+  const execute = () => callLifeOsApi({
+    apiOrigin,
+    userId: actor.userId,
+    method: definition.method,
+    path: path(definition.route, args),
+    query,
+    body,
+    idempotencyKey: key,
+  });
+
+  if (!key) return execute();
+  return runAuditedAction({
+    ...actor,
+    toolName: definition.name,
+    idempotencyKey: key,
+    arguments: omit(args, ["idempotencyKey"]),
+    execute,
+  });
+}
+
 export function registerLifeOsTools(server: McpServer, apiOrigin: string) {
   for (const definition of definitions) {
     server.registerTool(
@@ -256,36 +296,7 @@ export function registerLifeOsTools(server: McpServer, apiOrigin: string) {
       async (rawArgs, extra) => {
         const actor = identity(extra, definition.scopes, definition.aliases);
         if ("isError" in actor) return actor;
-        const args = definition.schema.parse(rawArgs) as Args;
-        const key = typeof args.idempotencyKey === "string" ? args.idempotencyKey : undefined;
-        const pathKeys = definition.pathKeys ?? [];
-        const queryKeys = definition.queryKeys ?? [];
-        const query = definition.query
-          ? definition.query(args)
-          : Object.fromEntries(queryKeys.map((name) => [name, args[name]])) as Record<string, string | number | boolean | null | undefined>;
-        const body = definition.body
-          ? definition.body(args)
-          : definition.method === "GET" || definition.method === "DELETE"
-            ? undefined
-            : omit(args, ["idempotencyKey", ...pathKeys, ...queryKeys]);
-        const execute = () => callLifeOsApi({
-          apiOrigin,
-          userId: actor.userId,
-          method: definition.method,
-          path: path(definition.route, args),
-          query,
-          body,
-          idempotencyKey: key,
-        });
-
-        if (!key) return output(await execute());
-        return output(await runAuditedAction({
-          ...actor,
-          toolName: definition.name,
-          idempotencyKey: key,
-          arguments: omit(args, ["idempotencyKey"]),
-          execute,
-        }));
+        return output(await executeLifeOsTool(definition, rawArgs, actor, apiOrigin));
       },
     );
   }

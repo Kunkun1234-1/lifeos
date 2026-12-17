@@ -4,7 +4,7 @@
 
 /* ============================================================
    LifeOS — "Life Management System" 统一设计令牌
-   Deep-green sidebar + cream pages + lime game highlights
+   Mist surfaces, jade actions and game highlights
    ============================================================ */
 
 :root {
@@ -17,40 +17,45 @@
     "Microsoft YaHei", var(--font-geist-sans), sans-serif;
 
   /* Surfaces */
-  --bg:            #f5f6ee;
-  --bg-page:       #f5f6ee;
-  --bg-raised:     #fafbf3;
-  --bg-card:       #fffffa;
+  --bg:            #f6f9f9;
+  --bg-page:       #f6f9f9;
+  --bg-raised:     #f8fbfa;
+  --bg-card:       #ffffff;
   --bg-elevated:   #ffffff;
-  --bg-sunken:     #eef0e4;
+  --bg-sunken:     #edf3f1;
   --bg-panel:      #fffffa;
   --bg-panel-ink:  #063b2f;
 
+  --reading-surface: var(--bg-card);
+  --tint: color-mix(in srgb, var(--accent) 8%, var(--bg-elevated));
+  --selection: color-mix(in srgb, var(--accent) 14%, white);
+  --page-gap: clamp(16px, 2vw, 30px);
+
   /* Text */
   --fg:          #2f3d36;
-  --fg-strong:   #13201a;
-  --fg-muted:    #5f6d66;
-  --fg-subtle:   #8a958f;
+  --fg-strong:   #192e29;
+  --fg-muted:    #596d67;
+  --fg-subtle:   #697c76;
   --fg-on-ink:   #eef3dc;
 
   /* Lime "game" accent system */
   --gold:        #b9ca31;
-  --gold-deep:   #668b27;
+  --gold-deep:   #316f55;
   --gold-bright: #dce93d;
   --gold-pale:   #edf38b;
   --gold-tint:   rgba(185, 202, 49, 0.12);
   --gold-shimmer: linear-gradient(135deg, #6ba935 0%, #dce93d 34%, #f7f6b8 50%, #9ecb45 72%, #326b35 100%);
 
   /* Borders */
-  --border:        #dfe2cf;
-  --border-soft:   #eceee0;
-  --border-strong: #a9bf72;
+  --border:        #dfe8e5;
+  --border-soft:   #e8eeec;
+  --border-strong: #afcfc2;
 
   /* Primary accent */
-  --accent:        #249d6d;
-  --accent-strong: #096149;
-  --accent-glow:   rgba(36, 157, 109, 0.22);
-  --accent-strong-rgb: 9, 97, 73;
+  --accent:        #347b60;
+  --accent-strong: #236447;
+  --accent-glow:   rgba(52, 123, 96, 0.22);
+  --accent-strong-rgb: 35, 100, 71;
 
   /* Elemental attribute colors */
   --attr-str:  #c5554a;
@@ -546,6 +551,26 @@ a.link-gold {
 }
 
 /* Theme wallpaper: glass surfaces over the backdrop layer. */
+/* The user's opacity controls the panel. Keep a little extra paper under dense text. */
+html[data-wallpaper="on"] {
+  --reading-surface: color-mix(in srgb, var(--bg-card) 54%, var(--bg-page));
+  --tint: color-mix(in srgb, var(--accent) 8%, var(--bg-page));
+  --fg-muted: #3e534c;
+  --fg-subtle: #50635d;
+}
+
+/* Keep neutral text and separators in the same hue family as the wallpaper. */
+html[data-wallpaper="on"][data-theme-color="auto"] {
+  --fg-strong: color-mix(in srgb, var(--bg-panel-ink) 72%, #17191d);
+  --fg: color-mix(in srgb, var(--accent-strong) 32%, #303238);
+  --fg-muted: color-mix(in srgb, var(--accent-strong) 24%, #51545a);
+  --fg-subtle: color-mix(in srgb, var(--accent-strong) 20%, #64676d);
+  --border: color-mix(in srgb, var(--accent) 18%, var(--bg-page));
+  --border-soft: color-mix(in srgb, var(--accent) 10%, var(--bg-page));
+  --selection: color-mix(in srgb, var(--accent) 16%, var(--bg-page));
+  --ring: 0 0 0 3px var(--accent-glow);
+}
+
 html[data-wallpaper="on"] body {
   background: transparent;
 }
@@ -556,7 +581,7 @@ html[data-wallpaper="on"] .panel-cream {
 }
 
 html[data-wallpaper="on"] .wallpaper-chip {
-  background: color-mix(in srgb, var(--bg-card) 78%, transparent);
+  background: var(--reading-surface);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-radius: 12px;
@@ -1006,7 +1031,7 @@ html[data-vt-kind="back"]::view-transition-new(root) {
     box-sizing: border-box;
     padding: 3px 10px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--bg-card) 78%, transparent);
+    background: var(--reading-surface);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
   }

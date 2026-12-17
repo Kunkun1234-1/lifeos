@@ -4,6 +4,7 @@ const { pathToFileURL } = require('node:url');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const { createVault } = require('./ai-vault.cjs');
+const { setPanelWorkspaces } = require('./panel-workspaces.cjs');
 const { requestCompletion, cleanRequest } = require('./ai-client.cjs');
 
 const runFile = promisify(execFile);
@@ -97,13 +98,10 @@ function createDesktopAI({ bounds, onActivity, onMenuRefresh }) {
     if (!panel || panel.isDestroyed()) return;
     if (process.platform === 'darwin') {
       panel.setAlwaysOnTop(true, 'screen-saver', 2);
-      panel.setVisibleOnAllWorkspaces(true, {
-        visibleOnFullScreen: true,
-      });
     } else {
       panel.setAlwaysOnTop(true, 'screen-saver');
-      panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     }
+    setPanelWorkspaces(panel, true);
   }
 
   function ensurePanel(shouldFocus) {

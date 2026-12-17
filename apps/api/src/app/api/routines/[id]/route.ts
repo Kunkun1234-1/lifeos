@@ -32,9 +32,12 @@ export async function PATCH(req: Request, { params }: Params) {
 export async function DELETE(_req: Request, { params }: Params) {
   const userId = await getCurrentUserId();
   const { id } = await params;
-  await prisma.routine.updateMany({
-    where: { id, userId },
-    data: { archived: true },
-  });
+  await prisma.$transaction([
+    prisma.routine.updateMany({ where: { id, userId }, data: { archived: true } }),
+    prisma.task.updateMany({
+      where: { userId, routineId: id, status: { not: "DONE" } },
+      data: { routineId: null, scheduledDate: null },
+    }),
+  ]);
   return NextResponse.json({ ok: true });
 }

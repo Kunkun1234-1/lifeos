@@ -1,3 +1,4 @@
+import type { EnergyProfile } from "@lifeos/contracts/energy";
 import type { CommissionItem } from "./commissions";
 
 export type UserSnapshot = {
@@ -52,7 +53,13 @@ export type AreaDTO = {
   archived: boolean;
 };
 
-export type TaskDTO = {
+export type TaskDTO = Partial<EnergyProfile> & {
+  routineId?: string | null;
+  scheduledDate?: string | null;
+  scheduledStart?: number | null;
+  scheduledEnd?: number | null;
+  energySource?: string;
+  aiRankReason?: string | null;
   id: string;
   title: string;
   notes: string | null;

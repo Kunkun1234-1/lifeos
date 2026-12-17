@@ -1,7 +1,8 @@
+import { settleRoutineEnergy } from "@lifeos/domain/energy-log";
 import { NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
-import { grantReward } from "@/lib/rewards";
+import { grantRewardInTransaction } from "@lifeos/domain/rewards";
 import { todayYMD, addDaysYMD } from "@/lib/date";
 import { safeCheck } from "@/lib/achievements";
 
@@ -35,8 +36,8 @@ export async function POST(_req: Request, { params }: Params) {
     : 1;
   const bestStreak = Math.max(routine.streakBest, newStreak);
 
-  const [updated, _completion, reward] = await Promise.all([
-    prisma.routine.update({
+  const [updated, reward] = await prisma.$transaction(async tx => {
+    const updated = await tx.routine.update({
       where: { id },
       data: {
         streakCurrent: newStreak,
@@ -44,19 +45,21 @@ export async function POST(_req: Request, { params }: Params) {
         lastCompletedDate: today,
       },
       include: { area: true },
-    }),
-    prisma.routineCompletion.create({
+    });
+    await tx.routineCompletion.create({
       data: { routineId: id, date: today },
-    }),
-    grantReward({
+    });
+    const reward = await grantRewardInTransaction(tx, {
       userId,
       xp: routine.xpReward,
       gold: routine.goldReward,
       source: "routine",
       sourceId: id,
       areaId: routine.areaId,
-    }),
-  ]);
+    });
+    await settleRoutineEnergy(tx, userId, id, routine.title, updated.area?.attributeKey);
+    return [updated, reward] as const;
+  });
 
   after(() => safeCheck(userId));
   return NextResponse.json({ routine: updated, reward, streak: newStreak, unlocks: [] });

@@ -93,9 +93,20 @@ for (const [name, t] of Object.entries({ blue, autumn, grey })) {
     `${name} accentStrong contrast ${contrastRatio("#ffffff", t.accentStrong).toFixed(2)}`,
   );
   assert.ok(
-    contrastRatio(t.accent, t.bgCard) >= 3.0,
+    contrastRatio(t.accent, t.bgCard) >= 4.5,
     `${name} accent/bgCard contrast ${contrastRatio(t.accent, t.bgCard).toFixed(2)}`,
   );
+}
+
+// Transparent pixels must not overwhelm a small visible subject.
+const transparent = solidImage(20, 0.8, 0.5);
+for (let i = 3; i < transparent.length; i += 4) transparent[i] = 0;
+transparent.set(solidImage(215, 0.7, 0.5).slice(0, 40));
+assert.equal(extractPalette(transparent, W, H).accent, blue.accent);
+for (let h = 0; h < 360; h += 5) {
+  const t = extractPalette(solidImage(h, 0.8, 0.5), W, H);
+  assert.ok(contrastRatio(t.accent, "#ffffff") >= 4.5, `white button text at hue ${h}`);
+  assert.ok(contrastRatio(t.accentStrong, t.bgCard) >= 4.5);
 }
 
 console.log("theme-palette: all assertions passed");

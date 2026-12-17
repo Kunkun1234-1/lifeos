@@ -26,6 +26,38 @@ if (bridge) {
   syncSettings(nativeConfig, !initial.timer, false);
   bridge.onConfig(config => syncSettings(config, true, false));
   bridge.onTimerSync(external => window.__petApplyExternalTimer?.(external));
+  let noticeTimer;
+  bridge.onEnergy?.(notice => {
+    const bubble = document.getElementById('energy-bubble');
+    clearTimeout(noticeTimer);
+    const previous = mode;
+    const close = () => {
+      clearTimeout(noticeTimer);
+      bubble.hidden = true;
+      if (mode === notice.action && states[previous]) play(previous);
+    };
+    if (Object.hasOwn(states,notice.action)) play(notice.action);
+    bubble.hidden = false;
+    bubble.replaceChildren(document.createTextNode(notice.text));
+    const add = (text, action) => {
+      const button = document.createElement('button');
+      button.textContent = text;
+      button.onclick = () => { close(); action?.(); };
+      bubble.appendChild(button);
+    };
+    if (notice.kind === 'work') {
+      for (const [label,value] of [['顺手','great'],['正常','normal'],['吃力','tired']]) {
+        add(label, () => bridge.energyFeedback(value).catch(report));
+      }
+    } else if (notice.kind === 'peak' || notice.kind === 'rest') {
+      add('开始专注', () => {
+        document.querySelector('button[data-phase="work"]').click();
+        document.querySelector('#timer-start').click();
+      });
+    } else if (notice.kind === 'close') add('打开 LifeOS', () => bridge.openProject());
+    add('稍后');
+    noticeTimer = setTimeout(close, notice.kind === 'work' ? 4000 : 14000);
+  });
   bridge.onReward(info => window.__petCelebrate?.(info));
   document.querySelector('#ai-translate')?.addEventListener('click', () => bridge.openAI('translate').catch(report));
   document.querySelector('#ai-open').onclick = () => bridge.openAI('chat').catch(report);
@@ -76,7 +108,7 @@ if (bridge) {
   let pendingMove = null, moveScheduled = false;
   document.addEventListener('mousemove', event => {
     if (drag || document.querySelector('dialog[open]')) { setIgnore(false); pendingMove = null; return; }
-    if (event.target.closest('button, #clock, #clock-announcement')) { setIgnore(false); pendingMove = null; return; }
+    if (event.target.closest('button, #clock, #clock-announcement, #energy-bubble')) { setIgnore(false); pendingMove = null; return; }
     if (!nativeConfig.clickThrough) { setIgnore(false); return; }
     pendingMove = event;
     if (moveScheduled) return;

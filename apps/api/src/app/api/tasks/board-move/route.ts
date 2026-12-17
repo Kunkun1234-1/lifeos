@@ -1,3 +1,5 @@
+import { analyzeFatigue } from "@/lib/energy-server";
+import { settleTaskEnergy } from "@lifeos/domain/energy-log";
 import { NextResponse, after } from "next/server";
 import { grantRewardInTransaction } from "@lifeos/domain/rewards";
 import { prisma } from "@/lib/prisma";
@@ -73,12 +75,16 @@ export async function PATCH(req: Request) {
       include: TASK_INCLUDE,
       orderBy: [{ status: "asc" }, { boardPosition: "asc" }, { createdAt: "desc" }],
     });
-    return { tasks: updated, reward };
+    const energy = data.movedStatus === "DONE" && moving.status !== "DONE"
+      ? await settleTaskEnergy(tx, userId, moving.id) : null;
+    return { tasks: updated, reward, energy };
   });
 
   if (!result) {
     return NextResponse.json({ error: "Task not found in this project" }, { status: 404 });
   }
   if (result.reward) after(() => safeCheck(userId));
+  const receipt = result.energy;
+  if (receipt?.redLine) after(() => analyzeFatigue(userId, receipt.logId));
   return NextResponse.json(result);
 }

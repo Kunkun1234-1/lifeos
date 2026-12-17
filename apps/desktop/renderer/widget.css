@@ -50,3 +50,5 @@ dialog:not([open]){opacity:0;transform:scale(.97)}
 dialog button,dialog a{transition:background .15s,border-color .15s,color .15s,transform .12s}
 dialog button:hover{background:#f3e5cd}
 dialog button:active{transform:scale(.97)}
+#energy-bubble { position:absolute; z-index:20; bottom:1%; left:6%; right:6%; padding:8px 12px; text-align:center; background:#fffff7; color:#214535; font:600 14px/1.6 system-ui; border:1px solid #c6d2b6; box-shadow:0 4px 18px #23412e20; border-radius:18px; pointer-events:auto; }
+#energy-bubble button { display:inline-block; border:0; color:#286348; background:#e3f1dd; padding:5px 9px; border-radius:12px; margin-left:6px; cursor:pointer; }

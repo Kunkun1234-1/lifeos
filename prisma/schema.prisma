@@ -63,6 +63,20 @@ model User {
   resin          Int      @default(200)
   resinUpdatedAt DateTime @default(now())
 
+  energyMind           Int      @default(70)
+  energyBody           Int      @default(70)
+  energyDrive          Int      @default(70)
+  energyUpdatedAt      DateTime @default(now())
+  energySleepQuality   String?
+  energySleepDate      String?
+  energyChronotypeJson String   @default("{}")
+  energyLogs           EnergyLog[]
+  desktopTokens        DesktopCompanionToken[]
+  energySummaries      EnergySummary[]
+  aiConnection         AiConnection?
+  catConversations     CatConversation[]
+  catMemory            CatMemory?
+
   areas                   Area[]
   tasks                   Task[]
   milestones              Milestone[]
@@ -185,6 +199,86 @@ model Area {
 // Layer 5: Execution — Tasks / Habits / Routines
 // ============================================================
 
+model DesktopCompanionToken {
+  id         String    @id
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceName String
+  exchangeExpiresAt DateTime?
+  lastSeenAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model AiConnection {
+  userId     String  @id
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enabled    Boolean @default(true)
+  endpoint   String?
+  model      String?
+  sealedKey  String?
+}
+
+// Bounded account-level memories, independent of thread and model lifetimes.
+model CatMemory {
+  userId   String  @id
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enabled  Boolean @default(true)
+  revision Int     @default(1)
+  entries  Json    @default("[]")
+}
+
+model CatConversation {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  turns      Json
+  revision   Int      @default(1)
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+}
+
+model EnergySummary {
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  period String
+  fingerprint String
+  summary String
+
+  @@id([userId, period])
+}
+
+model EnergyLog {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localDate     String
+  hourSlot      Int
+  source        String
+  sourceId      String?
+  feedback      String?
+  mindBefore    Int
+  mindAfter     Int
+  predictedMind Int?
+  bodyBefore    Int
+  bodyAfter     Int
+  predictedBody Int?
+  driveBefore   Int
+  driveAfter    Int
+  predictedDrive Int?
+  overallAfter  Int
+  note          String?
+  createdAt     DateTime @default(now())
+
+  @@index([userId, localDate])
+  @@index([userId, createdAt])
+  @@index([userId, source, sourceId])
+}
+
 model Task {
   id        String   @id @default(cuid())
   userId    String
@@ -207,6 +301,19 @@ model Task {
   goldReward Int @default(5)
 
   completedAt DateTime?
+  estimatedMinutes Int      @default(30)
+  energyCategory   String   @default("execution")
+  mindDelta        Int      @default(-15)
+  bodyDelta        Int      @default(-5)
+  driveDelta       Int      @default(0)
+  energySource     String   @default("default")
+  aiRankReason     String?
+  routineId        String?
+  routine          Routine? @relation(fields: [routineId], references: [id], onDelete: SetNull)
+  scheduledDate    String?
+  scheduledStart   Int?
+  scheduledEnd     Int?
+
   rewardClaimedAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -281,6 +388,7 @@ model Routine {
   updatedAt DateTime @updatedAt
 
   completions RoutineCompletion[]
+  tasks       Task[]
 
   @@index([userId])
 }
@@ -1146,7 +1254,7 @@ model AgentAction {
 }
 
 // ============================================================
-// 2D Homestead Inventory & Spatial Placement
+// 3D Home Inventory & Spatial Placement
 // ============================================================
 
 model UserHomeItem {

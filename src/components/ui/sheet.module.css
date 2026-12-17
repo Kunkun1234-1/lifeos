@@ -11,7 +11,7 @@
 .content {
   position: fixed;
   z-index: 91;
-  background: var(--bg-card);
+  background: var(--bg-page);
   color: var(--fg);
 }
 

@@ -1,3 +1,5 @@
+import { adjustCost, initialProfile } from "./energy";
+import { parseRhythm, settleTaskEnergy } from "./energy-log";
 import type { PrismaClient } from "@prisma/client";
 import type {
   TaskCreateInput,
@@ -50,11 +52,17 @@ export async function createTask(
   userId: string,
   data: TaskCreateInput,
 ) {
-  const links = await resolveTaskLinks(db, userId, data);
+  const [links, user] = await Promise.all([
+    resolveTaskLinks(db, userId, data),
+    db.user.findUniqueOrThrow({ where: { id: userId }, select: { energyChronotypeJson: true } }),
+  ]);
+  const profile = initialProfile(data.title, links.attributeKey);
+  const factor = parseRhythm(user.energyChronotypeJson).costs[links.areaId || profile.energyCategory];
 
   return db.task.create({
     data: {
       userId,
+      ...adjustCost(profile, factor),
       title: data.title,
       notes: data.notes ?? null,
       areaId: links.areaId,
@@ -82,11 +90,21 @@ export async function updateTask(
   }
   const links = await resolveTaskLinks(db, userId, data, existing);
 
+  if (data.schedule && "routineId" in data.schedule) {
+    const routine = await db.routine.findFirst({
+      where: { id: data.schedule.routineId, userId, archived: false }, select: { id: true },
+    });
+    if (!routine) throw new TaskLinkError("未找到可用日程");
+  }
   return db.task.update({
     where: { id: taskId },
     data: {
       title: data.title,
       notes: data.notes,
+      ...(data.schedule !== undefined && {
+        routineId: null, scheduledDate: null, scheduledStart: null, scheduledEnd: null, ...data.schedule,
+      }),
+      ...(data.energy && { ...data.energy, energySource: "user" }),
       areaId: links.areaId,
       projectId: links.projectId,
       milestoneId: links.milestoneId,
@@ -152,7 +170,8 @@ export async function completeTask(
       include: TASK_INCLUDE,
     });
 
-    return { task: updated, reward };
+    const energy = await settleTaskEnergy(tx, userId, taskId);
+    return { task: updated, reward, energy };
   });
 }
 
@@ -184,7 +203,7 @@ async function resolveTaskLinks(
     hasAreaId && areaId
       ? db.area.findFirst({
           where: { id: areaId, userId, archived: false },
-          select: { id: true },
+          select: { id: true, attributeKey: true },
         })
       : Promise.resolve({ id: "none" }),
     shouldValidateProject && projectId
@@ -226,6 +245,7 @@ async function resolveTaskLinks(
   }
 
   return {
+    attributeKey: area && "attributeKey" in area ? area.attributeKey : undefined,
     areaId: !existing || hasAreaId ? areaId : undefined,
     projectId: !existing || hasProjectId || hasMilestoneId ? projectId : undefined,
     milestoneId:

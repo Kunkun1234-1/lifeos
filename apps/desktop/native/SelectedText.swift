@@ -170,6 +170,20 @@ func isMeaningfulSelection(_ text: String) -> Bool {
 }
 
 let args = CommandLine.arguments
+// A status-only check. Do not touch the clipboard or request Accessibility access.
+if args.contains("--meeting") {
+    let front = NSWorkspace.shared.frontmostApplication
+    let known = ["us.zoom.xos", "com.microsoft.teams2", "com.microsoft.teams", "com.tencent.meeting", "com.cisco.webexmeetingsapp", "com.apple.FaceTime"]
+    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String:Any]] ?? []
+    let full = windows.contains { entry in
+        guard let pid = entry[kCGWindowOwnerPID as String] as? Int32, pid == front?.processIdentifier,
+              let bounds = entry[kCGWindowBounds as String] as? [String:CGFloat],
+              let width = bounds["Width"], let height = bounds["Height"] else { return false }
+        return NSScreen.screens.contains { abs($0.frame.width - width) < 3 && abs($0.frame.height - height) < 3 }
+    }
+    print(known.contains(front?.bundleIdentifier ?? "") || full ? "yes" : "no")
+    exit(0)
+}
 if !args.contains("--watch") {
     emitJSON(readSelectedText(allowCopyFallback: true))
     exit(0)

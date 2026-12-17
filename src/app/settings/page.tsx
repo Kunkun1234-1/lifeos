@@ -51,6 +51,7 @@ import {
 } from "@/lib/settings-prefs";
 import { Sheet, SheetContent, SheetHeader } from "@/components/ui/sheet";
 import { ActionSheet } from "@/components/ios/action-sheet";
+import { AiSettingsPanel } from "./ai-settings";
 import { ThemeSettings } from "./theme-settings";
 import { AvatarCropDialog } from "@/components/avatar-crop-dialog";
 import styles from "./page.module.css";
@@ -68,6 +69,7 @@ const PRIORITY_OPTIONS: { key: TaskPriorityKey; label: string }[] = [
 
 const SECTION_NAV = [
   { id: "settings-account", label: "账户", icon: UserRound },
+  { id: "settings-ai", label: "AI 模型", icon: Sparkles },
   { id: "settings-appearance", label: "外观", icon: Palette },
   { id: "settings-preferences", label: "偏好", icon: Bell },
   { id: "settings-finance", label: "财务", icon: Wallet },
@@ -195,6 +197,9 @@ export default function SettingsPage() {
 
   // Deep-link: /settings#settings-vision opens the vision sheet.
   useEffect(() => {
+    if (window.location.hash === "#settings-ai") {
+      document.getElementById("settings-ai")?.scrollIntoView({ block: "start" });
+    }
     if (window.location.hash === "#settings-vision") {
       setSheet("vision");
     }
@@ -512,6 +517,11 @@ export default function SettingsPage() {
               busy={avatarSaving}
               onConfirm={(blob) => void confirmAvatarCrop(blob)}
             />
+          </section>
+
+          <section id="settings-ai" className={styles.grp}>
+            <h2 className={styles.grpTitle}>AI 模型</h2>
+            <AiSettingsPanel key={user?.id} />
           </section>
 
           {/* 2. 外观 */}
@@ -889,7 +899,7 @@ export default function SettingsPage() {
           }
         >
           <div className={styles.sheetThemeWrap}>
-            <ThemeSettings />
+            <ThemeSettings mobile />
           </div>
         </SheetContent>
       </Sheet>

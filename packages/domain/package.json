@@ -10,6 +10,8 @@
     "./milestones": "./src/milestones.ts",
     "./periodic-tasks": "./src/periodic-tasks.ts",
     "./rewards": "./src/rewards.ts",
+    "./energy": "./src/energy.ts",
+    "./energy-log": "./src/energy-log.ts",
     "./tasks": "./src/tasks.ts"
   },
   "dependencies": {

@@ -1,3 +1,4 @@
+import { analyzeFatigue } from "@/lib/energy-server";
 import { NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
@@ -32,5 +33,7 @@ export async function POST(_req: Request, { params }: Params) {
   // achievement scan. New unlocks surface on the next /api/achievements fetch.
   after(() => safeCheck(userId));
 
+  const receipt = result.energy;
+  if (receipt?.redLine) after(() => analyzeFatigue(userId, receipt.logId));
   return NextResponse.json({ ...result, unlocks: [] });
 }

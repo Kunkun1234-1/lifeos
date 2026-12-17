@@ -1,3 +1,4 @@
+import { EnergyProfileSchema } from "./energy";
 import { z } from "zod";
 import {
   AreaSummarySchema,
@@ -28,9 +29,21 @@ export const TaskCreateSchema = z.object({
 
 export const TaskUpdateSchema = TaskCreateSchema.partial().extend({
   status: TaskStatusSchema.optional(),
+  energy: EnergyProfileSchema.optional(),
+  schedule: z.union([
+    z.object({ scheduledDate: z.string().date(), routineId: z.string().min(1) }).strict(),
+    z.object({
+      scheduledDate: z.string().date(),
+      scheduledStart: z.number().int().min(0).max(1439),
+      scheduledEnd: z.number().int().min(1).max(1440),
+    }).strict().refine(v => v.scheduledStart < v.scheduledEnd),
+  ]).nullable().optional(),
 });
 
 export const TaskResponseSchema = z.object({
+  ...EnergyProfileSchema.shape,
+  energySource: z.string(),
+  aiRankReason: z.string().nullable(),
   id: z.string(),
   userId: z.string(),
   areaId: z.string().nullable(),

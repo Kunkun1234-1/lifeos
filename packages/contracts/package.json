@@ -9,6 +9,7 @@
     "./goals": "./src/goals.ts",
     "./milestones": "./src/milestones.ts",
     "./periodic-tasks": "./src/periodic-tasks.ts",
+    "./energy": "./src/energy.ts",
     "./tasks": "./src/tasks.ts"
   },
   "dependencies": {

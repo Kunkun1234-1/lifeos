@@ -64,12 +64,15 @@ export function extractPalette(
   const weight = new Float64Array(BUCKETS);
   const meanX = new Float64Array(BUCKETS);
   const meanY = new Float64Array(BUCKETS);
-  let totalW = 0;
+  let totalW = 0, visible = 0;
   for (let i = 0; i < count; i++) {
+    const alpha = rgba[i * 4 + 3] / 255;
+    if (!alpha) continue;
+    visible += alpha;
     const r = rgba[i * 4], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2];
     const { h, s, l } = rgbToHsl(r, g, b);
     if (l < 0.06 || l > 0.96) continue;
-    const w = s * (1 - Math.abs(2 * l - 1));
+    const w = alpha * s * (1 - Math.abs(2 * l - 1));
     if (w <= 0) continue;
     const bucket = Math.min(BUCKETS - 1, Math.floor(h / (360 / BUCKETS)));
     const rad = (h * Math.PI) / 180;
@@ -112,14 +115,16 @@ export function extractPalette(
   // Peak bucket saturation proxy: weighted mean saturation within peak.
   let sPeak = 0, sCount = 0;
   for (let i = 0; i < count; i++) {
+    const alpha = rgba[i * 4 + 3] / 255;
+    if (!alpha) continue;
     const r = rgba[i * 4], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2];
     const { h, s, l } = rgbToHsl(r, g, b);
     if (l < 0.06 || l > 0.96) continue;
-    if (hueDist(h, H) <= 360 / BUCKETS / 2) { sPeak += s; sCount++; }
+    if (hueDist(h, H) <= 360 / BUCKETS / 2) { sPeak += s * alpha; sCount += alpha; }
   }
   sPeak = sCount ? sPeak / sCount : 0.4;
 
-  const V = totalW / count;
+  const V = totalW / Math.max(1, visible);
   const greyscale = V < 0.06;
   if (greyscale) {
     H = 210;
@@ -132,12 +137,12 @@ export function extractPalette(
   let accentL = 0.42;
   let accent = hslToHex({ h: H, s: satAccent, l: accentL });
   const bgCard = hslToHex({ h: H, s: greyscale ? 0.1 : 0.30, l: 0.985 });
-  while (contrastRatio(accent, bgCard) < 3.0 && accentL > 0.15) {
+  while (contrastRatio(accent, bgCard) < 4.5 && accentL > 0.15) {
     accentL -= 0.02;
     accent = hslToHex({ h: H, s: satAccent, l: accentL });
   }
 
-  let strongL = 0.26;
+  let strongL = Math.min(0.26, accentL - 0.055);
   let accentStrong = hslToHex({ h: H, s: satAccent * 0.9, l: strongL });
   while (contrastRatio("#ffffff", accentStrong) < 4.5 && strongL > 0.10) {
     strongL -= 0.02;

@@ -19,12 +19,12 @@
   width: 40px;
   height: 40px;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--gold-bright) 35%, transparent);
+  border: 1px solid var(--border);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--bg-card) 8%, transparent);
-  color: var(--gold-bright);
+  background: var(--reading-surface);
+  color: var(--accent-strong);
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-sm);
   backdrop-filter: blur(6px);
   transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
@@ -33,19 +33,19 @@
 
   .fab:hover {
   transform: translateY(-1px) scale(1.04);
-  background: color-mix(in srgb, var(--bg-card) 14%, transparent);
+  background: var(--tint);
   }
 }
 
 .fab[data-playing="true"] {
   box-shadow:
     0 0 0 3px color-mix(in srgb, var(--gold-bright) 28%, transparent),
-    0 6px 16px rgba(0, 0, 0, 0.3);
+    var(--shadow-sm);
 }
 
 .fab[data-open="true"] {
   border-color: color-mix(in srgb, var(--gold-bright) 70%, transparent);
-  background: color-mix(in srgb, var(--bg-card) 16%, transparent);
+  background: var(--selection);
 }
 
 .fabRing {
@@ -373,7 +373,7 @@
   display: none;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1050px) {
   .root {
     left: auto;
     right: 12px;
@@ -381,10 +381,8 @@
     align-items: flex-end;
   }
 
-  .fab {
-    width: 40px;
-    height: 40px;
-  }
+  .fab { display: none; }
+  .panel { background: var(--bg-page); }
 }
 
 @media (max-width: 1050px) and (display-mode: standalone) {

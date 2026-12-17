@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { EnergyNudge } from "@/components/energy/companion";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useCompanionStore, formatMMSS, phaseDurationMs } from "@/stores/companion";
@@ -14,7 +15,7 @@ const Y_MAX = 76;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-export function CompanionBubble() {
+export function CompanionBubble({ dockIdle = false }: { dockIdle?: boolean }) {
   const pathname = usePathname();
   const hydrated = useCompanionStore((s) => s.hydrated);
   const config = useCompanionStore((s) => s.config);
@@ -70,7 +71,7 @@ export function CompanionBubble() {
     !hydrated ||
     !config.floating.enabled ||
     STANDALONE_PREFIXES.some((r) => pathname.startsWith(r)) ||
-    ((pathname === "/" || pathname.startsWith("/demo/home")) && viewModeHydrated && viewMode === "3d");
+    (pathname === "/" && viewModeHydrated && viewMode === "3d");
 
   if (hidden) {
     return (
@@ -86,30 +87,35 @@ export function CompanionBubble() {
   const active = timer.status === "running" || timer.status === "paused";
   const total = phaseDurationMs(config, timer.phase);
   const frac = active && total > 0 ? clamp(timer.remainingMs / total, 0, 1) : 0;
+  // Dock only the untouched default. Keep the timer and user-positioned bubbles floating.
+  const docked = dockIdle && !drag && timer.status === "idle" && side === "left" && y === 62;
   const R = 24;
   const C = 2 * Math.PI * R;
 
   return (
     <>
       <CompanionBanner banner={banner} onTap={() => { dismissBanner(); setSheetOpen(true); }} />
+      <EnergyNudge />
       <button
         type="button"
-        aria-label="陪伴计时"
+        aria-label="和猫猫聊天"
+        title="猫猫问答与陪伴计时"
         className={`${styles.bubble} ${side === "right" ? styles.bubbleRight : ""} ${
           timer.status === "finished" ? styles.bubbleDone : ""
         } ${drag ? styles.bubbleDragging : ""}`}
-        style={{ top: `${y}vh` }}
+        data-docked={docked || undefined}
+        style={docked ? undefined : { top: `${y}vh` }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
         onClick={() => {
           if (dragRef.current?.moved) return;
-          setSheetOpen(true);
+          useCompanionStore.getState().setChatOpen(true);
         }}
       >
         <Image
-          src="/art-packs/desktop-pet/companion-head.webp"
+          src="/art-packs/desktop-pet/cat-awake.webp" unoptimized
           alt=""
           width={44}
           height={44}
@@ -149,7 +155,7 @@ function CompanionBanner({
   return (
     <button type="button" className={styles.banner} onClick={onTap}>
       <Image
-        src="/art-packs/desktop-pet/companion-head.webp"
+        src="/art-packs/desktop-pet/cat-awake.webp" unoptimized
         alt=""
         width={30}
         height={30}

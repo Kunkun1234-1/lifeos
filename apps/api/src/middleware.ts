@@ -13,6 +13,11 @@ export async function middleware(request: NextRequest) {
     return response;
   }
 
+  // These exact endpoints authenticate one-use pairing codes or opaque device tokens
+  // inside the handler. Never accept those credentials as web JWTs elsewhere.
+  if (["/api/desktop-pet/exchange", "/api/desktop-pet/snapshot", "/api/desktop-pet/feedback",
+    "/api/energy/companion-snapshot"].includes(request.nextUrl.pathname)) return NextResponse.next();
+
   const authorization = request.headers.get("authorization");
   const secretValue = process.env.API_JWT_SECRET || process.env.AUTH_SECRET;
   if (!authorization?.startsWith("Bearer ")) {

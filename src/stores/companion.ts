@@ -182,6 +182,8 @@ type CompanionState = {
   timer: CompanionTimer;
   hydrated: boolean;
   sheetOpen: boolean;
+  chatOpen: boolean;
+  setChatOpen: (open: boolean) => void;
   banner: { phase: CompanionPhase; round: number } | null;
   hydrateLocal: () => void;
   updateConfig: (patch: Partial<CompanionConfig>) => void;
@@ -213,6 +215,7 @@ export const useCompanionStore = create<CompanionState>((set, get) => {
     timer: idleTimer(0),
     hydrated: false,
     sheetOpen: false,
+    chatOpen: false,
     banner: null,
 
     hydrateLocal: () => {
@@ -327,7 +330,8 @@ export const useCompanionStore = create<CompanionState>((set, get) => {
       }
     },
 
-    setSheetOpen: (open) => set({ sheetOpen: open }),
+    setSheetOpen: (open) => set(open ? { sheetOpen: true, chatOpen: false } : { sheetOpen: false }),
+    setChatOpen: (open) => set(open ? { chatOpen: true, sheetOpen: false } : { chatOpen: false }),
     dismissBanner: () => {
       if (bannerTimeout) clearTimeout(bannerTimeout);
       set({ banner: null });

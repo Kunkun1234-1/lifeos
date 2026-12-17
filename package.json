@@ -67,6 +67,9 @@
     "ios:open": "npm run open -w @lifeos/mobile",
     "macos:build": "node scripts/package-desktop.mjs",
     "macos:open": "node scripts/package-desktop.mjs && open \"dist/desktop/LifeOS-darwin-arm64/LifeOS.app\"",
+    "test:cat-chat": "tsx scripts/test-cat-chat.ts",
+    "test:cat-memory": "tsx scripts/test-cat-memory.ts",
+    "test:energy": "tsx scripts/test-energy.ts",
     "test:companion": "tsx scripts/test-companion.ts"
   },
   "prisma": {

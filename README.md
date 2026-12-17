@@ -128,10 +128,24 @@ cp .env.example .env.local
 | `MCP_OAUTH_SECRET` | 与 Web 项目相同 |
 | `MCP_AUTH_ISSUER` | `https://lifeos-topaz-chi.vercel.app` |
 | `MCP_RESOURCE_URL` | `https://lifeos-api-nine.vercel.app/mcp` |
-| `DEEPSEEK_API_KEY` | AI 教练必需；仅服务端 |
+| `DEEPSEEK_API_KEY` | 可选，未设置个人连接时使用的服务端默认密钥 |
 | `DEEPSEEK_BASE_URL` | 默认 `https://api.deepseek.com` |
 | `DEEPSEEK_MODEL` | 默认 `deepseek-chat` |
+| `LLM_ENCRYPTION_KEY` | 可选，至少 32 字符。省略时使用 `API_JWT_SECRET` 或 `AUTH_SECRET`，轮换后需重填个人密钥 |
+| `LLM_ALLOWED_BASE_URLS` | 可选，额外可信的 OpenAI 兼容接口地址，用逗号分隔。仅允许 HTTPS 或回环 HTTP |
 | `BLOB_READ_WRITE_TOKEN` | 生产媒体上传必需，由 Vercel Blob 注入 |
+
+#### 猫猫问答和应用操作
+
+应用数据库迁移后，在「设置 → AI 模型」选择服务、填写模型名和密钥并测试连接。猫猫问答、精力分析、决策和复盘共用当前账号的连接。个性化问答要求模型支持 Chat Completions 的 JSON 对象输出。测试连接只验证基础问答。
+
+点击猫猫可以新建、切换或删除对话。默认开启「结合应用数据」，发送时刷新今日精力、最多 6 个任务和 5 个日程，并带上最近 8 轮对话。模型按需请求相关记录，可能包括笔记正文、反思或账本数据。这个开关按账号保存在当前设备。关闭后只发送当前问题和最近 8 轮普通对话，其他 AI 功能仍遵循全局设置。
+
+「设置 → AI 模型 → 长期记忆」按账号管理最多 30 条习惯和偏好，每条最多 120 字。默认开启。个性化聊天用本地规则识别用户本人明确说出的固定偏好，也可直接说「记住，我喜欢上午写作」。开新对话时按问题挑选最多 6 条发给当前模型，在「查看今日概览」中可预览。普通聊天不读写记忆。暂停会保留已存条目，关闭期间不自动学习或引用。
+
+旧对话不会自动导入。「从旧对话挑选」只扫描最近 20 段对话中符合规则的个性化提问，选中并保存后才加入。记忆与聊天记录独立保存，删除一方不会清除另一方。同一对话的近期原文仍可能包含已删除的偏好。
+
+猫猫通过当前账号访问登记过的业务接口。`MCP_RESOURCE_URL` 应指向同一环境的 API。修改操作先生成草案，用户确认后服务端校验对话版本、按唯一操作号执行并保留审计记录。删除对话不会撤销操作或删除审计记录。钱包只处理应用内账本。密码、密钥、上传、重置账本和设备本地设置不开放给模型。
 
 部署后用下面命令检查配置是否生效：
 
@@ -243,7 +257,7 @@ MCP 依赖 `OAuthClient`、`OAuthAuthorizationCode`、`OAuthRefreshToken` 和 `A
 - Agent 重复确认普通操作：MCP 指令将用户明确提出的操作视为该操作的授权，不再要求每次写入重复询问。客户端自身的工具审批规则，以及未经明确授权的永久删除、消费和外发数据，仍须遵守。
 - MCP 能读不能写：旧连接没有 `lifeos:write` / `lifeos:economy` / `lifeos:ai`，断开并重新授权。
 - MCP 内部 API 401/503：两个项目的 `API_JWT_SECRET` 不同，或 secret 少于 32 字符。
-- AI 工具 503：API 项目未配置 `DEEPSEEK_API_KEY`。
+- AI 工具返回 503 时，请在「设置 → AI 模型」检查连接是否启用，或为 API 服务配置默认密钥。
 - 上传在 Vercel 失败：未连接 Vercel Blob 或缺少 `BLOB_READ_WRITE_TOKEN`。
 - ChatGPT 无法发现 MCP：API Deployment Protection 阻止公网访问，或 MCP URL 不是精确的 HTTPS `/mcp` 地址。
 
@@ -280,4 +294,4 @@ API 的 Vercel 构建入口为 `scripts/vercel-build-api.mjs`：仅 `VERCEL_ENV=
 
 ### 桌面陪伴模式
 
-透明悬浮桌宠已接入顶栏、系统设置与全部功能。支持拖动、置顶、工作/休息倒计时与本机配置保存。运行 `npm run desktop:dev`，构建 macOS 应用运行 `npm run desktop:package`。详细使用与打包说明见 [桌宠文档](apps/desktop/README.md)。
+透明悬浮桌宠已接入顶栏、3D 家园工具栏、系统设置与全部功能。支持拖动、置顶、工作/休息倒计时与本机配置保存。运行 `npm run desktop:dev`，构建 macOS 应用运行 `npm run desktop:package`。详细使用与打包说明见 [桌宠文档](apps/desktop/README.md)。

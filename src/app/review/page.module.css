@@ -1,25 +1,73 @@
-
-/* ===== iOS mobile (≤720px) ===== */
-@media (max-width: 720px) {
-  .iosCard {
-    border: 0;
-    border-radius: 18px;
-    background: var(--bg-card);
-    box-shadow: none;
+.page {
+  max-width: 1420px;
+  margin: auto;
+  padding: 22px var(--page-gap) 32px;
+}
+.archive, .iosCard {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--reading-surface);
+}
+.archive { max-height: max(520px, calc(100dvh - 112px)); }
+.archive > div:first-child { padding: 20px; }
+.archive button { border-radius: 9px; }
+.archive button:hover { background: var(--tint); }
+.historyTitle { font-size: 17px; font-weight: 610; }
+.toolbar, .editorTitle, .periods { display: flex; align-items: center; }
+.toolbar { flex-wrap: wrap; gap: 14px; }
+.editorTitle { gap: 12px; color: var(--accent-strong); flex: 1 1 165px; min-width: 0; }
+.editorTitle h1 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 20px;
+  font-weight: 620;
+  color: var(--fg-strong);
+}
+.editorTitle button { border-radius: 9px; }
+.periods { background: var(--bg-sunken); border-radius: 10px; padding: 3px; }
+.periods button {
+  color: var(--fg-muted);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 8px;
+}
+.periods button[aria-pressed=true] {
+  color: var(--accent-strong);
+  background: white;
+  box-shadow: var(--shadow-xs);
+  font-weight: 600;
+}
+.iosInner, .iosEditor { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.iosInner { overflow: hidden; border-radius: 12px; }
+.iosEditor { min-height: clamp(330px, 48vh, 600px); }
+.iosEditor :global(.vditor-reset) { font-size: 17px; line-height: 1.95; color: var(--fg-strong); }
+.iosEditor :global(.vditor-toolbar) { border-color: var(--border-soft); }
+:global(html[data-wallpaper="on"]) :is(.iosCard, .archive) { backdrop-filter: blur(18px); }
+:global(html[data-wallpaper="on"]) .iosInner { background: color-mix(in srgb, var(--bg-page) 72%, transparent); }
+@media (max-width: 767px) {
+  .page { padding: 12px; }
+  .archive { order: 1; }
+  .iosEditor { min-height: clamp(230px, calc(100dvh - 464px), 480px); }
+  .iosEditor :global(.vditor-toolbar) {
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 16px), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - 16px), transparent);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+    color: var(--fg-muted);
   }
-
-  .iosCard > header {
-    border: 0;
-  }
-
-  .iosInner {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .iosEditor {
-    border-radius: 14px;
-  }
+  .iosEditor :global(.vditor-toolbar) button { color: var(--fg-muted); }
+  .toolbar { gap: 10px; }
+  .editorTitle { flex-basis: 125px; gap: 8px; }
+  .editorTitle h1 { font-size: 17px; }
+  .periods { order: 1; width: 100%; }
+  .periods button { flex: 1; min-height: 40px; padding: 7px 2px; }
+  .iosCard > header { border: none; padding-bottom: 6px; }
+  .iosCard > section:last-child { padding: 8px; }
+  .iosInner > div:last-child { padding: 12px 8px; }
 }

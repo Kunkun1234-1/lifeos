@@ -59,8 +59,8 @@ try {
     name: 'LifeOS',
     executableName: 'LifeOS',
     appBundleId: 'com.kunkun1234.lifeos.desktop',
-    appVersion: '1.0.0',
-    buildVersion: '1',
+    appVersion: require('../apps/desktop/package.json').version,
+    buildVersion: '3',
     icon: iconPath,
     platform: 'darwin',
     arch: 'arm64',
@@ -70,7 +70,7 @@ try {
     asar: true,
     prune: false,
     extraResource: [selectionBinary],
-    ignore: [/\/tests($|\/)/, /\/native($|\/)/, /\.md$/],
+    ignore: [/\/renderer\/assets\/_shot($|\/)/, /\/tests($|\/)/, /\/native($|\/)/, /\.md$/],
     extendInfo: {
       CFBundleDisplayName: 'LifeOS',
       CFBundleURLTypes: [

@@ -17,7 +17,7 @@ export const THEME_COLORS: Array<{
   color: string;
   label: string;
 }> = [
-  { key: "green", color: "#249d6d", label: "翠绿" },
+  { key: "green", color: "#347b60", label: "翠绿" },
   { key: "blue", color: "#3b82c4", label: "晴蓝" },
   { key: "purple", color: "#8b6bb8", label: "暮紫" },
   { key: "yellow", color: "#b9ca31", label: "金翠" },
@@ -54,21 +54,21 @@ export const THEME_TOKENS: Record<
   }
 > = {
   green: {
-    accent: "#249d6d",
-    accentStrong: "#096149",
-    accentGlow: "rgba(36, 157, 109, 0.22)",
-    accentStrongRgb: "9, 97, 73",
+    accent: "#347b60",
+    accentStrong: "#236447",
+    accentGlow: "rgba(52, 123, 96, 0.22)",
+    accentStrongRgb: "35, 100, 71",
     panelInk: "#063b2f",
     gold: "#b9ca31",
-    goldDeep: "#668b27",
+    goldDeep: "#316f55",
     goldBright: "#dce93d",
     goldPale: "#edf38b",
-    borderStrong: "#9eb764",
+    borderStrong: "#afcfc2",
     success: "#249d6d",
-    bgPage: "#f5f6ee",
-    bgCard: "#fffffa",
-    bgRaised: "#fafbf3",
-    bgSunken: "#eef0e4",
+    bgPage: "#f6f9f9",
+    bgCard: "#ffffff",
+    bgRaised: "#f8fbfa",
+    bgSunken: "#edf3f1",
   },
   blue: {
     accent: "#3b82c4",

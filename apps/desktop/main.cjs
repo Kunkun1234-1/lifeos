@@ -1,8 +1,10 @@
-const { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage, screen, shell, powerMonitor } = require('electron');
+const { createEnergy, connectionCode } = require('./energy.cjs');
+const { app, safeStorage, dialog, BrowserWindow, ipcMain, Menu, Tray, nativeImage, screen, shell, powerMonitor } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createDesktopAI } = require('./ai-controller.cjs');
+const { setPanelWorkspaces } = require('./panel-workspaces.cjs');
 const {
   DEFAULT_WEB_URL,
   PROD_WEB_URL,
@@ -59,6 +61,12 @@ let companionMeta = {
 let todaySummary = { pendingCount: 0, topTasks: [] };
 
 let mainWin, win, settingsWin, tray, ai, quitting = false, drag = null, saveHandle;
+let petShouldShow = true;
+const energy = createEnergy({ app, safeStorage, dialog, getTimer: () => timer, send: notice => {
+  if (!win || win.isDestroyed() || !win.isVisible() || win.webContents.isLoadingMainFrame()) return false;
+  win.webContents.send('pet:energy', notice);
+  return true;
+} });
 let pendingOAuth = null;
 let pendingLink = process.argv.find(arg => arg.startsWith('lifeos-pet:') || arg.startsWith('lifeos:'));
 
@@ -75,7 +83,7 @@ function persist() {
       customWebUrl,
       companionMeta,
       bounds: win && !win.isDestroyed() ? win.getBounds() : stored.bounds,
-      mainBounds: mainWin && !mainWin.isDestroyed() ? mainWin.getBounds() : stored.mainBounds,
+      mainBounds: mainWin && !mainWin.isDestroyed() ? mainWin.getNormalBounds() : stored.mainBounds,
     };
     fs.writeFileSync(statePath + '.tmp', JSON.stringify(data));
     fs.renameSync(statePath + '.tmp', statePath);
@@ -154,7 +162,7 @@ function openSettings() {
   });
   if (process.platform === 'darwin') {
     settingsWin.setAlwaysOnTop(true, 'screen-saver', 2);
-    settingsWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    setPanelWorkspaces(settingsWin, true);
   }
   settingsWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   settingsWin.webContents.on('will-navigate', event => event.preventDefault());
@@ -175,22 +183,69 @@ function ignoreMouse(value) {
   if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(value && config.clickThrough && !drag, { forward: true });
 }
 
+function createPetWindow() {
+  const previous = win;
+  const bounds = fitBounds(previous?.getBounds() ?? stored.bounds, currentArea(), config.size);
+  win = new BrowserWindow({
+    ...bounds,
+    title: 'LifeOS 桌宠',
+    // Electron's macOS panels always join all Spaces. Use a plain floating
+    // window when the user limits the pet to the current desktop.
+    type: process.platform === 'darwin' && config.allWorkspaces ? 'panel' : undefined,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    alwaysOnTop: config.alwaysOnTop,
+    show: false,
+    skipTaskbar: true,
+    acceptFirstMouse: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: false,
+      devTools: !app.isPackaged,
+    },
+  });
+  if (previous) {
+    clearTimeout(drag?.interval);
+    drag = null;
+    previous.destroy();
+  }
+  applyPetWindowFlags();
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', event => event.preventDefault());
+  win.webContents.session.setPermissionRequestHandler((_, __, callback) => callback(false));
+  win.on('close', event => { if (!quitting) { event.preventDefault(); hidePet(); } });
+  win.on('move', queueSave);
+  win.webContents.on('did-finish-load', () => {
+    if (petShouldShow) showPet();
+    if (pendingLink) {
+      const link = pendingLink;
+      pendingLink = null;
+      handleLink(link);
+    }
+  });
+  win.loadFile(path.join(__dirname, 'renderer/index.html'));
+}
+
 function applyPetWindowFlags() {
   if (!win || win.isDestroyed()) return;
   if (process.platform === 'darwin') {
-    // Use screen-saver level + true FullScreenAuxiliary (without skipTransformProcessType)
-    // so macOS WindowServer displays the floating pet across EVERY desktop & native fullscreen Space.
     win.setAlwaysOnTop(config.alwaysOnTop, config.alwaysOnTop ? 'screen-saver' : 'normal', 1);
-    win.setVisibleOnAllWorkspaces(config.allWorkspaces, {
-      visibleOnFullScreen: config.allWorkspaces,
-    });
   } else {
     win.setAlwaysOnTop(config.alwaysOnTop, 'screen-saver');
-    win.setVisibleOnAllWorkspaces(config.allWorkspaces, { visibleOnFullScreen: config.allWorkspaces });
   }
+  setPanelWorkspaces(win, config.allWorkspaces);
 }
 
 function showPet() {
+  petShouldShow = true;
   if (!win || win.isDestroyed()) return;
   applyPetWindowFlags();
   if (process.platform === 'darwin' && typeof win.showInactive === 'function') {
@@ -204,6 +259,7 @@ function showPet() {
 }
 
 function hidePet() {
+  petShouldShow = false;
   if (!win || win.isDestroyed()) return;
   win.hide();
   refreshMenus();
@@ -241,13 +297,15 @@ function applyConfig(patch, notify = true) {
   }
   config = next;
   if (win && !win.isDestroyed()) {
-    applyPetWindowFlags();
-    if (next.size !== previous.size) {
-      win.setBounds(fitBounds(win.getBounds(), currentArea(), config.size));
-      placeSettings();
+    if (process.platform === 'darwin' && next.allWorkspaces !== previous.allWorkspaces) {
+      createPetWindow();
+    } else {
+      applyPetWindowFlags();
+      if (next.size !== previous.size) win.setBounds(fitBounds(win.getBounds(), currentArea(), config.size));
+      if (notify) win.webContents.send('pet:config', config);
     }
+    if (next.size !== previous.size) placeSettings();
     ignoreMouse(false);
-    if (notify) win.webContents.send('pet:config', config);
   }
   persist();
   refreshMenus();
@@ -279,6 +337,8 @@ function createMainWindow() {
   mainWin = new BrowserWindow({
     ...bounds,
     title: 'LifeOS',
+    frame: true,
+    titleBarStyle: 'default',
     backgroundColor: '#f5f6ee',
     minWidth: 420,
     minHeight: 560,
@@ -291,6 +351,14 @@ function createMainWindow() {
       devTools: !app.isPackaged || process.env.LIFEOS_DEVTOOLS === '1',
     },
   });
+
+  if (process.platform === 'darwin') {
+    const restoreWindowButtons = () => {
+      if (!mainWin.isFullScreen()) mainWin.setWindowButtonVisibility(true);
+    };
+    mainWin.on('show', restoreWindowButtons);
+    mainWin.on('leave-full-screen', restoreWindowButtons);
+  }
 
   mainWin.once('ready-to-show', () => {
     if (!mainWin || mainWin.isDestroyed()) return;
@@ -521,6 +589,13 @@ function handleLink(raw) {
     sendCompanionActionToMain({ open: true });
     return;
   }
+  const code = connectionCode(raw);
+  if (code) {
+    if (!win || win.webContents.isLoading()) { pendingLink = raw; return; }
+    showPet();
+    void energy.connect(code).catch(() => dialog.showErrorBox('连接失败', '请确认网络和本机钥匙串可用，再从设置页重新连接。'));
+    return;
+  }
   const parsed = parseLink(raw);
   if (!parsed) return;
   if (!win || win.webContents.isLoading()) { pendingLink = raw; return; }
@@ -543,6 +618,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => {
     quitting = true;
     ai?.dispose();
+    energy.stop();
     clearInterval(drag?.interval);
     persist();
   });
@@ -551,52 +627,13 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    if (process.platform === 'darwin') app.setActivationPolicy('regular');
     app.setAboutPanelOptions({
       applicationName: 'LifeOS',
-      applicationVersion: '1.0.0',
-      version: '1',
+      applicationVersion: require('./package.json').version,
+      version: '3',
       copyright: '© 2026 LifeOS · 人生游戏',
     });
-    const bounds = fitBounds(stored.bounds, currentArea(), config.size);
-    win = new BrowserWindow({
-      ...bounds,
-      title: 'LifeOS 桌宠',
-      type: process.platform === 'darwin' ? 'panel' : undefined,
-      frame: false,
-      transparent: true,
-      backgroundColor: '#00000000',
-      hasShadow: false,
-      resizable: false,
-      maximizable: false,
-      fullscreenable: false,
-      alwaysOnTop: config.alwaysOnTop,
-      show: false,
-      skipTaskbar: true,
-      acceptFirstMouse: true,
-      webPreferences: {
-        preload: path.join(__dirname, 'preload.cjs'),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-        backgroundThrottling: false,
-        devTools: !app.isPackaged,
-      },
-    });
-    applyPetWindowFlags();
-    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    win.webContents.on('will-navigate', event => event.preventDefault());
-    win.webContents.session.setPermissionRequestHandler((_, __, callback) => callback(false));
-    win.on('close', event => { if (!quitting) { event.preventDefault(); hidePet(); } });
-    win.on('move', queueSave);
-    win.webContents.on('did-finish-load', () => {
-      showPet();
-      if (pendingLink) {
-        const link = pendingLink;
-        pendingLink = null;
-        handleLink(link);
-      }
-    });
-
     // A monochrome template icon remains visible in light and dark macOS menu bars.
     const icon = nativeImage.createFromPath(path.join(__dirname, 'tray.png'));
     ai = createDesktopAI({
@@ -616,6 +653,10 @@ if (!app.requestSingleInstanceLock()) {
     refreshMenus();
 
     // --- Pet & Settings IPC (strictly limited to local pet/settings windows) ---
+    void energy.start();
+    ipcMain.handle('pet:energy-feedback', (event, value) => {
+      if (trustedPet(event)) return energy.feedback(value);
+    });
     ipcMain.handle('pet:read', event => {
       if (!trusted(event)) throw new Error('Untrusted renderer');
       return { config, timer, packaged: app.isPackaged };
@@ -633,7 +674,9 @@ if (!app.requestSingleInstanceLock()) {
       const next = cleanTimer(value);
       if (!next) throw new Error('Invalid timer');
       const prevStatus = companionMeta.prevStatus;
+      const beforeTimer = timer;
       timer = next;
+      energy.transition(beforeTimer, timer);
       config = { ...config, workMinutes: next.durations.work, restMinutes: next.durations.rest };
       const now = Date.now();
       const converted = petTimerToWebCompanion(next, { ...companionMeta, prevStatus }, now);
@@ -729,7 +772,9 @@ if (!app.requestSingleInstanceLock()) {
       const now = Date.now();
       const nextTimer = webCompanionToPetTimer(payload, now);
       if (!nextTimer) return false;
+      const beforeTimer = timer;
       timer = nextTimer;
+      energy.transition(beforeTimer, timer);
       config = { ...config, workMinutes: nextTimer.durations.work, restMinutes: nextTimer.durations.rest };
       companionMeta = {
         round: Number.isInteger(payload?.round) && payload.round >= 0 ? payload.round : companionMeta.round,
@@ -803,7 +848,7 @@ if (!app.requestSingleInstanceLock()) {
         placeSettings();
         win.webContents.send('pet:command', 'resume');
       }
-      if (mainWin && !mainWin.isDestroyed()) {
+      if (mainWin && !mainWin.isDestroyed() && !mainWin.isFullScreen() && !mainWin.isMinimized()) {
         mainWin.setBounds(fitMainBounds(mainWin.getBounds(), currentMainArea()));
       }
     };
@@ -816,7 +861,7 @@ if (!app.requestSingleInstanceLock()) {
       app.setAsDefaultProtocolClient('lifeos');
     }
 
-    win.loadFile(path.join(__dirname, 'renderer/index.html'));
+    createPetWindow();
     if (!process.env.LIFEOS_PET_HEADLESS_MAIN) {
       createMainWindow();
     }
