@@ -76,7 +76,11 @@ const themes = [
   /专注|工作|学习|写作|阅读|读书|任务|番茄|效率|focus|work|study/i,
   /运动|健身|跑步|散步|瑜伽|锻炼|exercise|run/i,
   /吃|喝|餐|饮食|咖啡|食物|food|coffee/i,
-  /钱|存款|消费|储蓄|财务|攒|预算|saving|budget/i,
+  /钱|存款|消费|储蓄|财务|攒|预算|支出|收入|账本|saving|budget/i,
+  /知识库|笔记|摘录|整理资料|剪藏|notes?|knowledge/i,
+  /复盘|反思|日记|回顾|review|journal/i,
+  /项目|里程碑|目标|优先级|工坊|projects?|goals?/i,
+  /家园|家具|房间|装饰|furniture/i,
 ];
 export function recall(entries: Memory[], question: string): Memory[] {
   const q = normalize(question);

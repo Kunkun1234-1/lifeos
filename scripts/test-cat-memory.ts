@@ -29,3 +29,8 @@ const overflow = incorporate(many, facts, id);
 assert.ok(overflow.full);
 assert.deepEqual(overflow.entries, many);
 console.log("Cat memory extraction, corrections, recall and limits passed");
+
+const modulePrefs = incorporate([], ["我喜欢笔记用分点整理", "我喜欢用三个问题复盘", "我习惯家园用浅色家具"], id);
+assert.equal(recall(modulePrefs.entries, "帮我整理知识库")[0]?.text, "我喜欢笔记用分点整理");
+assert.equal(recall(modulePrefs.entries, "写今天的反思")[0]?.text, "我喜欢用三个问题复盘");
+assert.equal(recall(modulePrefs.entries, "怎么装饰房间")[0]?.text, "我习惯家园用浅色家具");

@@ -10,10 +10,10 @@ const title = (s: string) => s.replace(/\s+/g, " ").slice(0, 100);
 export async function catContext(userId: string): Promise<CatContext> {
   const day = await energyToday(userId);
   const { localDate, minute, current, candidates } = day;
-  const routines = await prisma.routine.findMany({
+  const [routines, awaitingReview] = await Promise.all([prisma.routine.findMany({
     where: { userId, archived: false, completions: { none: { date: localDate } } },
     select: { id: true, title: true, notes: true, daysOfWeek: true },
-  });
+  }), prisma.task.count({ where: { userId, status: "REVIEW" } })]);
   // Read only the structured clock fields. Never send private notes or raw records.
   const slots = new Map<string, { start: number; end: number; title: string }>();
   for (const r of routines) {
@@ -47,6 +47,6 @@ export async function catContext(userId: string): Promise<CatContext> {
     tasks: tasks.slice(0, 6).map(({ id, title, detail }) => ({ id, title, detail })),
     schedule: [...slots.values()].filter(s => s.end > minute).sort((a, b) => a.start - b.start).slice(0, 5)
       .map(s => clock(s.start) + "–" + clock(s.end) + " " + s.title + (isNow(s) ? "（当前时段）" : "")),
-    progress: "今天完成 " + day.todayCore + " 项核心任务，共有 " + candidates.length + " 项未完成任务",
+    progress: "今天完成 " + day.todayCore + " 项核心任务，共有 " + (candidates.length + awaitingReview) + " 项未完成任务（含 " + awaitingReview + " 项待验收）",
   };
 }

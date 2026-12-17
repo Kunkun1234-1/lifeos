@@ -32,6 +32,7 @@ export type CatTurn = {
   answer: string;
   personal?: boolean;
   sources?: string[];
+  localFact?: boolean;
   balancePools?: import("./finance").WalletPoolKey[];
   remembered?: string[];
   memoryFull?: boolean;
