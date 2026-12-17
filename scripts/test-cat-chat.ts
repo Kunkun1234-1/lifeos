@@ -52,8 +52,19 @@ for (const question of [original, "查一下我的储蓄池余额", "我现在�
 assert.deepEqual(balancePools("那自由池呢？"), ["flexible"]);
 assert.deepEqual(balancePools("生活费池和储蓄池各有多少钱"), ["living", "savings"]);
 assert.deepEqual(balancePools("钱包总余额"), ["living", "savings", "flexible"]);
-assert.deepEqual(balancePools("现在呢？", { personal: true, question: original, answer: "没查到" }), ["savings"]);
-assert.deepEqual(balancePools("现在呢？", { question: original, answer: "没查到" }), []);
+const previous = { personal: true, question: original, answer: "没查到", sources: ["今日概览"] };
+const challenge = { ...previous, question: "你不能查询钱包吗》", answer: "现在就查" };
+const retry = { ...previous, question: "查一下", answer: "没有数据" };
+assert.deepEqual(balancePools("现在呢？", [previous]), ["savings"]);
+assert.deepEqual(balancePools(challenge.question, [previous]), ["savings"]);
+assert.deepEqual(balancePools("查一下", [previous, challenge]), ["savings"]);
+assert.deepEqual(balancePools("再查一下", [previous, challenge, retry]), ["savings"]);
+assert.deepEqual(balancePools("查一下", [{ ...retry, balancePools: ["living"] }]), ["living"]);
+assert.deepEqual(balancePools("查一下", [previous, { ...previous, question: "哪篇笔记？" }]), []);
+assert.deepEqual(balancePools("现在呢？", [previous, { ...previous, personal: false }]), []);
+assert.deepEqual(balancePools("查一下"), []);
+assert.deepEqual(balancePools(challenge.question), ["living", "savings", "flexible"]);
+assert.deepEqual(balancePools("那自由池呢？", [previous]), ["flexible"]);
 for (const q of ["转入储蓄池 200 元", "我这月往储蓄池存了多少？", "查询储蓄池流水", "我的储蓄池有多少钱，帮我规划预算", "不要查我的余额", "我喜欢存钱", "这双鞋多少钱？"]) {
   assert.deepEqual(balancePools(q), [], q);
 }

@@ -9,14 +9,33 @@ const aliases = {
   flexible: /自由池|自由资金|流动资金|flexible/gi,
 };
 
-// Only handle standalone balance lookups. Leave transactions, time ranges,
-// advice and compound requests in the normal tool/confirmation flow.
-export function balancePools(question: string, previous?: CatTurn): WalletPoolKey[] {
-  const q = question.normalize("NFKC").replace(/[\s，,、。.!?]/g, "");
-  if (previous?.personal && /^(?:那)?(?:现在呢|再查一次|再查一下|刷新余额|现在还有多少(?:钱)?)$/.test(q)) {
-    return previous.balancePools ?? balancePools(previous.question);
-  }
+const normalize = (question: string) => question.normalize("NFKC").replace(/[\s，,、。.!?》>]/g, "");
+const retry = /^(?:那)?(?:请|你|帮我|你帮我)?(?:再|继续|重新)?(?:查一下|查下|查查|查一次|查吧|查到了吗|看一下|看看|现在呢|刷新余额|现在还有多少(?:钱)?)$/;
+const walletCheck = /^(?:你)?(?:能不能|可以|不能|能|可以帮我|能帮我)?(?:查询|查一下|查看|查|看一下|看)(?:我的)?钱包(?:余额)?(?:吗|么|吧)?$/;
 
+export function balancePools(question: string, history: readonly CatTurn[] = []): WalletPoolKey[] {
+  const q = normalize(question);
+  if (!retry.test(q) && !walletCheck.test(q)) return directPools(q);
+
+  // Old conversations may have only a question and an ungrounded answer.
+  // Follow consecutive requests only, never the assistant's own claims.
+  let wallet = walletCheck.test(q);
+  for (const turn of history.slice(-6).reverse()) {
+    if (!turn.personal || turn.action) break;
+    if (turn.balancePools?.length) return turn.balancePools;
+    const prior = normalize(turn.question);
+    if (walletCheck.test(prior)) wallet = true;
+    else if (!retry.test(prior)) {
+      const pools = directPools(prior);
+      if (pools.length) return pools;
+      break;
+    }
+  }
+  return wallet ? [...WALLET_POOL_TYPES] : [];
+}
+
+// Leave transactions, time ranges, advice and compound requests to the model.
+function directPools(q: string): WalletPoolKey[] {
   let rest = q;
   const selected = WALLET_POOL_TYPES.filter(key => {
     const before = rest;
@@ -48,8 +67,8 @@ export function describeBalances(requested: WalletPoolKey[], pools: Balance[]) {
   return lines.join("\n");
 }
 
-export async function balanceReply(userId: string, question: string, previous?: CatTurn): Promise<CatTurn | null> {
-  const requested = balancePools(question, previous);
+export async function balanceReply(userId: string, question: string, history: readonly CatTurn[]): Promise<CatTurn | null> {
+  const requested = balancePools(question, history);
   if (!requested.length) return null;
   const turn = { question, personal: true, balancePools: requested };
   try {

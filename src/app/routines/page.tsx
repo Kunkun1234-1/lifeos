@@ -20,6 +20,7 @@ import {
   DAY_LABELS,
   buildEntries,
   calendarDatesMonday,
+  dayRows,
   decodeNotes,
   formatTime,
   formatFullDate,
@@ -76,8 +77,6 @@ const TONE_STYLE: Record<CategoryTone, { bg: string; fg: string; dot: string }> 
   travel: { bg: "#eef6df", fg: "#5a7a28", dot: "var(--gold)" },
   other: { bg: "#eef0e6", fg: "#5b645f", dot: "#8a948c" },
 };
-
-const DAY_HOURS = Array.from({ length: 24 }, (_, i) => i);
 
 function toneFromArea(attributeKey?: string | null, name?: string | null): CategoryTone {
   const key = `${attributeKey ?? ""} ${name ?? ""}`.toLowerCase();
@@ -229,10 +228,11 @@ export default function RoutinesPage() {
   useEffect(() => {
     const el = dayView.current;
     if (!el || view !== "day") return;
-    const hour = selectedDate === today ? Math.max(0, new Date().getHours() - 2) : 7;
-    const row = el.children[hour] as HTMLElement;
-    el.scrollTop = row.offsetTop - (el.children[0] as HTMLElement).offsetTop;
-  }, [view, selectedDate, today]);
+    const hour = selectedDate === today ? new Date().getHours() - 2 : 0;
+    const row = el.querySelector<HTMLElement>(`[data-hour="${hour}"]`);
+    const first = el.firstElementChild as HTMLElement | null;
+    el.scrollTop = row && first ? row.offsetTop - first.offsetTop : 0;
+  }, [view, selectedDate, today, routinesLoading, tasksLoading]);
 
   const colorForTitle = useMemo(
     () => createEventColors([...routines.map((r) => r.title), ...tasks.map((t) => t.title)]),
@@ -612,14 +612,10 @@ export default function RoutinesPage() {
 
           {view === "day" ? (
             <div className={styles.dayView} ref={dayView}>
-              {DAY_HOURS.map((hour) => {
+              {dayRows(selectedEvents).map(({ hour, events: hourEvents }) => {
                 const label = `${String(hour).padStart(2, "0")}:00`;
-                const hourEvents = selectedEvents.filter((ev) => {
-                  if (!ev.startTime) return hour === 8;
-                  return Number(ev.startTime.slice(0, 2)) === hour;
-                });
                 return (
-                  <div key={hour} className={styles.dayHourRow}
+                  <div key={hour} data-hour={hour} className={styles.dayHourRow}
                     onDragOver={event => { if (event.dataTransfer.types.includes("application/x-lifeos-task")) event.preventDefault(); }}
                     onDrop={event => {
                       event.preventDefault();

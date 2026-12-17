@@ -17,6 +17,16 @@ export const HOUR_HEIGHT = 112;
 export const TIMELINE_TOP_PADDING = 16;
 export const GRID_HEIGHT = ((TIME_END - TIME_START) / 60) * HOUR_HEIGHT + TIMELINE_TOP_PADDING + 8;
 
+// Keep scheduled night events reachable without drawing empty sleep hours.
+export function dayRows<T extends { startTime: string | null }>(events: readonly T[]) {
+  const rows = Array.from({ length: 24 }, (_, hour) => ({ hour, events: [] as T[] }));
+  for (const event of events) {
+    const hour = event.startTime ? Number(event.startTime.slice(0, 2)) : 8;
+    rows[hour]?.events.push(event);
+  }
+  return rows.filter(row => (row.hour >= TIME_START / 60 && row.hour < 23) || row.events.length);
+}
+
 export type ScheduleView = "timeline" | "ideal" | "actual";
 
 export type ScheduleEntry = {

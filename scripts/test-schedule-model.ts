@@ -7,6 +7,7 @@ import {
   calendarDates,
   completionSummary,
   conflictIds,
+  dayRows,
   decodeNotes,
   encodeNotes,
   routineMatchesDate,
@@ -16,6 +17,14 @@ import {
   rangesOverlap,
   tasksForDate,
 } from "../src/app/routines/schedule-model";
+
+const daytime = Array.from({ length: 17 }, (_, i) => i + 6);
+assert.deepEqual(dayRows([]).map(row => row.hour), daytime);
+const timed = ["00:00", "02:15", "02:45", null, "23:30"].map(startTime => ({ startTime }));
+const rows = dayRows(timed);
+assert.deepEqual(rows.map(row => row.hour), [0, 2, ...daytime, 23]);
+assert.deepEqual(rows.find(row => row.hour === 8)?.events, [timed[3]]);
+assert.deepEqual(rows.flatMap(row => row.events), timed);
 
 const baseRoutine: RoutineDTO = {
   id: "routine-1",
