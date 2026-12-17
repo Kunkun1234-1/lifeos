@@ -213,6 +213,7 @@ model DesktopCompanionToken {
 }
 
 model AiConnection {
+  thinkingMode String @default("auto")
   userId     String  @id
   user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   enabled    Boolean @default(true)

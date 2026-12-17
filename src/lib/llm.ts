@@ -2,16 +2,19 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import type { AiConnection } from "@prisma/client";
 import { prisma } from "./prisma";
-import type { AiEndpoint, AiSettings } from "./ai-types";
+import type { AiEndpoint, AiRun, AiSettings, ThinkingMode } from "./ai-types";
+import { deepseek, openai, modelId, modelParams, providerFor, runMode, runReceipt, type ModelConfig } from "./ai-models";
 
 type ChatOptions = {
   messages: { role: "system" | "user" | "assistant"; content: string }[];
   maxTokens?: number;
   temperature?: number;
   timeoutMs?: number;
+  complex?: boolean;
+  onUsage?: (run: AiRun) => void;
 };
 
-type Connection = { endpoint: string; model: string; key: string };
+type Connection = ModelConfig & { key: string };
 
 export class LLMError extends Error {
   constructor(message: string, public status = 502) {
@@ -20,15 +23,14 @@ export class LLMError extends Error {
   }
 }
 
-const deepseek = "https://api.deepseek.com";
-const serverModel = () => process.env.DEEPSEEK_MODEL?.trim() || "deepseek-chat";
+const serverModel = () => process.env.DEEPSEEK_MODEL?.trim() || "deepseek-flash";
 const serverEndpoint = () => (process.env.DEEPSEEK_BASE_URL?.trim() || deepseek).replace(/\/+$/, "");
 
 // Only administrator-approved destinations may receive credentials. Never follow redirects.
 function endpoints(): AiEndpoint[] {
   const list = [
-    { url: deepseek, label: "DeepSeek", model: "deepseek-chat" },
-    { url: "https://api.openai.com/v1", label: "OpenAI", model: "gpt-4o-mini" },
+    { url: deepseek, label: "DeepSeek", model: "deepseek-flash" },
+    { url: openai, label: "OpenAI", model: "gpt-5.4-mini" },
   ];
   for (const entry of (process.env.LLM_ALLOWED_BASE_URLS || "").split(",")) {
     const url = entry.trim().replace(/\/+$/, "");
@@ -69,19 +71,21 @@ export async function aiState(userId: string) {
   const providers = endpoints();
   const serverKey = process.env.DEEPSEEK_API_KEY?.trim();
   const enabled = row?.enabled ?? true;
+  const thinkingMode: ThinkingMode = row?.thinkingMode === "deep" || row?.thinkingMode === "fast" ? row.thinkingMode : "auto";
+  const defaultModel = modelId(serverEndpoint(), serverModel());
   let connection: Connection | null = null;
   if (row?.endpoint) {
     if (row.model && row.sealedKey && providers.some(p => p.url === row.endpoint)) {
       try {
-        connection = { endpoint: row.endpoint, key: openKey(row), model: row.model };
+        connection = { endpoint: row.endpoint, key: openKey(row), model: modelId(row.endpoint, row.model), thinkingMode };
       } catch { /* Key rotation requires re-entry. Never fall back to a different provider. */ }
     }
   } else if (serverKey) {
-    connection = { endpoint: serverEndpoint(), key: serverKey, model: serverModel() };
+    connection = { endpoint: serverEndpoint(), key: serverKey, model: defaultModel, thinkingMode };
   }
   const settings: AiSettings = {
-    endpoints: providers, serverModel: serverKey ? serverModel() : null,
-    endpoint: row?.endpoint ?? null, model: row?.model ?? connection?.model ?? "",
+    endpoints: providers, thinkingMode, serverProvider: providerFor(serverEndpoint()), serverModel: serverKey ? defaultModel : null,
+    endpoint: row?.endpoint ?? null, model: connection?.model ?? row?.model ?? "",
     enabled, configured: enabled && !!connection, hasKey: !!row?.endpoint && !!connection,
   };
   return { settings, connection };
@@ -94,14 +98,16 @@ export async function getLLM(userId: string) {
 
 export async function chat(connection: Connection, opts: ChatOptions, json = false): Promise<string> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), opts.timeoutMs ?? 30000);
+  const complex = opts.complex ?? false;
+  const deep = runMode(connection, complex) === "deep";
+  const timeout = setTimeout(() => controller.abort(), opts.timeoutMs ?? (deep ? 75000 : 30000));
   try {
     const res = await fetch(connection.endpoint + "/chat/completions", {
       method: "POST", redirect: "error", cache: "no-store",
       headers: { Authorization: "Bearer " + connection.key, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: connection.model, messages: opts.messages,
-        max_tokens: opts.maxTokens ?? 800, temperature: opts.temperature ?? 0.7,
+        ...modelParams(connection, complex, opts.maxTokens ?? 800, opts.temperature),
+        messages: opts.messages,
         ...(json ? { response_format: { type: "json_object" } } : {}),
       }),
       signal: controller.signal,
@@ -113,8 +119,12 @@ export async function chat(connection: Connection, opts: ChatOptions, json = fal
       throw new LLMError("模型服务暂时不可用，请稍后再试。");
     }
     const data = await res.json();
-    const text = data?.choices?.[0]?.message?.content;
+    const choice = data?.choices?.[0];
+    if (choice?.finish_reason === "length") throw new LLMError("模型输出达到上限，请缩小问题范围后重试。");
+    const text = choice?.message?.content;
     if (typeof text !== "string" || !text.trim()) throw new LLMError("模型没有返回文字，请重试。");
+    opts.onUsage?.(runReceipt(connection, complex, data?.usage?.completion_tokens_details?.reasoning_tokens,
+      typeof choice.message.reasoning_content === "string" && choice.message.reasoning_content.trim().length > 0));
     return text.trim();
   } catch (e) {
     if (e instanceof LLMError) throw e;

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { CatTurn } from "@/lib/ai-types";
+import { needsThinking, runMode } from "@/lib/ai-models";
+import type { AiRun, CatTurn } from "@/lib/ai-types";
 import { chat, type getLLM } from "@/lib/llm";
 import { balanceReply } from "./balance";
 import { catContext } from "./context";
@@ -34,15 +35,23 @@ export async function reply(userId: string, connection: Connection, turns: CatTu
     { role: "user" as const, content: t.question },
     { role: "assistant" as const, content: t.answer + (t.action ? "（" + t.action.title + "：" + t.action.status + "）" : "") },
   ]);
+  let aiRun: AiRun | undefined;
+  const onUsage = (run: AiRun) => {
+    if (!aiRun) { aiRun = run; return; }
+    if (run.verified) aiRun.verified = true;
+    if (run.reasoningTokens != null) aiRun.reasoningTokens = (aiRun.reasoningTokens ?? 0) + run.reasoningTokens;
+  };
   if (!personal) {
-    const answer = await chat(connection, { messages: [
+    const answer = await chat(connection, { onUsage, complex: needsThinking(question), messages: [
       { role: "system", content: "你是猫猫助手，使用纯文本简洁回答。当前是普通聊天，不能读取或修改应用数据和长期记忆。" },
       ...history, { role: "user", content: question },
     ] });
-    return { question, answer: checkAnswer(answer, [], false, false)
+    return { question, aiRun, answer: checkAnswer(answer, [], false, false)
       ? "普通聊天无法查询或操作应用记录。若要使用这些功能，请勾选「结合应用数据」。" : answer };
   }
   const access = accessFor(question, topic);
+  const complex = needsThinking(topic, access.selected.size);
+  const deep = runMode(connection, complex) === "deep";
   const reads = tools.filter(t => readOnly(t) && access.permitted.has(domain(t)));
   const writes = tools.filter(t => !readOnly(t) && access.canWrite(t));
   const evidence = new Evidence();
@@ -54,11 +63,11 @@ export async function reply(userId: string, connection: Connection, turns: CatTu
   const context = await catContext(userId);
   for (const task of context.tasks) evidence.targets.set(task.id, task.title);
   const result = (answer: string): CatTurn => ({
-    question, personal, answer,
+    question, personal, answer, aiRun,
     sources: ["今日概览", ...(memories.length ? ["长期记忆"] : []), ...evidence.sources],
   });
   const failed = (name: string) => result("暂时无法读取「" + name + "」，请稍后重试。");
-  const deadline = Date.now() + 50000;
+  const deadline = Date.now() + (deep ? 105000 : 50000);
   const initial: unknown[] = [];
   // Give spending analysis an exact total even when the detail endpoint
   // returns only a page and the model can see only a few examples.
@@ -87,8 +96,8 @@ export async function reply(userId: string, connection: Connection, turns: CatTu
   ];
   let corrections = 0;
   for (let i = 0; i < 6 && Date.now() < deadline; i++) {
-    const text = await chat(connection, { messages, temperature: 0.2, maxTokens: 1200,
-      timeoutMs: Math.min(25000, Math.max(1000, deadline - Date.now())) }, true);
+    const text = await chat(connection, { messages, complex, onUsage, temperature: 0.2, maxTokens: 1200,
+      timeoutMs: Math.min(deep ? 75000 : 25000, Math.max(1000, deadline - Date.now())) }, true);
     const instruct = (content: string) => {
       messages.push({ role: "assistant", content: text }, { role: "user", content });
     };

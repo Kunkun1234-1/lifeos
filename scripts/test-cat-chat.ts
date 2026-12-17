@@ -1,3 +1,4 @@
+import "./test-ai-models";
 import { accessFor, checkAnswer, domain, modules, queryTopic } from "../apps/api/src/cat/scope";
 import { taskCountRequest, monthRequest } from "../apps/api/src/cat/facts";
 import { expectedRead, initialRead, projectRecords } from "../apps/api/src/cat/reads";

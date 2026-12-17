@@ -2,17 +2,24 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plug, Check, ShieldCheck } from "lucide-react";
+import { Plug, Check, ShieldCheck, WandSparkles, Brain, Zap } from "lucide-react";
 import { useAiSettings } from "@/hooks/use-ai-settings";
 import { api } from "@/lib/fetcher";
-import type { AiSettings } from "@/lib/ai-types";
+import type { AiRun, AiSettings, ThinkingMode } from "@/lib/ai-types";
+import { modelChoices, providerFor, runLabel } from "@/lib/ai-models";
 import { MemoryPanel } from "./cat-memory";
 import styles from "./ai-settings.module.css";
+
+const modes = [
+  { id: "auto", name: "自动思考", icon: WandSparkles, hint: "日常问答快速回复，复杂规划、复盘和跨模块分析会深入思考。" },
+  { id: "deep", name: "深度思考", icon: Brain, hint: "每次调用模型都深入思考，等待时间更长，也可能增加费用。" },
+  { id: "fast", name: "快速回答", icon: Zap, hint: "每次调用模型都优先快速回复，适合日常问答和简单操作。" },
+] as const;
 
 export function AiSettingsPanel() {
   const { query, key, userId } = useAiSettings();
   const cache = useQueryClient();
-  const [draft, setDraft] = useState<{ endpoint: string; model: string; key: string }>();
+  const [draft, setDraft] = useState<{ endpoint: string; model: string; key: string; thinkingMode: ThinkingMode; custom: boolean }>();
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -22,12 +29,19 @@ export function AiSettingsPanel() {
     : "正在读取 AI 设置…"}</div>;
 
   const first = data.endpoints[0];
-  const server = !!data.serverModel && !data.endpoint && !draft;
+  const useDefault = !!data.serverModel && !data.endpoint;
   const saved = data.endpoints.find(p => p.url === data.endpoint);
   const form = draft ?? {
-    endpoint: server ? "" : (saved ?? first).url,
-    model: server || saved ? data.model : first.model, key: "",
+    endpoint: useDefault ? "" : (saved ?? first).url,
+    model: useDefault || saved ? data.model : first.model, key: "",
+    thinkingMode: data.thinkingMode ?? "auto", custom: false,
   };
+  const server = !form.endpoint;
+  const provider = server ? data.serverProvider ?? "other" : providerFor(form.endpoint);
+  const choices = modelChoices[provider];
+  const current = choices.find(m => m.id === form.model.trim());
+  const custom = !server && (form.custom || !current);
+  const mode = !current || (!current.thinking && form.thinkingMode === "deep") ? "auto" : form.thinkingMode;
   const reuse = data.hasKey && form.endpoint === data.endpoint;
   const canSubmit = !!form.model.trim() && (reuse || !!form.key.trim() || server);
 
@@ -46,10 +60,11 @@ export function AiSettingsPanel() {
     setError("");
     try {
       const json = method === "DELETE" ? undefined : method === "PATCH" ? { enabled: !data.enabled }
-        : server ? { server: true } : form;
-      const result = await api<AiSettings | { ok: true }>("/api/ai/settings", { method, json });
+        : server ? { server: true, thinkingMode: mode }
+        : { endpoint: form.endpoint, model: form.model.trim(), key: form.key, thinkingMode: mode };
+      const result = await api<AiSettings | { ok: true; aiRun?: AiRun }>("/api/ai/settings", { method, json });
       if ("ok" in result) {
-        setNotice(draft ? "连接正常。保存后应用到所有 AI 功能。" : "连接正常。");
+        setNotice("连接正常" + (result.aiRun ? " · " + runLabel(result.aiRun) : "") + (draft ? "。保存后生效。" : "。"));
       } else {
         setDraft(undefined);
         cache.setQueryData(key, result);
@@ -73,17 +88,41 @@ export function AiSettingsPanel() {
         <select value={form.endpoint} onChange={event => {
           const endpoint = event.target.value;
           if (!endpoint) { setDraft(undefined); setNotice(""); setError(""); return; }
-          edit({ endpoint, key: "", model: endpoint === data.endpoint ? data.model
+          edit({ endpoint, key: "", custom: false, thinkingMode: mode, model: endpoint === data.endpoint ? data.model
             : data.endpoints.find(p => p.url === endpoint)?.model ?? "" });
         }}>
           {data.serverModel && !data.endpoint && <option value="">服务器默认</option>}
           {data.endpoints.map(p => <option key={p.url} value={p.url}>{p.label}</option>)}
         </select>
       </label>
-      <label>模型名称
-        <input autoComplete="off" spellCheck={false} maxLength={128} readOnly={server} placeholder="输入模型 ID"
-          value={form.model} onChange={e => edit({ model: e.target.value })} />
+      <label>模型
+        <select disabled={server} value={custom ? "" : form.model} onChange={event => {
+          const model = event.target.value;
+          edit({ model, custom: !model, thinkingMode: choices.find(m => m.id === model)?.thinking ? mode : "auto" });
+        }}>
+          {server && !current && <option value={form.model}>{form.model}</option>}
+          {choices.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+          {!server && <option value="">自定义模型 ID</option>}
+        </select>
       </label>
+      {custom && <label className={styles.key}>自定义模型 ID
+        <input autoComplete="off" spellCheck={false} maxLength={128} placeholder="输入服务商提供的模型 ID"
+          value={form.model} onChange={e => edit({ model: e.target.value })} />
+      </label>}
+      <div className={styles.key}>
+        <div className={styles.modeTitle} id="ai-thinking-label">思考模式</div>
+        <div className={styles.modes} role="radiogroup" aria-labelledby="ai-thinking-label" aria-describedby="ai-thinking-help">
+          {modes.map(({ id, name, icon: Icon }) => <label key={id}>
+            <input type="radio" name="thinkingMode" value={id} checked={mode === id}
+              disabled={id !== "auto" && (!current || (id === "deep" && !current.thinking))}
+              onChange={() => edit({ thinkingMode: id })} />
+            <span><Icon size={16} aria-hidden="true" />{name}</span>
+          </label>)}
+        </div>
+        <p id="ai-thinking-help">{!current ? "此模型使用服务商默认推理设置。" : !current.thinking
+          ? "该模型仅支持快速回答。需要深度思考时，请切换模型。" : modes.find(m => m.id === mode)?.hint}</p>
+        {server && <p>服务器默认模型由管理员指定。切换到个人服务商后可自行选模型。</p>}
+      </div>
       {!server && <label className={styles.key}>API 密钥
         <input type="password" autoComplete="new-password" maxLength={1024}
           placeholder={reuse ? "已加密保存，留空沿用" : "粘贴服务商提供的密钥"}
@@ -93,9 +132,10 @@ export function AiSettingsPanel() {
     <p className={styles.privacy}><ShieldCheck size={16} />密钥仅在服务端加密保存。启用后，相关内容会发送给所选服务商，自动分析也可能产生费用。</p>
     <div className={styles.actions}>
       <button disabled={!!busy || !canSubmit} onClick={() => void action("POST")}>{busy === "POST" ? "测试中…" : "测试连接"}</button>
-      {!server && <button className={styles.save} disabled={!!busy || !canSubmit} onClick={() => void action("PUT")}>
+      {(!server || !!draft) && <button className={styles.save} disabled={!!busy || !canSubmit} onClick={() => void action("PUT")}>
         <Check size={16} />{busy === "PUT" ? "保存中…" : "保存并启用"}
       </button>}
+      {draft && <button disabled={!!busy} onClick={() => { setDraft(undefined); setNotice(""); setError(""); }}>取消更改</button>}
       {(data.hasKey || data.serverModel) && !draft &&
         <button disabled={!!busy} onClick={() => void action("PATCH")}>{data.enabled ? "停用 AI" : "启用 AI"}</button>}
       {data.endpoint && <button disabled={!!busy} onClick={() => void action("DELETE")}>移除密钥</button>}

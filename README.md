@@ -130,7 +130,7 @@ cp .env.example .env.local
 | `MCP_RESOURCE_URL` | `https://lifeos-api-nine.vercel.app/mcp` |
 | `DEEPSEEK_API_KEY` | 可选，未设置个人连接时使用的服务端默认密钥 |
 | `DEEPSEEK_BASE_URL` | 默认 `https://api.deepseek.com` |
-| `DEEPSEEK_MODEL` | 默认 `deepseek-chat` |
+| `DEEPSEEK_MODEL` | 默认 `deepseek-flash` |
 | `LLM_ENCRYPTION_KEY` | 可选，至少 32 字符。省略时使用 `API_JWT_SECRET` 或 `AUTH_SECRET`，轮换后需重填个人密钥 |
 | `LLM_ALLOWED_BASE_URLS` | 可选，额外可信的 OpenAI 兼容接口地址，用逗号分隔。仅允许 HTTPS 或回环 HTTP |
 | `BLOB_READ_WRITE_TOKEN` | 生产媒体上传必需，由 Vercel Blob 注入 |

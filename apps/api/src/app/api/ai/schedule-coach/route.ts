@@ -80,6 +80,7 @@ ${JSON.stringify({ schedules: parsed.data.schedules, tasks: parsed.data.tasks })
 
   try {
     const coach = await chatJSON<ScheduleCoachOutput>(llm, {
+      complex: true,
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },
@@ -113,3 +114,5 @@ ${JSON.stringify({ schedules: parsed.data.schedules, tasks: parsed.data.tasks })
     throw error;
   }
 }
+
+export const maxDuration = 90;

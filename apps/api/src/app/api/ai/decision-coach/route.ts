@@ -148,6 +148,7 @@ ${principlesPalette || "（用户尚未写下原则）"}
   let coach: CoachOutput;
   try {
     coach = await chatJSON<CoachOutput>(llm, {
+      complex: true,
       messages: [
         { role: "system", content: sys },
         { role: "user", content: user },
@@ -188,3 +189,5 @@ ${principlesPalette || "（用户尚未写下原则）"}
     resin: resinAfter,
   });
 }
+
+export const maxDuration = 90;

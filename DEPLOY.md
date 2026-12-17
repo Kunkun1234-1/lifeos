@@ -46,7 +46,7 @@ WEB_ORIGIN="https://lifeos-web.example.com"
 BLOB_READ_WRITE_TOKEN="..."
 DEEPSEEK_API_KEY="..."
 DEEPSEEK_BASE_URL="https://api.deepseek.com"
-DEEPSEEK_MODEL="deepseek-chat"
+DEEPSEEK_MODEL="deepseek-flash"
 ```
 
 After deployment verify:

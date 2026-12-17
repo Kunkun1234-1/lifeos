@@ -3,8 +3,14 @@ import { aiState, chat, LLMError, sealKey } from "@/lib/llm";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 import { getCurrentUserId } from "@/lib/user";
+import { thinkingModes, type AiRun } from "@/lib/ai-types";
+import { modelId, runMode } from "@/lib/ai-models";
 
+export const maxDuration = 90;
+const Mode = z.enum(thinkingModes);
+const Server = z.object({ server: z.literal(true), thinkingMode: Mode.optional() }).strict();
 const Personal = z.object({
+  thinkingMode: Mode.optional(),
   endpoint: z.string().min(1).max(512),
   model: z.string().trim().min(1).max(128).regex(/^[a-zA-Z0-9_.:/-]+$/),
   key: z.string().trim().max(1024).regex(/^[!-~]*$/),
@@ -26,8 +32,11 @@ async function configure(req: Request, test: boolean) {
   const { settings, connection } = await aiState(userId);
   try {
     let candidate = connection;
-    if (test && data?.server === true) {
-      if (settings.endpoint || !connection) return fail("当前没有可测试的默认连接。");
+    let reuse = false;
+    const server = Server.safeParse(data);
+    if (server.success) {
+      if (settings.endpoint || !connection) return fail("当前没有可用的默认连接。");
+      candidate = { ...connection, thinkingMode: server.data.thinkingMode ?? settings.thinkingMode };
     } else {
       const parsed = Personal.safeParse(data);
       if (!parsed.success) return fail("请检查模型名称和 API 密钥格式。");
@@ -36,16 +45,31 @@ async function configure(req: Request, test: boolean) {
       // Never reuse a server credential, or forward an existing key to a new host.
       const stored = settings.endpoint === endpoint ? connection?.key : null;
       if (!key && !stored) return fail("请输入该服务的 API 密钥。");
-      candidate = { endpoint, model, key: key || stored! };
+      reuse = !key;
+      candidate = { endpoint, model: modelId(endpoint, model), key: key || stored!,
+        thinkingMode: parsed.data.thinkingMode ?? settings.thinkingMode };
     }
     if (!candidate) return fail("请先配置模型。");
-    if (test) {
-      await chat(candidate, { messages: [{ role: "user", content: "请只回答 OK" }], maxTokens: 32, timeoutMs: 15000 });
-      return Response.json({ ok: true });
+    const { thinkingMode, endpoint, model, key } = candidate;
+    if (thinkingMode !== "auto" && runMode(candidate, true) !== thinkingMode) {
+      return fail("此模型不支持所选思考模式，请选择自动或更换模型。");
     }
-    const { endpoint, model, key } = candidate;
-    const values = { enabled: true, endpoint, model, sealedKey: sealKey(userId, endpoint, key) };
-    await prisma.aiConnection.upsert({ where: { userId }, create: { userId, ...values }, update: values });
+    if (test) {
+      let aiRun: AiRun | undefined;
+      await chat(candidate, { messages: [{ role: "user", content: "请只回答 OK" }], maxTokens: 64,
+        timeoutMs: thinkingMode === "deep" ? 75000 : 15000, onUsage: run => { aiRun = run; } });
+      return Response.json({ ok: true, aiRun });
+    }
+    if (reuse) {
+      const saved = await prisma.aiConnection.updateMany({
+        where: { userId, endpoint, sealedKey: { not: null } }, data: { enabled: true, model, thinkingMode },
+      });
+      if (!saved.count) return fail("连接已更改，请刷新后重试。", 409);
+    } else {
+      const values = server.success ? { enabled: true, thinkingMode }
+        : { enabled: true, endpoint, model, thinkingMode, sealedKey: sealKey(userId, endpoint, key) };
+      await prisma.aiConnection.upsert({ where: { userId }, create: { userId, ...values }, update: values });
+    }
     return status(userId);
   } catch (e) {
     if (e instanceof LLMError) return fail(e.message, e.status);

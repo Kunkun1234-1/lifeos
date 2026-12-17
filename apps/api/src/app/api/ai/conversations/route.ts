@@ -12,7 +12,7 @@ import { rateLimit } from "@/lib/rate-limit";
 
 class ThreadConflict extends Error {}
 const select = { id: true, title: true, updatedAt: true, revision: true } as const;
-export const maxDuration = 60;
+export const maxDuration = 120;
 const Send = z.object({
   id: z.string().cuid().optional(),
   revision: z.number().int().nonnegative(),

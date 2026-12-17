@@ -1,7 +1,18 @@
+export const thinkingModes = ["auto", "deep", "fast"] as const;
+export type ThinkingMode = typeof thinkingModes[number];
+export type AiRun = {
+  model: string;
+  mode: "deep" | "fast" | "provider";
+  reasoningTokens?: number;
+  verified?: boolean;
+};
+
 export type AiEndpoint = { url: string; label: string; model: string };
 
 export type AiSettings = {
   endpoints: AiEndpoint[];
+  thinkingMode: ThinkingMode;
+  serverProvider: "deepseek" | "openai" | "other";
   serverModel: string | null;
   endpoint: string | null;
   model: string;
@@ -31,6 +42,7 @@ export type CatTurn = {
   question: string;
   answer: string;
   personal?: boolean;
+  aiRun?: AiRun;
   sources?: string[];
   localFact?: boolean;
   balancePools?: import("./finance").WalletPoolKey[];

@@ -10,6 +10,7 @@ import { memoryKey, useCatMemory } from "@/hooks/use-cat-memory";
 import { recall } from "@/lib/cat-memory";
 import { useAiSettings } from "@/hooks/use-ai-settings";
 import { api } from "@/lib/fetcher";
+import { runLabel } from "@/lib/ai-models";
 import type { CatContext, CatConversation, CatThread } from "@/lib/ai-types";
 import { useCompanionStore } from "@/stores/companion";
 import { ActionCard } from "./cat-action";
@@ -200,6 +201,7 @@ export function CatChat() {
                 <Image src="/art-packs/desktop-pet/cat-awake.webp" alt="猫猫" width={30} height={23} unoptimized />
                 <div>
                   <p>{turn.action && turn.action.status !== "pending" ? "操作记录" : turn.answer}</p>
+                  {turn.aiRun && <span className={styles.sources} title={turn.aiRun.model}>{runLabel(turn.aiRun)}</span>}
                   {turn.sources && <span className={styles.sources}>参考了 {turn.sources.join(" · ")}</span>}
                 </div>
               </div>

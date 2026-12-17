@@ -159,6 +159,7 @@ ${JSON.stringify(summary, null, 2)}
   let coach: CoachOutput;
   try {
     coach = await chatJSON<CoachOutput>(llm, {
+      complex: true,
       messages: [
         { role: "system", content: sys },
         { role: "user", content: user },
@@ -181,3 +182,5 @@ ${JSON.stringify(summary, null, 2)}
 
   return NextResponse.json({ summary, coach, resin: resinAfter });
 }
+
+export const maxDuration = 90;
