@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { CatTurn } from "@/lib/ai-types";
 import { chat, type getLLM } from "@/lib/llm";
+import { balanceReply } from "./balance";
 import { catContext } from "./context";
 import { label, proposal, readOnly, run, schemaFor, summarize, tools } from "./tools";
 
@@ -30,7 +31,12 @@ function canRead(name: string, question: string) {
 }
 
 export async function reply(userId: string, connection: Connection, turns: CatTurn[], question: string, personal: boolean, memories: string[] = []): Promise<CatTurn> {
-  const history = turns.filter(t => personal || !t.personal).slice(-8).flatMap(t => [
+  if (personal) {
+    const balance = await balanceReply(userId, question, turns.at(-1));
+    if (balance) return balance;
+  }
+  // Direct account lookups stay out of subsequent model messages.
+  const history = turns.filter(t => !t.balancePools && (personal || !t.personal)).slice(-8).flatMap(t => [
     { role: "user" as const, content: t.question },
     { role: "assistant" as const, content: t.answer + (t.action ? "（" + t.action.title + "：" + t.action.status + "）" : "") },
   ]);

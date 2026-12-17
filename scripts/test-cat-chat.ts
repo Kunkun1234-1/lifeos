@@ -1,3 +1,4 @@
+import { balancePools, describeBalances } from "../apps/api/src/cat/balance";
 import assert from "node:assert/strict";
 import { label, proposal, readOnly, schemaFor, summarize, tools } from "../apps/api/src/cat/tools";
 
@@ -42,3 +43,22 @@ assert.match(draft.warning!, /应用内账本/);
 assert.throws(() => proposal(transfer, { ...args, amountCents: -1 }, targets));
 assert.match(proposal(transfer, { ...args, sourcePoolType: "savings", targetPoolType: "living" }, targets).warning!, /动用储蓄池/);
 console.log("Cat chat checks passed", { total: tools.length, reads: tools.filter(readOnly).length });
+
+const savings = { type: "savings", balanceCents: 125099, currencyCode: "CNY" } as const;
+const original = "我的储蓄池有多少钱？";
+for (const question of [original, "查一下我的储蓄池余额", "我现在有多少存款？", "储蓄池还剩多少？"]) {
+  assert.deepEqual(balancePools(question), ["savings"], question);
+}
+assert.deepEqual(balancePools("那自由池呢？"), ["flexible"]);
+assert.deepEqual(balancePools("生活费池和储蓄池各有多少钱"), ["living", "savings"]);
+assert.deepEqual(balancePools("钱包总余额"), ["living", "savings", "flexible"]);
+assert.deepEqual(balancePools("现在呢？", { personal: true, question: original, answer: "没查到" }), ["savings"]);
+assert.deepEqual(balancePools("现在呢？", { question: original, answer: "没查到" }), []);
+for (const q of ["转入储蓄池 200 元", "我这月往储蓄池存了多少？", "查询储蓄池流水", "我的储蓄池有多少钱，帮我规划预算", "不要查我的余额", "我喜欢存钱", "这双鞋多少钱？"]) {
+  assert.deepEqual(balancePools(q), [], q);
+}
+assert.match(describeBalances(["savings"], [savings]), /储蓄池.*1,250\.99/);
+assert.match(describeBalances(["savings"], [{ ...savings, balanceCents: 0 }]), /0\.00/);
+assert.match(describeBalances(["savings"], []), /缺少/);
+assert.match(describeBalances(["living", "savings"], [savings, { ...savings, type: "living", balanceCents: 1 }]), /合计.*1,251\.00/);
+console.log("Direct wallet balance checks passed");
