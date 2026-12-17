@@ -85,6 +85,11 @@ assert.doesNotMatch(JSON.stringify(projectRecords("list_routines", [{
 }])), /private/);
 assert.equal(initialRead("assets", "分析一下本月的消费")?.name, "list_asset_transactions");
 assert.equal(initialRead("assets", "本周消费明细"), null);
+assert.deepEqual(initialRead("resin", "查看我的树脂还有没有剩余，只回复有或没有。"), { name: "get_resin", args: {} });
+assert.deepEqual(initialRead("energy", "我现在的精力如何？"), { name: "energy_get_today", args: {} });
+assert.deepEqual(initialRead("tasks", "列出进行中的任务"), { name: "list_tasks", args: { status: "IN_PROGRESS" } });
+assert.equal(initialRead("assets", "查看上周消费流水"), null);
+assert.equal(initialRead("notes", "查看某篇笔记的正文"), null);
 const samples = {
   dashboard: "总览", analytics: "数据分析", areas: "领域", energy: "精力", tasks: "任务", habits: "习惯",
   routines: "日程", "periodic-tasks": "周期任务", goals: "目标", projects: "项目", milestones: "里程碑",
@@ -103,6 +108,11 @@ for (const tool of tools) {
   assert.ok(Object.hasOwn(modules, key), tool.name);
   const lookup = accessFor("查一下我的" + samples[key]);
   assert.ok(lookup.required.has(key), tool.name);
+  const first = initialRead(key, "查一下我的" + samples[key]);
+  if (first) {
+    const initialTool = get(first.name);
+    assert.ok(readOnly(initialTool) && domain(initialTool) === key && initialTool.schema.safeParse(first.args).success, first.name);
+  }
   assert.equal(lookup.canWrite(tool), false, tool.name);
   assert.equal(accessFor("你好").permitted.has(key), false, tool.name);
   if (!readOnly(tool)) {

@@ -18,7 +18,7 @@ const policy = `你是 Game Life 的猫猫助手。用用户的语言简洁回�
 1. {"answer":"纯文本回答或追问"}。能直接回答就回答，不要在回答里暴露内部 ID。没有成功回执绝不能声称已执行。
 2. {"tool":"名称"} 查询参数格式。
 3. {"tool":"名称","args":{}} 查询相关记录或提交一项操作草案。仅当本轮明确要求操作才提交草案。必须使用记录里真实的 ID。重名、金额、来源、目标或意图不明时先问清楚。一次只做一项，写入需用户另行确认。不要生成 idempotencyKey。
-只允许使用本轮列出的工具。先查完所有必查项再回答，返回空数组只能说明本次筛选没有匹配。工具未列出时询问用户具体模块和意图。
+“已查询”是服务器刚读取的真实结果，优先使用其中的结果，不要重复调用。只允许使用本轮列出的工具。先查完所有必查项再回答，返回空数组只能说明本次筛选没有匹配。工具未列出时询问用户具体模块和意图。
 查询家具商店先用 get_home。查知识库用 search_notes 的 q 关键词，读取正文用 get_note 的 id。新建笔记 create_note 参数 title、body；更新 body 会覆盖全文，先 get_note 获取正文，遇到截断不能拼接或覆盖。创建任务 create_task 用 title、priority（1 高 2 中 3 低）、dueDate（ISO UTC 可省略）。标记完成用 complete_task 的 id。金额字段单位分，100元=10000分，费率单位基点。生活费池 living、储蓄池 savings、自由池 flexible。钱包余额 get_assets。记账 create_asset_transaction 的 type=transfer 时需 amountCents、sourcePoolType、targetPoolType；收入 income 向储蓄池指定分配需 allocations 对象含 livingCents、savingsCents、flexibleCents；支出 expense 需 necessity 和 sourcePoolType。不要把存入已有资金当成新增收入。日程 notes 使用 __lifeosSchedule 为 true 的 JSON 字符串，含 kind(single 或 recurring)、startTime、endTime 和单次日期 date。只在需要时调用工具，查询结果可能截断，不要据此推断全量统计。`;
 
 export async function reply(userId: string, connection: Connection, turns: CatTurn[], question: string, personal: boolean, memories: string[] = []): Promise<CatTurn> {
@@ -59,7 +59,7 @@ export async function reply(userId: string, connection: Connection, turns: CatTu
   });
   const failed = (name: string) => result("暂时无法读取「" + name + "」，请稍后重试。");
   const deadline = Date.now() + 50000;
-  const initial: string[] = [];
+  const initial: unknown[] = [];
   // Give spending analysis an exact total even when the detail endpoint
   // returns only a page and the model can see only a few examples.
   const period = topic.match(/本月|这个月|上个月|上月/);
@@ -70,11 +70,12 @@ export async function reply(userId: string, connection: Connection, turns: CatTu
     } catch { return failed("月度收支"); }
   }
   for (const key of access.required) {
+    if (initial.length >= 4) break;
     const lookup = initialRead(key, topic);
     if (!lookup) continue;
     const tool = reads.find(t => t.name === lookup.name);
     if (!tool) continue;
-    try { initial.push(await evidence.read(userId, tool, lookup.args)); }
+    try { initial.push(JSON.parse(await evidence.read(userId, tool, lookup.args))); }
     catch { return failed(label(tool)); }
   }
   const catalog = (items: typeof tools) => items.map(t => t.name + " " + label(t)).join("、") || "无";
