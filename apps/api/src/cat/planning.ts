@@ -7,7 +7,7 @@ import { Evidence, expectedRead, initialRead } from "./reads";
 import { accessFor, commandText, domain, noteContentLimit, undatedTaskRequest, type Module } from "./scope";
 import { label, proposal, readOnly, tools } from "./tools";
 import { checkRefund, transactionDraft, walletDraft } from "./wallet-draft";
-import { moveDestination, namedNoteChange, noteTarget } from "./knowledge";
+import { appendDestination, moveDestination, namedNoteChange, noteTarget, sourceNoteTitle } from "./knowledge";
 import { quoted } from "./phrases";
 import { FREEZE_COST_GOLD } from "@/lib/inventory";
 import { normalizeEventMetric, type EventMetric } from "@/lib/events";
@@ -119,7 +119,8 @@ export function planActions(operations: z.infer<typeof operation>[], writes: Too
       }
     }
     if (tool === "refund_asset_transaction") checkRefund(question, String(args.id), evidence.expenses);
-    if (operations.length === 1 && evidence.focus?.module === domain(definition)
+    const appendTo = tool === "append_note" ? appendDestination(question) : undefined;
+    if (!appendTo && operations.length === 1 && evidence.focus?.module === domain(definition)
       && typeof args.id === "string" && args.id !== evidence.focus.id) {
       throw new Error("请按用户所指的记录提交操作，不要更换目标。");
     }
@@ -171,7 +172,14 @@ export function planActions(operations: z.infer<typeof operation>[], writes: Too
       ].filter(Boolean).join(" 和 ");
       action.warning = cost ? "将扣除 " + cost + "。" + (price.costMoneyCents ? "只记入应用账本。" : "") : "本次无需额外扣款。";
     }
-    if (tool === "update_note") {
+    if (tool === "update_note" || tool === "append_note") {
+      const title = appendTo || sourceNoteTitle(question);
+      if (title) {
+        const matches = evidence.matchingNotes({ title, trash: false });
+        if (!matches.some(r => r.id === args.id) || (matches.length > 1 && evidence.focus?.id !== args.id)) {
+          throw new Error("只能编辑所指标题的笔记。没有同名结果或有多个同名页面时，请先核对。");
+        }
+      }
       action.noteVersion = evidence.noteVersions.get(String(args.id));
       if (!action.noteVersion) throw new Error("请用 get_note 获取当前笔记版本。");
     }
@@ -239,7 +247,8 @@ export async function prefetch(userId: string, topic: string, access: Access, ev
     if (key === "notes" && tool.name === "search_notes" && !focus) {
       const records = [...evidence.records.values()].filter(r => r.module === "notes");
       const exact = records.filter(r => r.title.toLowerCase() === String(lookup.args.q).toLowerCase());
-      const record = exact.length === 1 ? exact[0] : records.length === 1 ? records[0] : null;
+      const namedEdit = writes.some(t => t.name === "append_note" || t.name === "update_note") && sourceNoteTitle(topic);
+      const record = exact.length === 1 ? exact[0] : !namedEdit && records.length === 1 ? records[0] : null;
       const detail = expectedRead("notes", topic);
       if (record && (detail === "get_note" || detail === "get_note_links" || /修改.*正文|替换|润色|改写/.test(topic))) {
         await evidence.read(userId, tools.find(t => t.name === (detail === "get_note_links" ? detail : "get_note"))!, { id: record.id });

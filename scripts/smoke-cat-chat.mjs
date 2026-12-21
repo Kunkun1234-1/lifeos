@@ -213,6 +213,14 @@ try {
   assert.equal(chatCalls().length, 7);
 
   await db.aiConnection.create({ data: { userId, enabled: false } });
+  const inbox = await db.note.create({ data: { userId, title: "演练收件箱", body: "不要修改" } });
+  const explicit = await ask("给笔记「读书清单」追加「周三练习」", null, { noteId: inbox.id });
+  assert.equal(explicit.turns[0].action.args.id, note.id);
+  await send("actions", decision(explicit, "cancel"));
+  const pendingAppend = await ask("给当前笔记追加「临时练习」", null, { noteId: inbox.id });
+  await db.note.update({ where: { id: inbox.id }, data: { title: "已改名的收件箱" } });
+  assert.equal((await send("actions", decision(pendingAppend))).turns.at(-1).action.status, "failed");
+  assert.equal((await db.note.findUniqueOrThrow({ where: { id: inbox.id } })).body, inbox.body);
   const append = await ask("给当前笔记追加「周末练习」", null, { noteId: note.id });
   const saved = await send("actions", decision(append));
   assert.equal((await db.note.findUniqueOrThrow({ where: { id: note.id } })).body, note.body + "\n\n周末练习");
@@ -379,6 +387,21 @@ try {
   assert.equal(chosen.turns[1].action.args.id, clarify.records[1].id);
   assert.ok((await names.request("actions", decision(chosen, "cancel"))).ok);
   assert.equal(await db.note.count({ where: { userId: names.id, deletedAt: null } }), 3);
+  const open = await db.note.findFirstOrThrow({ where: { userId: names.id, title: "山茶附页" } });
+  const editing = { ...namedRequest, noteId: open.id, question: "阅读笔记「山茶」，根据正文提炼一个建议，追加到这篇笔记。" };
+  const editThread = await (await names.request("conversations", editing)).json();
+  assert.equal(editThread.turns[0].chooseTarget, editing.question);
+  assert.deepEqual(editThread.turns[0].records.map(r => r.title), ["山茶", "山茶"]);
+  const picked = await names.request("conversations", { ...editing, id: editThread.id, revision: editThread.revision, question: "选择第2篇" });
+  assert.equal(picked.status, 202);
+  const pickedPrompt = (await picked.json()).devicePrompt;
+  const promptInput = JSON.parse(pickedPrompt.messages.at(-1).content);
+  assert.equal(promptInput.用户问题, editing.question);
+  assert.equal(promptInput.已查询.find(row => row.tool === "get_note").结果.id, editThread.turns[0].records[1].id);
+  assert.ok(!JSON.stringify(promptInput).includes(open.id));
+  const absent = await (await names.request("conversations", { ...editing, question: editing.question.replace("山茶", "山") })).json();
+  assert.equal(absent.turns[0].action, undefined);
+  assert.match(absent.turns[0].answer, /没有找到同名/);
   assert.equal(chatCalls().length, before);
   console.log("Desktop provider passed: scoped note, no key or fallback, stale response, confirmation, replay");
   console.log("Cat API smoke passed: knowledge, privacy, proposals, concurrency, receipts, stale edits, cancellation");

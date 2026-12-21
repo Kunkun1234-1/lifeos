@@ -3,7 +3,7 @@ import type { CatAction, CatRecord, CatTurn } from "@/lib/ai-types";
 import { assistantPage, referencesOpenNote } from "@/lib/assistant-pages";
 import { prisma } from "@/lib/prisma";
 import { bundle, MAX_STEPS } from "./actions";
-import { namedNoteChange, namedNoteLookup, noteFilter, noteRecord, noteTarget, PAGE_SIZE, readKnowledge, searchKnowledge } from "./knowledge";
+import { appendDestination, namedNoteChange, namedNoteLookup, noteFilter, noteRecord, noteTarget, PAGE_SIZE, readKnowledge, searchKnowledge, sourceNoteTitle } from "./knowledge";
 import { accessFor, blockedRead, commandText, noteContentLimit, undatedTaskRequest, type Module } from "./scope";
 import { proposal, readOnly, tools } from "./tools";
 import { directList } from "./lists";
@@ -50,7 +50,8 @@ function recordIndex(text: string, length: number) {
 export function reference(question: string, turns: readonly CatTurn[], noteId?: string) {
   const text = commandText(question);
   if (blockedRead(text)) return {};
-  if (namedNoteLookup(question)) return {};
+  if (sourceNoteTitle(question) || namedNoteLookup(question)) return {};
+  if (appendDestination(question) && !referencesOpenNote.test(text)) return {};
   // When revising a cancelled proposal, preserve the list the ordinal referred to.
   let i = turns.length - 1;
   while (i > 0 && turns[i].personal && turns[i].action?.status === "cancelled" &&
@@ -197,10 +198,13 @@ export async function noteList(userId: string, question: string, filter: Paramet
 
 async function noteOperation(userId: string, question: string, access: Access, focus?: CatRecord) {
   const text = clean(question);
-  const append = afterCommand(text, /(?:追加|补充|附加|末尾加上?|加上)(?:一(?:行|句|段|条))?(?:内容|正文|文字)?\s*[:：]?\s*/);
+  const destination = appendDestination(text);
+  const literal = destination && /^(?:请你|请|帮我|麻烦|将|把|\s)*「…」\s*(?:追加|补充|附加)(?:到|至|进)/.test(maskQuoted(text, "「…」"));
+  const append = literal ? quoted(text)[0] : afterCommand(text, /(?:追加|补充|附加|末尾加上?|加上)(?:一(?:行|句|段|条))?(?:内容|正文|文字)?\s*[:：]?\s*/);
   const rename = afterCommand(text, /(?:重命名为?|改名为?|标题改[为成])\s*[:：]?\s*/);
   const command = commandText(text);
-  if (/然后|同时|并且|分别|全部|所有|并把|总结|分析|生成|整理|再把/.test(command)) return;
+  if (!literal && /(?:追加|补充|附加)(?:到|至|进)/.test(command)) return;
+  if (/然后|同时|并且|分别|全部|所有|并把|总结|分析|生成|整理|再把|提炼|提取|概括|改写|润色/.test(command)) return;
   if (/根据/.test(command) && !(focus && namedNoteChange(question))) return;
   const name = append ? "append_note" : rename || /置顶|归档/.test(command) ? "update_note" :
     /还原|恢复/.test(command) ? "restore_note" : /彻底删除|永久删除/.test(command) ? "permanently_delete_note" :
@@ -208,31 +212,33 @@ async function noteOperation(userId: string, question: string, access: Access, f
   const tool = write(access, name);
   if (!tool || /移动|移到|修改正文|替换|到文件夹/.test(command)) return;
   const trash = ["restore_note", "permanently_delete_note"].includes(name);
+  const title = destination || sourceNoteTitle(question);
   let id = focus?.id;
   if (!id) {
-    const filter = { ...noteTarget(text), trash };
-    if (!filter.q || /第[一二三四五六七八九十\d]+[篇个项]|这篇|本篇|当前笔记/.test(command)) {
+    const filter = { ...noteTarget(text), ...(destination && { q: destination }), trash };
+    if (!filter.q || (!title && /第[一二三四五六七八九十\d]+[篇个项]|这篇|本篇|当前笔记/.test(command))) {
       const list = await noteList(userId, question, { trash, archived: filter.archived });
       if (list.records?.length) list.answer = "请先指定要操作的页面，例如“给第 1 篇追加「下周复习」”。";
       return list;
     }
     const found = await searchKnowledge(userId, filter);
     if (found.exactCount !== 1) {
-      return turn(question, found.records.length ? "请核对目标，告诉我要操作第几项。" : "没有找到同名页面，请确认标题或先搜索知识库。",
-        { records: found.records, chooseTarget: found.records.length ? question : undefined, sources: ["知识库"], destination: trash ? "trash" : "notes" });
+      const records = title ? found.records.slice(0, found.exactCount) : found.records;
+      return turn(question, records.length ? "请核对目标，告诉我要操作第几项。" : "没有找到同名页面，请确认标题或先搜索知识库。",
+        { records, chooseTarget: records.length ? question : undefined, sources: ["知识库"], destination: trash ? "trash" : "notes" });
     }
     id = found.records[0].id;
   }
   const note = await readKnowledge(userId, id, trash);
   if (!note) return turn(question, "该页面不存在或状态已变化，请重新搜索。", { destination: "notes" });
-  const named = namedNoteChange(question);
-  if (named && note.title.toLowerCase() !== named.title.toLowerCase()) {
+  const expected = namedNoteChange(question)?.title ?? title;
+  if (expected && note.title.toLowerCase() !== expected.toLowerCase()) {
     return turn(question, "页面标题已变化，请重新核对要操作的标题。", { destination: trash ? "trash" : "notes" });
   }
   const patch = append ? { text: unquote(append) } : rename ? { title: unquote(rename) } :
     /置顶/.test(command) ? { pinned: !/取消|不再/.test(command) } : /归档/.test(command) ? { archived: !/取消|不再/.test(command) } : {};
   const action = proposal(tool, { id, ...patch }, new Map([[id, note.title]]));
-  if (name === "update_note") action.noteVersion = note.updatedAt.toISOString();
+  if (name === "update_note" || name === "append_note") action.noteVersion = note.updatedAt.toISOString();
   return draft(question, action, ["知识库"]);
 }
 

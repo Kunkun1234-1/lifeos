@@ -96,10 +96,11 @@ export function schemaFor(t: ToolDefinition) {
 export async function run(userId: string, t: ToolDefinition, args: Args, version?: string) {
   const { dispatch } = await import("./dispatch");
   const result = await executeLifeOsTool(t, args, { userId, clientId: "lifeos-cat" }, request => {
-    if (version && t.name === "update_note") {
+    const edit = t.name === "update_note" || t.name === "append_note";
+    if (version && edit) {
       request.body = { ...request.body as Args, expectedUpdatedAt: version };
     }
-    return dispatch(t, request, t.name === "update_note" ? undefined : version);
+    return dispatch(t, request, edit ? undefined : version);
   });
   if (t.name === "get_home") {
     const shop = HOME_ITEM_CATALOG.filter(item => item.priceGold > 0 && !item.isCoreFurniture)

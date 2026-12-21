@@ -77,6 +77,28 @@ export async function searchKnowledge(userId: string, input: Filter) {
   return { search: { ...input, offset, total } as CatSearch, notes, records, exactCount };
 }
 
+// A title before the operation binds later pronouns in the same request.
+// Exclude text to append, new titles and destinations such as folders.
+export function sourceNoteTitle(question: string) {
+  const title = quoted(question)[0];
+  if (!title || title.length > 200 || noteTarget(question).q !== title) return;
+  const masked = maskQuoted(question, "「…」");
+  const index = masked.indexOf("「…」");
+  const before = masked.slice(0, index).trimEnd();
+  const after = masked.slice(index + 3).trimStart();
+  if (/(?:新建|创建|添加|新增|生成|转成|另存为|重命名为?)(?:一[个篇份条])?(?:新的?)?(?:笔记|文档|页面)?$/.test(before)) return;
+  if (/(?:当前|正在(?:打开|编辑|阅读)的?|本页)(?:这篇)?(?:笔记|文档|页面)/.test(masked)) return;
+  if (/(?:笔记|文档|页面|知识库|阅读|读完|打开)(?:名为|标题为|叫做|叫)?$/.test(before) ||
+      /^(?:这篇|那篇|的)?(?:笔记|文档|正文|全文)/.test(after)) return title;
+}
+
+// A request can read one note and append the result to a different one.
+export function appendDestination(question: string) {
+  const tail = afterCommand(question, /(?:追加|补充|附加)(?:到|至|进)\s*(?:我的?)?(?:知识库(?:中|里)?的?)?(?:笔记|文档|页面)?(?:名为|标题为|叫做|叫)?\s*/);
+  if (!maskQuoted(tail, "「…」").startsWith("「…」")) return;
+  return quoted(tail)[0];
+}
+
 // "找《标题》这篇笔记" names a page. It is not the open page or the last search result.
 export function namedNoteLookup(question: string) {
   const named = question.match(/(?:查找|寻找|找到|找出|找一下|搜索|检索|搜一下|找(?!到|出|找|一下)|打开|阅读)\s*([^，。？！,?!]{1,100}?)[这那]篇(?:笔记|文档)[？?。！!\s]*$/)?.[1]?.trim();

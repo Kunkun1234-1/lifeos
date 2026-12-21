@@ -213,6 +213,14 @@ assert.equal(reference("打开「星桥」这篇笔记", [], "open-page").focus,
 assert.equal(reference("帮我找到星桥这篇笔记", [], "open-page").focus, undefined);
 assert.equal(reference("帮我找到这篇笔记", [], "open-page").focus?.id, "open-page");
 assert.equal(reference("阅读当前这篇笔记", [], "open-page").focus?.id, "open-page");
+const namedAppend = "阅读知识库笔记「星桥练习清单」，根据正文提炼一个简短的待办建议，追加到这篇笔记的末尾。";
+assert.equal(reference(namedAppend, [], "open-page").focus, undefined);
+assert.equal(reference(namedAppend, [{ personal: true, question: "", answer: "",
+  records: [{ module: "notes", id: "earlier", title: "收件箱" }] }], "open-page").focus, undefined);
+for (const question of ["给当前笔记追加「星桥练习清单」", "把这篇笔记移到文件夹「阅读」",
+  "根据这篇笔记新建一篇笔记「清单」", "把这篇笔记重命名为「清单」"]) {
+  assert.equal(reference(question, [], "open-page").focus?.id, "open-page", question);
+}
 assert.deepEqual(noteFilter("查找标签「Reading」的笔记"), { tag: "Reading" });
 assert.deepEqual(noteFilter("查看知识库根目录"), { parentId: null });
 assert.deepEqual(noteFilter("查看知识库垃圾桶"), { trash: true });
@@ -348,6 +356,20 @@ assert.deepEqual(moveDestination("将笔记「计划」移到知识库根目录"
 assert.equal(moveDestination("给笔记「移到周六」追加一句「移到周日」"), undefined);
 const tree = new Evidence(moving);
 const movedPageId = "c" + "a".repeat(24), folderId = "c" + "b".repeat(24);
+const editing = new Evidence(namedAppend);
+editing.remember({ module: "notes", id: movedPageId, title: "星桥练习清单" });
+editing.remember({ module: "notes", id: folderId, title: "收件箱" });
+for (const id of [movedPageId, folderId]) editing.noteVersions.set(id, "2026-01-01T00:00:00.000Z");
+const appendNamed = (id: string, q = namedAppend) => planActions(
+  [{ tool: "append_note", args: { id, text: "周末自测" } }], [tool("append_note")], editing, q);
+assert.throws(() => appendNamed(folderId), /所指标题/);
+assert.equal(appendNamed(movedPageId).noteVersion, editing.noteVersions.get(movedPageId));
+const crossNote = "阅读笔记「星桥练习清单」，根据正文提炼一条建议，追加到笔记「收件箱」末尾。";
+assert.throws(() => appendNamed(movedPageId, crossNote), /所指标题/);
+assert.equal(appendNamed(folderId, crossNote).noteVersion, editing.noteVersions.get(folderId));
+assert.equal(reference("阅读当前笔记，提炼建议追加到笔记「收件箱」", [], "open-page").focus?.id, "open-page");
+editing.remember({ module: "notes", id: folderId, title: "星桥练习清单" });
+assert.throws(() => appendNamed(movedPageId), /所指标题/);
 const titled = new Evidence(byName);
 titled.remember({ module: "notes", id: movedPageId, title: "星桥导读" });
 titled.remember({ module: "notes", id: folderId, title: "星桥导读附页" });

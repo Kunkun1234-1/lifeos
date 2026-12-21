@@ -7,7 +7,7 @@ import { catClock, catContext } from "./context";
 import { factReply, monthlyAmount } from "./facts";
 import { accessFor, checkAnswer, domain, queryTopic, readableAnswer } from "./scope";
 import { Evidence, expectedRead } from "./reads";
-import { moveDestination, namedNoteChange, noteFilter } from "./knowledge";
+import { appendDestination, moveDestination, namedNoteChange, noteFilter, sourceNoteTitle } from "./knowledge";
 import { completeTitle, continuation, directReply, navigation, reference, referenceModule } from "./direct";
 import { planActions, prefetch, requireKnownTargets, step, toolCatalog } from "./planning";
 import { label, readOnly, schemaFor, tools } from "./tools";
@@ -84,7 +84,10 @@ export async function reply(userId: string, connection: Connection | null, turns
           return { ...direct, question, revisionPrompt: intent };
         }
         if (direct) return direct;
-        if (choosing) return { question, personal, answer: "这项记录已经变化，请重新查询并核对目标。" };
+        if (choosing && !(ref.focus?.module === "notes" && sourceNoteTitle(intent) &&
+          tools.some(t => (t.name === "append_note" || t.name === "update_note") && access.canWrite(t)))) {
+          return { question, personal, answer: "这项记录已经变化，请重新查询并核对目标。" };
+        }
       }
     } catch (e) {
       if (e instanceof z.ZodError) return { question, personal, answer: "草案参数不符合要求，请检查标题、内容长度和格式。" };
@@ -149,6 +152,28 @@ export async function reply(userId: string, connection: Connection | null, turns
   catch {
     return result(ref.focus ? "没有读到所选记录，请核对它是否仍然存在。" : "读取应用记录失败，请打开对应页面核对，或稍后重试。");
   }
+  if (writes.some(t => t.name === "append_note" || t.name === "update_note")) {
+    const source = sourceNoteTitle(intent);
+    const target = appendDestination(intent);
+    if (target && source && target !== source && evidence.matchingNotes({ title: source, trash: false }).length !== 1) {
+      return { ...result("请先核对要读取的笔记「" + source + "」，需要唯一匹配的标题。"), localFact: true, destination: "notes" };
+    }
+    if (target && target !== source) {
+      try { await evidence.read(userId, tools.find(t => t.name === "search_notes")!, { q: target }); }
+      catch { return result("查找要追加的笔记失败，请核对标题后重试。"); }
+    }
+    const title = target || source;
+    if (title) {
+      const matches = evidence.matchingNotes({ title, trash: false });
+      if (choosing && !matches.some(r => r.id === ref.focus?.id)) {
+        return { ...result("选中的笔记已变化，请重新核对标题。"), records: [], localFact: true, destination: "notes" };
+      }
+      if (matches.length !== 1) return {
+        ...result(matches.length ? "找到多篇同名笔记。请先选择要编辑的那一篇。" : "没有找到同名笔记，请核对标题。"),
+        records: matches, chooseTarget: matches.length && !target ? intent : undefined, localFact: true, destination: "notes",
+      };
+    }
+  }
   if (!ref.focus && writes.some(t => ["delete_note", "permanently_delete_note", "restore_note"].includes(t.name))) {
     const named = namedNoteChange(intent);
     if (named) {
@@ -205,7 +230,9 @@ export async function reply(userId: string, connection: Connection | null, turns
     ...history,
     { role: "user", content: JSON.stringify({ 今日概览: context, 长期记忆: memories.length ? memories : undefined,
       已查询: [...initial, ...evidence.lookups], 还需查询: missing(), 追问所指: ref.focus?.id ?? (topic !== question ? topic : undefined),
-      待补充的操作: resumed?.request, 用户问题: question }) },
+      // A selection only disambiguates an existing ID. The ordinal is not
+      // content to insert into the note or a new instruction for the model.
+      待补充的操作: choosing ? undefined : resumed?.request, 用户问题: choosing ? intent : question }) },
   ];
   let corrections = 0;
   const attempts = new Map<string, number>();
