@@ -95,6 +95,16 @@ export function commandText(question: string) {
 export function blockedRead(text: string) {
   return /(?:不要|别|不用|无需|禁止|不)(?:再|去|帮我)?(?:读|查|访问|检索|搜索|调用|查看|使用|用)|do not (?:read|check)|don't (?:read|check)/i.test(commandText(text));
 }
+
+// A negative clause can limit a field on a new task. Only remove this
+// specific trailing constraint, never a negation of an action or a read.
+const omitTaskDate = /[，,；;。\s]+\s*(?:请)?(?:不要|无需|不用|不需要|别|不)(?:给(?:任务|待办|它们?)?)?(?:设置?|指定|填写?|加上?|安排)?(?:具体的?)?(?:截止日期|截止时间|到期日(?:期)?|日期|时间|排期)[。！!\s]*$/;
+export function undatedTaskRequest(question: string) {
+  const text = commandText(question);
+  if (!omitTaskDate.test(text) ||
+      !/(?:创建|新建|新增|添加|转成|拆[解分]?成|生成|建|加)(?:[一二两三四五六几多\d][个条项份]?)?(?:新的?)?(?:任务|待办)/.test(text)) return;
+  return question.replace(omitTaskDate, "");
+}
 // Use the same verbs to detect a mutation and to authorize each individual
 // tool. A status like "未完成" in a source list never grants "完成".
 function operationText(question: string) {
@@ -119,7 +129,8 @@ function writeIntent(text: string) {
 }
 
 export function accessFor(question: string, topic = question, referenced?: Module) {
-  const text = commandText(topic);
+  const undated = topic === question ? undatedTaskRequest(question) : undefined;
+  const text = commandText(undated ?? topic);
   const selected = new Set((Object.keys(modules) as Module[]).filter(key => modules[key].test(text)));
   if (referenced && Object.hasOwn(modules, referenced)) selected.add(referenced);
   if (/提醒我|加个提醒|创建提醒|设置提醒/.test(text)) selected.add("tasks");
@@ -145,7 +156,7 @@ export function accessFor(question: string, topic = question, referenced?: Modul
   }
   const blocked = blockedRead(text);
   if (blocked || /^(?:什么是|介绍一下|解释一下|如何使用|怎么使用|我喜欢|我习惯|我通常|我每天|what is )/i.test(text) && !/帮我|查一下|结合|我的/.test(text)) selected.clear();
-  const operations = operationText(question);
+  const operations = operationText(undated ?? question);
   const requested = topic === question && writeIntent(operations) && !blocked;
   // Reading a note to generate a task (or vice versa) only authorizes a
   // proposal in the destination. A prior result supplies an object, never a verb.
@@ -157,6 +168,7 @@ export function accessFor(question: string, topic = question, referenced?: Modul
   const canWrite = (tool: ToolDefinition) => {
     const verb = tool.name.split("_")[0];
     if (!requested || !selected.has(domain(tool))) return false;
+    if (undated && tool.name !== "create_task") return false;
     if (target && !multiple && target !== domain(tool)) return false;
     if (tool.name === "create_note" && /(?:追加|补充|附加|加上)/.test(text) && !/新建|创建/.test(text)) return false;
     if (tool.name === "update_task" && /(?:设为|标记为?|标为)已?完成/.test(text)) return false;

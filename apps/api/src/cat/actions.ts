@@ -50,17 +50,23 @@ export function bundle(actions: CatAction[]): CatAction {
 }
 
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const recordFields: Record<string, string> = {
+  notes: "note", tasks: "task", habits: "habit", routines: "routine", projects: "project", milestones: "milestone",
+  goals: "goal", decisions: "decision", principles: "principle", "periodic-tasks": "task",
+};
 export function receipt(action: CatAction, data: unknown) {
   action.status = "done";
   const tool = tools.find(t => t.name === action.tool);
   if (!tool || !object(data)) return;
   const key = domain(tool);
-  const nested = data.note ?? data.task ?? data.habit ?? data.routine ?? data.project ?? data.goal;
+  // Only unwrap the object returned by this operation. A linked project,
+  // goal or milestone must never become the target of a task follow-up.
+  const nested = data[recordFields[key]];
   const result = object(nested) ? nested : data;
-  const id = result.id ?? action.args.id;
+  const id = action.args.id ?? result.id;
   const title = result.title ?? result.name ?? result.objective ?? action.target ?? action.args.title;
   if (typeof id === "string" && typeof title === "string" &&
-      ["tasks", "routines", "notes", "habits", "goals", "projects", "decisions", "principles", "periodic-tasks"].includes(key) &&
+      Object.hasOwn(recordFields, key) &&
       !action.tool.startsWith("permanently_") && (tool.method !== "DELETE" || key === "notes")) {
     const record: CatRecord = { module: key, id, title, ...(action.tool === "delete_note" && { trash: true }) };
     action.record = record;

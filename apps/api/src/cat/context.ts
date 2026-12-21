@@ -1,11 +1,21 @@
 import type { CatContext } from "@/lib/ai-types";
 import { energyToday } from "@/lib/energy-server";
 import { prisma } from "@/lib/prisma";
+import { formatYMDInTz } from "@/lib/date";
 import { routineMatchesDate, decodeNotes } from "@/lib/routine-schedule";
 
 const clock = (n: number) => [Math.floor(n / 60), n % 60].map(v => String(v).padStart(2, "0")).join(":");
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 const title = (s: string) => s.replace(/\s+/g, " ").slice(0, 100);
+
+// A focused lookup (for example, a single note) only needs the local date,
+// not unrelated task names, appointment titles and energy scores.
+export async function catClock(userId: string) {
+  const { timezone } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { timezone: true } });
+  const now = new Date();
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(now);
+  return { time: formatYMDInTz(now, timezone) + " " + time + " " + timezone };
+}
 
 export async function catContext(userId: string): Promise<CatContext> {
   const day = await energyToday(userId);

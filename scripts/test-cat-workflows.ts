@@ -28,6 +28,18 @@ const tool = (name: string) => {
 };
 const allowed = (q: string) => tools.filter(t => !readOnly(t) && accessFor(q).canWrite(t)).map(t => t.name);
 const local = (q: string) => createSimple(q, accessFor(q));
+const constrained = "请阅读知识库笔记「读书计划」，按正文的三个步骤各创建一个任务。每个标题加“演练”前缀，共三项，不要设置日期。";
+assert.deepEqual(allowed(constrained), ["create_task"]);
+assert.ok(accessFor(constrained).required.has("notes"));
+assert.equal(local("新建任务「练习」，不设截止时间")?.action?.args.title, "练习");
+assert.equal(local("新建任务「练习，不要设置日期」")?.action?.args.title, "练习，不要设置日期");
+for (const q of ["不要创建任务", "只看知识库，不要创建任务，不要设置日期", "别删除任务，不设置日期", "新建任务，不要创建笔记，不设日期"]) {
+  assert.deepEqual(allowed(q), [], q);
+}
+assert.throws(() => planActions([{ tool: "create_task", args: { title: "练习", dueDate: "2027-01-13T12:00:00Z" } }],
+  [tool("create_task")], new Evidence(constrained), constrained), /不设置日期/);
+assert.throws(() => planActions([{ tool: "create_task", args: { title: "练习", schedule: {} } }],
+  [tool("create_task")], new Evidence(constrained), constrained), /不设置日期/);
 const requireRoute = createRequire(import.meta.url);
 assert.equal(new Set(tools.map(t => t.name)).size, tools.length);
 assert.deepEqual(new Set(Object.keys(routes)), new Set(tools.map(t => t.route)));
@@ -236,6 +248,13 @@ assert.notEqual(noteTreeVersion([parent, child], ["a", "b"], ["a"]), version);
 receipt(deletion, { deletedIds: ["a", "b"], deletedSubtreeSize: 2 });
 assert.deepEqual(deletion.deletedNoteIds, ["a", "b"]);
 assert.equal(deletion.record?.trash, true);
+const linkedTask = proposal(tool("create_task"), { title: "选书", projectId: "p" }, new Map([["p", "读书计划"]]));
+receipt(linkedTask, { id: "t", title: "选书", project: { id: "p", title: "读书计划" } });
+assert.deepEqual(linkedTask.record, { id: "t", title: "选书", module: "tasks" });
+assert.equal(reference("完成", [{ personal: true, question: "新建任务", action: linkedTask, answer: "" }]).focus?.id, "t");
+const principle = proposal(tool("create_principle"), { title: "复习", body: "间隔练习" }, new Map());
+receipt(principle, { principle: { id: "rule1", title: "复习" }, reward: {} });
+assert.deepEqual(principle.record, { id: "rule1", title: "复习", module: "principles" });
 
 async function verifyBatch() {
   const batch = bundle([create("第一项"), create("失败"), create("不执行")]);

@@ -4,7 +4,7 @@ import { mcpInputSchema } from "../mcp/input-schema";
 import type { ToolDefinition } from "../mcp/tools";
 import { bundle, MAX_STEPS } from "./actions";
 import { Evidence, expectedRead, initialRead } from "./reads";
-import { accessFor, commandText, domain, type Module } from "./scope";
+import { accessFor, commandText, domain, undatedTaskRequest, type Module } from "./scope";
 import { label, proposal, readOnly, tools } from "./tools";
 
 const operation = z.object({ tool: z.string().trim().min(1), args: z.record(z.string(), z.unknown()) }).strict();
@@ -49,6 +49,9 @@ export function planActions(operations: z.infer<typeof operation>[], writes: Too
   const actions = operations.map(({ tool, args }) => {
     const definition = writes.find(t => t.name === tool);
     if (!definition) throw new Error("未授权此操作。请使用列出的工具或追问用户。");
+    if (tool === "create_task" && undatedTaskRequest(question) && (args.dueDate != null || args.schedule != null)) {
+      throw new Error("用户要求不设置日期。请移除 dueDate 和 schedule 后重新提交任务草案。");
+    }
     const shape = mcpInputSchema(definition.schema).shape;
     const invalid = Object.keys(args).filter(k => !Object.hasOwn(shape, k));
     if (invalid.length) throw new Error("未识别的参数：" + invalid.join("、") + "，请查参数格式。");

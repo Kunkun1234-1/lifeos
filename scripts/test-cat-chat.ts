@@ -88,6 +88,19 @@ assert.doesNotMatch(JSON.stringify(projectRecords("list_routines", [{
 assert.equal(initialRead("assets", "分析一下本月的消费")?.name, "list_asset_transactions");
 assert.equal(initialRead("assets", "本周消费明细"), null);
 assert.deepEqual(initialRead("resin", "查看我的树脂还有没有剩余，只回复有或没有。"), { name: "get_resin", args: {} });
+const fullMeter = { current: 200, max: 200, isFull: true };
+assert.deepEqual(projectRecords("get_resin", { ...fullMeter, updatedAt: "2026-12-23T01:03:07Z" }),
+  projectRecords("get_resin", { ...fullMeter, updatedAt: "2026-12-23T01:04:11Z" }));
+const recovering = { current: 198, max: 200, isFull: false, updatedAt: "2026-12-23T01:00:00Z" };
+assert.deepEqual(projectRecords("get_resin", { ...recovering, msToFull: 52331 }), {
+  current: 198, max: 200, isFull: false, costs: undefined, nextRegenAt: "2026-12-23T01:08:00.000Z",
+  fullAt: "2026-12-23T01:16:00.000Z",
+});
+const titles = JSON.stringify(projectRecords("list_titles", { unlockedCount: 1, totalCount: 20,
+  items: [{ name: "初心者", unlocked: true, key: "first", style: "private", sourceAchievement: { name: "启程" } }] }));
+assert.match(titles, /初心者/);
+assert.match(titles, /启程/);
+assert.doesNotMatch(titles, /private/);
 assert.deepEqual(initialRead("energy", "我现在的精力如何？"), { name: "energy_get_today", args: {} });
 assert.deepEqual(initialRead("tasks", "列出进行中的任务"), { name: "list_tasks", args: { status: "IN_PROGRESS" } });
 assert.equal(initialRead("assets", "查看上周消费流水"), null);

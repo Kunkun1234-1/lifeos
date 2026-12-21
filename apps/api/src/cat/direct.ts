@@ -4,7 +4,7 @@ import { assistantPage, referencesOpenNote } from "@/lib/assistant-pages";
 import { prisma } from "@/lib/prisma";
 import { bundle, MAX_STEPS } from "./actions";
 import { noteFilter, noteRecord, noteTarget, PAGE_SIZE, readKnowledge, searchKnowledge } from "./knowledge";
-import { accessFor, blockedRead, commandText, type Module } from "./scope";
+import { accessFor, blockedRead, commandText, undatedTaskRequest, type Module } from "./scope";
 import { proposal, readOnly, tools } from "./tools";
 import { directList } from "./lists";
 import { directOverview } from "./overviews";
@@ -125,7 +125,7 @@ export function completeTitle(question: string, previous?: CatTurn) {
 
 export function createSimple(question: string, access: Access): CatTurn | undefined {
   if (!access.action || access.selected.size !== 1) return;
-  let text = clean(question).replace(/^(?:猫猫|请|你|帮我|给我|麻烦|替我|我想|在知识库里|在知识库中|在知识库|往知识库里|向知识库|\s)+/, "")
+  let text = clean(undatedTaskRequest(question) ?? question).replace(/^(?:猫猫|请|你|帮我|给我|麻烦|替我|我想|在知识库里|在知识库中|在知识库|往知识库里|向知识库|\s)+/, "")
     .replace(/^(?:新建|创建|新增|添加|建|加)一?[个条篇项份]?(?:名为|叫做|叫)(.+?)的(笔记|文件夹|任务|项目|习惯|待办)$/, "新建$2$1")
     .replace(/^(?:把|将)(.+?)(?:加到|加入|添加到)(?:我的?)?(?:任务|待办)(?:清单|列表|事项)?$/, "新建任务$1")
     .replace(/^((?:新建|创建|新增|添加|建|加)一?[个项条]?)(?:待办事项|代办|待处理事项)/, "$1待办");
@@ -286,7 +286,7 @@ export async function directReply(userId: string, question: string, topic: strin
     if (offset >= ref.page.total) return turn(question, "已经是最后一页了。", { search: ref.page, destination: "notes" });
     return noteList(userId, question, { ...ref.page, offset });
   }
-  if (access.action && (access.selected.has("tasks") || access.selected.has("routines")) &&
+  if (access.action && !undatedTaskRequest(question) && (access.selected.has("tasks") || access.selected.has("routines")) &&
     /\d(?:点|[:：]\d\d)/.test(question) && quoted(question).length <= 1) {
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { timezone: true } });
     const timed = timedCreation(question, formatYMDInTz(new Date(), user.timezone));

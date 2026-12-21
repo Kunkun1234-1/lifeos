@@ -272,6 +272,16 @@ try {
   assert.equal(devicePrompt.deep, false);
   assert(!("key" in devicePrompt));
   assert.match(devicePrompt.messages.at(-1).content, /2713/);
+  const context = JSON.parse(devicePrompt.messages.at(-1).content).今日概览;
+  assert.deepEqual(Object.keys(context), ["time"], "note to task must not include unrelated tasks or energy");
+  const resinInput = { ...viaDevice(), noteId: undefined, question: "分析我的树脂恢复和剩余量，是否已经回满？" };
+  const resinRequest = await device.request("conversations", resinInput);
+  assert.equal(resinRequest.status, 202);
+  const resinPrompt = (await resinRequest.json()).devicePrompt;
+  assert.doesNotMatch(resinPrompt.messages.at(-1).content, /msToFull|msToNextRegen/);
+  const resinAnswer = [{ tag: resinPrompt.tag, content: JSON.stringify({ answer: "已达到上限" }) }];
+  const resinTurn = await device.request("conversations", { ...resinInput, device: { ...resinInput.device, answers: resinAnswer } });
+  assert.equal(resinTurn.status, 201);
   const response = { tag: devicePrompt.tag, content: JSON.stringify({ tool: "create_task", args: { title: "桌宠演练任务" } }) };
   assert.equal((await device.request("conversations", viaDevice([{ ...response, tag: "0".repeat(64) }]))).status, 409);
   const plan = await device.request("conversations", viaDevice([response]));

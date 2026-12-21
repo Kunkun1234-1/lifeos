@@ -75,6 +75,7 @@ export type CatTurn = {
   answer: string;
   personal?: boolean;
   aiRun?: AiRun;
+  modelError?: boolean;
   sources?: string[];
   records?: CatRecord[];
   search?: CatSearch;

@@ -304,6 +304,11 @@ export function CatChat() {
                   <p>{turn.action && turn.action.status !== "pending" ? "操作记录" : turn.answer}</p>
                   {turn.aiRun && <span className={styles.sources} title={turn.aiRun.model}>{runLabel(turn.aiRun)}</span>}
                   {!!turn.sources?.length && <span className={styles.sources}>参考了 {turn.sources.join(" · ")}</span>}
+                  {turn.modelError && <div className={styles.shortcuts}>
+                    <Link href="/settings#settings-ai" onClick={() => setOpen(false)}>检查模型连接</Link>
+                    {!unavailable && !draft && personal && i === current.data.turns.length - 1 &&
+                      <button onClick={() => fill(turn.question)}>重新填入问题</button>}
+                  </div>}
                 </div>
               </div>
               {!turn.action && <RecordList turn={turn} linked={linked} ask={personal && !unavailable && i === current.data.turns.length - 1 ? submit : undefined} />}
@@ -357,7 +362,8 @@ export function CatChat() {
             </div>}
           </div>}
           {model.data && <span className={styles.deviceInfo}>桌宠模型 · {model.data.model}</span>}
-          {error && <p role="alert">{error}</p>}
+          {error && <p role="alert">{error}{/模型|密钥|额度/.test(error) &&
+            <Link href="/settings#settings-ai" onClick={() => setOpen(false)}>检查模型连接</Link>}</p>}
           {waiting ? null : full ? <button className={styles.connect} onClick={() => choose(null)}>已聊满 50 轮，开启新对话</button>
             : !linked && !personal && !settings.isPending ? <Link className={styles.connect} href="/settings#settings-ai" onClick={() => setOpen(false)}>
               <Settings2 />前往 AI 模型设置</Link>

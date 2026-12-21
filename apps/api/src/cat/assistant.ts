@@ -3,7 +3,7 @@ import { needsThinking, runMode } from "@/lib/ai-models";
 import type { AiRun, CatTurn } from "@/lib/ai-types";
 import { chat, parseModelObject, type getLLM, LLMError } from "@/lib/llm";
 import { balanceReply } from "./balance";
-import { catContext } from "./context";
+import { catClock, catContext } from "./context";
 import { factReply, monthlyAmount } from "./facts";
 import { accessFor, checkAnswer, domain, queryTopic } from "./scope";
 import { Evidence, expectedRead } from "./reads";
@@ -138,9 +138,12 @@ export async function reply(userId: string, connection: Connection | null, turns
   }
   const complex = needsThinking(topic, access.selected.size);
   const deep = runMode(connection, complex) === "deep";
-  const context = await catContext(userId);
-  for (const task of context.tasks) evidence.targets.set(task.id, task.title);
-  evidence.sources.unshift("今日概览", ...(memories.length ? ["长期记忆"] : []));
+  const includeOverview = !access.selected.size || access.selected.has("dashboard") || access.selected.has("energy")
+    || access.selected.has("routines") || access.required.has("tasks") || ref.focus?.module === "tasks";
+  const overview = includeOverview ? await catContext(userId) : null;
+  const context = overview ?? await catClock(userId);
+  for (const task of overview?.tasks ?? []) evidence.targets.set(task.id, task.title);
+  evidence.sources.unshift(...(includeOverview ? ["今日概览"] : []), ...(memories.length ? ["长期记忆"] : []));
   const deadline = Date.now() + (deep ? 105000 : 50000);
   const messages: Parameters<typeof chat>[1]["messages"] = [
     { role: "system", content: policy + "\n本轮可查询：\n" + toolCatalog(reads) + "\n可提交草案：\n" + toolCatalog(writes) },
@@ -156,7 +159,9 @@ export async function reply(userId: string, connection: Connection | null, turns
       text = await generate(connection, { messages, complex, onUsage, temperature: 0.2, maxTokens: 3200,
         allowJsonPromptFallback: true, timeoutMs: Math.min(deep ? 75000 : 25000, Math.max(1000, deadline - Date.now())) }, true);
     } catch (error) {
-      if (error instanceof LLMError && error.status !== 409 && evidence.records.size) return result(error.message + " 下方是已查到的记录，本次没有执行操作。");
+      if (error instanceof LLMError && error.status !== 409 && evidence.records.size) {
+        return { ...result(error.message + " 下方是已查到的记录，本次没有执行操作。"), localFact: true, modelError: true };
+      }
       throw error;
     }
     const instruct = (content: string) => {

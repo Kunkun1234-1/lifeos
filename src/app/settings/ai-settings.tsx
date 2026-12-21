@@ -23,6 +23,7 @@ export function AiSettingsPanel() {
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [tested, setTested] = useState<"ok" | "failed" | "">("");
   const data = query.data;
   if (!data) return <div className={styles.panel}>{query.isError
     ? <button onClick={() => void query.refetch()}>加载失败，点击重试</button>
@@ -47,6 +48,7 @@ export function AiSettingsPanel() {
 
   function edit(values: Partial<typeof form>) {
     setDraft({ ...form, ...values });
+    setTested("");
     setError("");
     setNotice("");
   }
@@ -56,6 +58,7 @@ export function AiSettingsPanel() {
     if (method === "DELETE" && !window.confirm(data.serverModel
       ? "移除个人密钥并恢复服务器默认连接？" : "移除个人密钥？已保存的对话会保留。")) return;
     setBusy(method);
+    setTested("");
     setNotice("");
     setError("");
     try {
@@ -64,6 +67,7 @@ export function AiSettingsPanel() {
         : { endpoint: form.endpoint, model: form.model.trim(), key: form.key, thinkingMode: mode };
       const result = await api<AiSettings | { ok: true; aiRun?: AiRun }>("/api/ai/settings", { method, json });
       if ("ok" in result) {
+        setTested("ok");
         setNotice("连接与结构化问答正常" + (result.aiRun ? " · " + runLabel(result.aiRun) : "") + (draft ? "。保存后生效。" : "。"));
       } else {
         setDraft(undefined);
@@ -72,6 +76,7 @@ export function AiSettingsPanel() {
         setNotice(method === "DELETE" ? "已移除个人密钥。" : result.enabled ? "已保存模型设置。" : "模型已停用。猫猫仍可查笔记、建任务，精力排序也可继续使用。");
       }
     } catch (e) {
+      if (method === "POST") setTested("failed");
       setError(e instanceof Error ? e.message : "操作失败，请稍后重试。");
     } finally {
       setBusy("");
@@ -80,14 +85,16 @@ export function AiSettingsPanel() {
 
   return <div className={styles.panel}>
     <header><strong><Plug size={18} />模型连接</strong>
-      <span data-on={data.configured}>{!data.enabled ? "已停用" : data.configured ? "已配置" : "待配置"}</span>
+      <span data-on={tested === "ok"}>{busy === "POST" ? "测试中" : tested === "failed" ? "测试失败"
+        : tested === "ok" ? "测试通过" : draft ? "待保存" : !data.enabled ? "已停用"
+        : data.configured ? (server ? "服务器默认 · 未测试" : "个人连接 · 已保存") : "待配置"}</span>
     </header>
     <p>猫猫问答、任务推荐、精力分析、日程与复盘共用这套设置。</p>
     <fieldset disabled={!!busy}>
       <label>服务商
         <select value={form.endpoint} onChange={event => {
           const endpoint = event.target.value;
-          if (!endpoint) { setDraft(undefined); setNotice(""); setError(""); return; }
+          if (!endpoint) { setDraft(undefined); setTested(""); setNotice(""); setError(""); return; }
           edit({ endpoint, key: "", custom: false, thinkingMode: mode, model: endpoint === data.endpoint ? data.model
             : data.endpoints.find(p => p.url === endpoint)?.model ?? "" });
         }}>
@@ -135,12 +142,13 @@ export function AiSettingsPanel() {
       {(!server || !!draft) && <button className={styles.save} disabled={!!busy || !canSubmit} onClick={() => void action("PUT")}>
         <Check size={16} />{busy === "PUT" ? "保存中…" : "保存并启用"}
       </button>}
-      {draft && <button disabled={!!busy} onClick={() => { setDraft(undefined); setNotice(""); setError(""); }}>取消更改</button>}
+      {draft && <button disabled={!!busy} onClick={() => { setDraft(undefined); setTested(""); setNotice(""); setError(""); }}>取消更改</button>}
       {(data.hasKey || data.serverModel) && !draft &&
         <button disabled={!!busy} onClick={() => void action("PATCH")}>{data.enabled ? "停用 AI" : "启用 AI"}</button>}
       {data.endpoint && <button disabled={!!busy} onClick={() => void action("DELETE")}>移除密钥</button>}
     </div>
     {error ? <p role="alert">{error}</p> : notice && <p role="status">{notice}</p>}
+    {tested === "failed" && server && <p>仍可在猫猫问答里查笔记、创建任务和安排日程。可在上方选择个人服务商，或在桌面端的猫猫问答里选择「用桌宠模型」。</p>}
     <MemoryPanel userId={userId} />
   </div>;
 }

@@ -1,5 +1,6 @@
 import { quoted } from "./phrases";
 import { monthKey } from "@/lib/finance";
+import { REGEN_INTERVAL_MS } from "@/lib/resin";
 import type { CatRecord, CatSearch } from "@/lib/ai-types";
 import { BODY_SIZE, noteFilter, noteTarget, searchKnowledge } from "./knowledge";
 import { decodeNotes } from "@/lib/routine-schedule";
@@ -17,7 +18,7 @@ export function expectedRead(key: Module, text: string) {
   if (key === "notes") {
     if (/回收站|垃圾桶|已删除|还原笔记|恢复笔记/.test(text)) return "list_note_trash";
     if (/反向链接|引用这篇/.test(text)) return "get_note_links";
-    if (/正文|全文|打开第|总结|概括|这篇.*内容|读取这篇|当前页|提炼|提取|整理出|根据.*笔记|写了什么|转为|转成|拆[分解]?成|改写|润色|提到的|笔记里.*什么|翻译|摘要|读完|讲了什么|讲的什么|有哪些方法|summari[sz]e/i.test(text)) return "get_note";
+    if (/正文|全文|打开第|总结|概括|这篇.*内容|阅读.*(?:笔记|文档)|读取这篇|当前页|提炼|提取|整理出|根据.*笔记|写了什么|转为|转成|拆[分解]?成|改写|润色|提到的|笔记里.*什么|翻译|摘要|读完|讲了什么|讲的什么|有哪些方法|summari[sz]e/i.test(text)) return "get_note";
     if (/目录|层级/.test(text)) return "get_notes_tree";
     return "search_notes";
   }
@@ -82,6 +83,24 @@ export function initialRead(key: Module, text: string): { name: string; args: Ar
 
 export function projectRecords(tool: string, records: unknown) {
   if (isObject(records)) {
+    if (tool === "get_resin") {
+      // Derived countdowns and the full-meter read time change on every
+      // request. Preserve absolute recovery times, limits and actual balances.
+      const { current, max, isFull, costs, updatedAt } = records;
+      const anchor = typeof updatedAt === "string" ? Date.parse(updatedAt) : NaN;
+      const recovery = isFull || !Number.isFinite(anchor) || typeof current !== "number" || typeof max !== "number" ? {} : {
+        nextRegenAt: new Date(anchor + REGEN_INTERVAL_MS).toISOString(),
+        fullAt: new Date(anchor + (max - current) * REGEN_INTERVAL_MS).toISOString(),
+      };
+      return { current, max, isFull, costs, ...recovery };
+    }
+    if ((tool === "list_titles" || tool === "list_equipment") && Array.isArray(records.items)) {
+      const { equippedKey, totalCount, unlockedCount } = records;
+      const items = records.items.filter(isObject).map(({ key, name, tier, unlocked, unlockedAt, equipped, source, sourceAchievement }) =>
+        ({ key, name, tier, unlocked, unlockedAt, equipped, source,
+          achievement: isObject(sourceAchievement) ? sourceAchievement.name : undefined }));
+      return { equippedKey, totalCount, unlockedCount, items };
+    }
     if (tool === "get_notes_tree" && Array.isArray(records.nodes)) return records.nodes;
     if (tool === "get_note_links" && Array.isArray(records.backlinks)) return records.backlinks;
     if (tool === "get_profile") {
