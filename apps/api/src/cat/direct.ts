@@ -25,7 +25,7 @@ const write = (access: Access, name: string) => tools.find(t => t.name === name 
 
 export function navigation(question: string) {
   const text = clean(question);
-  if (/^(?:请问|我想知道|我|请|帮我|你|告诉我|我的)*(?:(?:如何|怎么)(?:找到?|用|使用|打开|进入)(?:我的)?(?:知识库|笔记库)|(?:知识库|笔记库)(?:怎么|如何)(?:找到?|用|使用|打开|进入))$/.test(text)) {
+  if (/^(?:请问|我想知道|我|请|帮我|你|告诉我|我的)*(?:(?:如何|怎么)(?:找到?|用|使用|打开|进入)(?:我的)?(?:知识库|笔记库)(?:里面?|中)?的?(?:笔记|页面|文档)?|(?:知识库|笔记库)(?:怎么|如何)(?:找到?|用|使用|打开|进入))$/.test(text)) {
     return turn(question, "点下方入口打开知识库。也可以直接问我“知识库里有什么”或“搜索知识库「读书」”，再说“阅读第一篇”。", { destination: "notes" });
   }
   if (/^(?:猫猫|你|请问|我|AI|助手|都|可以|能|有|到底|现在|这个|的|在系统里|帮我|支持)*(?:做什么|做些什么|干什么|干啥|什么功能|哪些功能|操作什么|操作哪些模块|哪些操作|干嘛|帮助|功能列表|使用说明)$/i.test(text)) {
@@ -171,11 +171,21 @@ export function createSimple(question: string, access: Access): CatTurn | undefi
     ...(parts && { body: unquote(parts[2]) }) }, new Map()));
 }
 
-export async function noteList(userId: string, question: string, filter: Parameters<typeof searchKnowledge>[1]) {
-  const { records, search } = await searchKnowledge(userId, filter);
+export async function noteList(userId: string, question: string, filter: Parameters<typeof searchKnowledge>[1], allowKeywords = false) {
+  // A literal title and an explicit phrase stay exact. For a plain search,
+  // retry separated keywords together, inside the same account and folder.
+  let result = await searchKnowledge(userId, filter);
+  if (allowKeywords && !result.search.total && !filter.allWords && filter.q && !filter.offset) {
+    const words = filter.q.trim().split(/\s+/);
+    if (words.length >= 2 && words.length <= 5 && words.every(w => w.length > 1)) {
+      result = await searchKnowledge(userId, { ...filter, allWords: true });
+    }
+  }
+  const { records, search } = result;
   const { q, tag, total, offset, trash, archived } = search;
   const scope = trash ? "知识库垃圾桶" : archived ? "已归档笔记" : filter.kind === "folder" ? "知识库文件夹" : "知识库";
-  const heading = q || tag ? scope + "中匹配「" + (q || "#" + tag) + "」的结果" :
+  const heading = search.allWords && q ? scope + "中同时包含「" + q.split(/\s+/).join("」「") + "」的结果" :
+    q || tag ? scope + "中匹配「" + (q || "#" + tag) + "」的结果" :
     scope + (filter.parentId === null ? "根目录" : "") + (filter.pagesOnly ? "中的笔记（不含文件夹）" : "");
   const visible = total > records.length && records.length ? "，当前显示第 " + (offset + 1) + "–" + (offset + records.length) + " 项" : "";
   const answer = total && records.length ? heading + "共 " + total + " 项" + visible + "。" :
@@ -304,10 +314,14 @@ export async function directReply(userId: string, question: string, topic: strin
   const text = commandText(topic);
   if (access.selected.has("notes")) {
     if (access.action) return noteOperation(userId, question, access, ref.focus);
-    if (needsModel.test(text)) return;
+    const filter = noteFilter(topic);
+    // A subject such as “关于阅读的笔记” asks for matches. Only the words
+    // outside that subject describe what to do with them.
+    const intent = filter.q && /关于|有关|相关|关键词|含有|包含|提到/.test(text) && !quoted(topic).length
+      ? text.replace(filter.q, "") : text;
+    if (needsModel.test(intent)) return;
     const folder = /文件夹(?:里|中|下|内|的内容)|目录下|子页面/.test(text);
-    if (ref.focus || folder || readBody.test(text) && !/打开(?:我的)?知识库[。？！!？]?$/i.test(text)) {
-      const filter = noteFilter(topic);
+    if (ref.focus || folder || readBody.test(intent) && !/打开(?:我的)?知识库[。？！!？]?$/i.test(text)) {
       if (folder) filter.kind = "folder";
       const index = recordIndex(text, PAGE_SIZE);
       const match = !ref.focus && (filter.q || index !== null) ? await searchKnowledge(userId, filter) : undefined;
@@ -334,7 +348,7 @@ export async function directReply(userId: string, question: string, topic: strin
         return turn(question, "请先选一篇笔记，或告诉我标题，例如“阅读笔记「读书清单」的正文”。", { destination: "notes" });
       }
     }
-    return noteList(userId, question, noteFilter(topic));
+    return noteList(userId, question, noteFilter(topic), !quoted(question).length && !/关键[字词]|搜索词/.test(question));
   }
   if (!access.action && !ref.focus) return directList(userId, question, topic);
   if (access.selected.has("tasks")) return taskOperation(userId, question, access, ref.focus);

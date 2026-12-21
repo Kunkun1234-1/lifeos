@@ -63,6 +63,7 @@ export type CatSearch = {
   tag?: string;
   kind?: string;
   pagesOnly?: boolean;
+  allWords?: boolean;
   parentId?: string | null;
   archived?: boolean;
   trash?: boolean;

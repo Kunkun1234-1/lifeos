@@ -11,7 +11,7 @@ import { overviewRequest } from "../apps/api/src/cat/overviews";
 import { planActions, requireKnownTargets, step } from "../apps/api/src/cat/planning";
 import { Evidence, expectedRead } from "../apps/api/src/cat/reads";
 import { normalizeSchedule, timedCreation } from "../apps/api/src/cat/schedule";
-import { accessFor, checkAnswer, domain, modules } from "../apps/api/src/cat/scope";
+import { accessFor, checkAnswer, domain, modules, readableAnswer } from "../apps/api/src/cat/scope";
 import { proposal, readOnly, tools } from "../apps/api/src/cat/tools";
 import { conversationTitle } from "../apps/api/src/cat/turns";
 import { assistantExamples, assistantPage, referencesOpenNote } from "../src/lib/assistant-pages";
@@ -48,6 +48,11 @@ const taskNotes = (notes: string, question = constrained) => planActions(
 assert.equal(taskNotes(sourceId), undefined);
 assert.equal(taskNotes("制作十张卡片"), "制作十张卡片");
 assert.equal(taskNotes(sourceId, "创建任务「演练」，备注为" + sourceId), sourceId);
+source.noteBodies.set(sourceId, true);
+assert.equal(taskNotes("提取的原文和内部核对码"), undefined);
+assert.equal(taskNotes("制作十张卡片", "根据笔记创建任务，备注留一份说明"), "制作十张卡片");
+assert.equal(readableAnswer("推荐「读书计划」（ID: " + sourceId + "）。", source.targets), "推荐「读书计划」。");
+assert.equal(readableAnswer("阅读 " + sourceId + "，核对码 ZR459887555400。", source.targets), "阅读 读书计划，核对码 ZR459887555400。");
 const requireRoute = createRequire(import.meta.url);
 assert.equal(new Set(tools.map(t => t.name)).size, tools.length);
 assert.deepEqual(new Set(Object.keys(routes)), new Set(tools.map(t => t.route)));
@@ -81,11 +86,13 @@ assert.equal(assistantPage("notes", { id: "../settings", module: "notes", title:
 assert.equal(assistantPage("notes", { id: "n", module: "notes", title: "", trash: true })?.href, "/notes/trash");
 assert.equal(navigation("知识库在哪里")?.destination, "notes");
 assert.equal(navigation("怎么找知识库？")?.destination, "notes");
+assert.equal(navigation("怎么找到知识库里的笔记？")?.destination, "notes");
 assert.equal(navigation("知识库怎么用")?.destination, "notes");
 assert.equal(navigation("你到底能干什么？")?.destination, "system");
 assert.equal(navigation("打开笔记「读书」"), undefined);
 
 for (const q of ["你能看到我的知识库吗", "请你帮我找找我的知识库", "查看我的知识库", "知识库都有什么内容", "知识库目录", "我想看我的知识库",
+  "你连接到我的知识库了吗", "你能访问到我的知识库吗？", "我之前记的笔记呢", "我的知识库里面都记录了什么？",
   "查阅知识库", "知识库里有什么文件", "你可以看看我的知识库里有些什么吗"]) {
   assert.deepEqual(noteFilter(q), {}, q);
 }
@@ -102,6 +109,9 @@ for (const q of ["查一下知识库里的读书笔记", "总结读书笔记", "
 }
 assert.deepEqual(noteFilter("查找 #读书 的笔记"), { tag: "读书" });
 for (const q of [
+  "我之前的笔记里有提到过星桥吗", "关于星桥我记过哪些笔记？", "我记得知识库里有一篇关于星桥的笔记，帮我找出来",
+  "帮我找一下知识库里之前写过的星桥", "在我知识库中帮我查查星桥", "我知识库里是不是有个叫星桥的笔记",
+  "我以前写的关于星桥的笔记", "查找所有含有星桥的笔记", "给我看下我记的星桥笔记", "帮我在知识库中检索一下星桥",
   "我有关于星桥的笔记吗？", "我之前有关于星桥的笔记吗", "我有没有写过星桥相关的笔记？",
   "知识库中有没有提到过星桥", "我的知识库里能找到星桥吗？", "哪些笔记提到星桥",
   "查查我的笔记里面有没有星桥", "帮我从知识库中找到星桥相关资料", "星桥在我知识库里吗？",

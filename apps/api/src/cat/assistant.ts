@@ -5,7 +5,7 @@ import { chat, parseModelObject, type getLLM, LLMError } from "@/lib/llm";
 import { balanceReply } from "./balance";
 import { catClock, catContext } from "./context";
 import { factReply, monthlyAmount } from "./facts";
-import { accessFor, checkAnswer, domain, queryTopic } from "./scope";
+import { accessFor, checkAnswer, domain, queryTopic, readableAnswer } from "./scope";
 import { Evidence, expectedRead } from "./reads";
 import { noteFilter } from "./knowledge";
 import { completeTitle, continuation, directReply, navigation, reference, referenceModule } from "./direct";
@@ -177,7 +177,7 @@ export async function reply(userId: string, connection: Connection | null, turns
       const { answer } = parsed.data;
       const issue = checkAnswer(answer, missing(), evidence.calls.size > 0, writes.length > 0);
       if (!issue) {
-        const turn = result(answer);
+        const turn = result(readableAnswer(answer, evidence.targets));
         if (writes.length && /[?？]|请(?:提供|补充|说明|明确|告诉|指定|选择)/.test(answer)) {
           turn.clarification = { request: intent, focus: ref.focus };
         }

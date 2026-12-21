@@ -188,6 +188,22 @@ export function accessFor(question: string, topic = question, referenced?: Modul
   return { selected, required, permitted, canWrite, action };
 }
 
+// Only replace identifiers that belong to the records actually read. Keep
+// reference codes in the note and any other user-supplied text unchanged.
+export function readableAnswer(answer: string, targets: ReadonlyMap<string, string>) {
+  const label = (id: string) => {
+    const title = targets.get(id);
+    return title === id ? "对应记录" : title;
+  };
+  return answer
+    .replace(/[（(]\s*(?:记录|任务|项目|笔记)?\s*ID\s*[:：]?\s*([a-z0-9_-]{12,64})\s*[）)]/gi, (match, id) => {
+      const title = label(id);
+      if (!title) return match;
+      return answer.includes(title) ? "" : "（" + title + "）";
+    })
+    .replace(/[a-zA-Z0-9_-]{12,}/g, id => label(id) ?? id);
+}
+
 // Return a correction instruction, never the unverified answer to the client.
 export function checkAnswer(answer: string, missing: string[], didRead: boolean, action: boolean) {
   if (missing.length) return "本轮还缺少实际查询结果，请先调用：" + missing.join("、");

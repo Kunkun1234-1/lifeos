@@ -68,13 +68,15 @@ export function planActions(operations: z.infer<typeof operation>[], writes: Too
         ? "原文截断，不得覆盖。若用户只要追加，请用 append_note，否则请用户分段编辑。"
         : "先用 get_note 取回完整原文，不能用搜索摘要覆盖正文。");
     }
-    // Some models put the source note's internal ID in the task's free-text
-    // notes field. Keep explicitly requested text and real notes intact.
+    // Reading a note to extract tasks is not a request to copy its full text
+    // or internal ID into each task. Only include requested task descriptions.
     const input = { ...args };
     if (tool === "tick_habit") input.toggle = false;
     if (tool === "create_task" && typeof input.notes === "string") {
       const value = input.notes.trim();
-      if (evidence.targets.has(value) && !question.includes(value)) delete input.notes;
+      const includeDetails = /备注|附注|附上|写明|描述|说明|详情|任务内容|保留原文|附带原文|\b(?:description|task notes?)\b/i.test(commandText(question));
+      if ((evidence.targets.has(value) && !question.includes(value)) ||
+          (evidence.noteBodies.size && !includeDetails && !question.includes(value))) delete input.notes;
     }
     const action = proposal(definition, input, evidence.targets);
     if (tool === "redeem_reward" || (tool === "manage_inventory_reward" && args.action === "fulfill")) {

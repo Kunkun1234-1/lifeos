@@ -36,11 +36,13 @@ export function excerpt(body: string, q: string) {
 export async function searchKnowledge(userId: string, input: Filter) {
   const { offset = 0, tag, kind, parentId, archived = false, trash = false, areaId, goalId, projectId } = input;
   const q = input.q?.trim() || "";
+  const words = input.allWords ? q.split(/\s+/) : [];
   const where: Prisma.NoteWhereInput = {
     userId, kind: kind ?? (input.pagesOnly ? { not: "folder" } : undefined), parentId, areaId, goalId, projectId,
     ...(trash ? { deletedAt: { not: null } } : { archived, deletedAt: null }),
     ...(tag && { tags: { contains: tagFilterPattern(tag), mode: "insensitive" } }),
-    ...(q && { OR: noteSearchConditions(q) }),
+    ...(words.length ? { AND: words.map(word => ({ OR: noteSearchConditions(word) })) }
+      : q ? { OR: noteSearchConditions(q) } : {}),
   };
   const exact = { title: { equals: q, mode: "insensitive" as const } };
   const orderBy: Prisma.NoteOrderByWithRelationInput[] = [
@@ -62,7 +64,8 @@ export async function searchKnowledge(userId: string, input: Filter) {
   ]);
   const notes = [...titles, ...rest].map(note => {
     const parent = note.parent?.userId === userId ? note.parent.title : undefined;
-    const snippet = q && note.body ? excerpt(note.body, q) : undefined;
+    const snippet = q && note.body ? excerpt(note.body, q) ||
+      words.map(word => excerpt(note.body, word)).find(Boolean) : undefined;
     return {
       id: note.id, title: note.title, kind: note.kind, parentId: note.parentId, parent,
       archived: note.archived, pinned: note.pinned, tags: tagsFromString(note.tags),
@@ -108,8 +111,16 @@ export function noteFilter(question: string): Filter {
   }
   if (/根据|结合|转成|转为|提取|拆解|规划|总结.*(?:创建|新建)/.test(unquoted)) return filtered;
   // Strip conversational framing only after literal titles, keywords and tags have taken precedence.
-  const subject = /有没有|有关于|有叫|有跟|是否有/.test(text)
-    ? text.replace(/的[吗呢么]?$/, "") : text;
+  if (/(?:连接到?|接入|访问到?|连上|连到|读到|搜到|查到)(?:了)?(?:我的?)?(?:知识[库庫]|笔记库|笔记)(?:了?[吗么呢]?|了没|没有)$/.test(text)) return filtered;
+  const related = text.match(/^关于(.{1,100}?)(?:我)?(?:记|写|保存|记录)过(?:哪些|什么|哪几篇)(?:笔记|文档)$/);
+  if (related?.[1].trim()) return { ...filtered, q: related[1].trim() };
+  const request = text
+    .replace(/^我?还?记得(?=(?:我的?)?(?:知识库|笔记|以前|之前|曾经|写过))/, "")
+    .replace(/[，,]\s*(?:能不能|可以)?(?:请|麻烦|帮我|给我)?(?:找出来|找找|找一下|查一下|打开|发给我|列出来|找得到吗)$/, "")
+    .replace(/^我?(?:以前|之前|曾经|过去)的?(?=笔记(?:里|中)|写[的过]|记[的过])/, "我")
+    .trim();
+  const subject = /有没有|有关于|有叫|有跟|是否有/.test(request)
+    ? request.replace(/的[吗呢么]?$/, "") : request;
   const term = subject
     .replace(/^(.{1,100}?)在(?:我的?)?(?:知识库|笔记库|笔记|文档)(?:里面|里|中)?[吗么呢]$/, "$1")
     .replace(/^(?:检查|确认)一下(?=(?:我的?)?(?:知识库|笔记|文档))/, "")
@@ -122,13 +133,16 @@ export function noteFilter(question: string): Filter {
     .replace(/^(?:猫猫|请问|我想知道|我想|请|麻烦|你能不能|你可以|之前写的|(?:以前|之前|曾经)(?=有|写过|记过)|前几天写的|最近写的|帮我|给我|替我|能不能|能否|能|可以|你|在|到|从|去|进|把|检索|搜一搜|搜一下|搜索|搜搜|搜|找一找|找一下|找找|找出|找到|寻找|查找|查一查|找|查询|查一下|查看|查查|查下|查|看一下|看一看|看看|看下|看(?=我的|笔记|知识库)|列出|列一下|打开|展示|浏览|显示|阅读|读取|读一下|读(?=这篇|那篇|我的|笔记|第)|总结一下|总结|概括|告诉我|有没有|有哪些|我的|我|一下|一下子|\s)+/, "")
     .replace(/^(?:知识[库庫]|笔记库|第二大脑|(?:笔记|文档)(?=里|中)|垃圾桶|回收站|已归档|归档|已删除)(?:里面|里|下|中)?的?/, "")
     .replace(/^并(?:总结|概括|分析)/, "")
+    .replace(/^(?:我)?(?:以前|之前|曾经|过去)?(?:写|保存|收藏|记录|记)(?:过的?|的)/, "")
+    .replace(/^(?:是不是|是否)?有(?:一?个|一?篇|一?条)(?=名为|叫|关于|有关)/, "")
     .replace(/(?:的?(?:相关|有关)的?|的(?:所有|全部)?)(?:知识|资料|东西|信息|记录)(?=吗?$)/, "")
-    .replace(/^(?:帮我|请|给我|并告诉我|告诉我|有没有|是否有|是否(?=收录|写过|提到)|有关于|关于|有关|(?:提到|提及)[了过]?|包含了?|涉及到?|(?:记录|写|记|收录)过的?|写(?=关于)|收录了|记录了|(?:能不能|能|可以)(?:找到|搜到|查到)|名为|标题是|标题为|叫做|叫|有哪些|有|查一下|查找|查看|搜索|搜一下|搜索一下|搜|找到|找出|找一找|找一下|找找|找|看一下|看看|我的|和|与|跟|所有|全部|最近更新的|最近的|最新的|一篇|那篇|这篇|[:：，,\s])+/, "")
+    .replace(/^(?:帮我|请|给我|并告诉我|告诉我|有没有|是否有|是否(?=收录|写过|提到)|有关于|关于|有关|(?:提到|提及)[了过]?|包含了?|含有|涉及到?|(?:记录|写|记|收录)过的?|写(?=关于)|收录了|记录了|(?:能不能|能|可以)(?:找到|搜到|查到)|名为|标题是|标题为|叫做|叫|有哪些|有|查一下|查查|查一查|查找|查看|检索一下|检索|搜索一下|搜索|搜一下|搜|找到|找出|找一找|找一下|找找|找|看一下|看看|我的|和|与|跟|所有|全部|最近更新的|最近的|最新的|一篇|那篇|这篇|[:：，,\s])+/, "")
     .replace(/(笔记|文档)没有$/, "$1")
     .replace(/(?:的?(?:正文|全文|内容|摘要|反向链接|目录|列表|层级|结构)|(?:的?(?:所有|全部)?|这篇|那篇)(?:知识库|笔记|文档|文件夹|知识页面|文章|页面)|的?(?:相关|有关)|吗|呢|吧|有哪些|有什么|有多少篇|有几篇|有多少|[？?。！!\s])+$/, "")
     .replace(/^(?:笔记|文档)(?:里面|里|中)?(?:的|有没有|关于|包含|叫|名为|和|与|[:：\s])?/, "")
     .replace(/^(?:我?写的|我?之前写的|我?保存的|我?收藏的)/, "").trim();
   const generic = !term || /^[一二三四五六七八九十两0-9]+篇$/.test(term)
+    || /^(?:里面|里|中)?(?:都|一共)?(?:记录|保存|收藏|写|记)了?(?:些|过)?(?:什么|哪些|啥)(?:内容|东西|笔记)?$/.test(term)
     || /^(?:都|还有|都有)?(?:有)?(?:些什么|什么|哪些|啥)?(?:文件|东西|资料|内容|条目|记录)?$/.test(term)
     || /^(?:我的|所有|全部|回收站|垃圾桶|归档|已归档|每一篇|多少|多少篇|几篇|最近|最新|总数|数量|列表|里面|在哪[里儿]?|在哪里|所有的|最近更新|一共|根|顶层|一级|当前|这|某篇|清单|为空|能看到|能访问|能读取|能查到|能找到|能打开|能搜索|正文|相关|新建|创建)$/.test(term);
   return generic || /^(?:第[一二三四五六七八九十两\d]+[篇项条个]|那篇|这篇|怎么找|能读到|有哪些笔记|[我你]?找不到|(?:所有|全部)的?|能看见|都有些什么|里面有什么|啥|什么东西|目录)$/.test(term)

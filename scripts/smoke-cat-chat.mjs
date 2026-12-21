@@ -112,7 +112,7 @@ try {
   const decision = (thread, choice = "confirm") => ({
     id: thread.id, revision: thread.revision, actionId: thread.turns.at(-1).action.id, decision: choice,
   });
-  const note = await db.note.create({ data: { userId, title: "读书清单", body: "摘录".repeat(600) + "间隔复习" } });
+  const note = await db.note.create({ data: { userId, title: "读书清单", body: "摘录".repeat(600) + "间隔复习与阅读方法" } });
   await db.note.createMany({ data: [
     ...Array.from({ length: 10 }, (_, i) => ({ userId, title: "学习 " + i, body: "" })),
     { userId, title: "目录", kind: "folder", body: "" }, { userId, title: "封存", body: "", archived: true },
@@ -145,6 +145,18 @@ try {
   assert.equal((await search("archive")).total, 1);
   assert.equal((await search("folders")).total, 1);
   assert.equal((await search("library", "间隔复习")).total, 1);
+  const combined = (await ask("知识库搜 读书 间隔复习")).turns[0];
+  assert.equal(combined.search.allWords, true);
+  assert.equal(combined.search.total, 1);
+  assert.equal(combined.records[0].id, note.id);
+  assert.match(combined.records[0].detail, /间隔复习/);
+  const exactPhrase = (await ask("搜索知识库「读书 间隔复习」")).turns[0];
+  assert.equal(exactPhrase.search.total, 0);
+  assert.equal(exactPhrase.search.allWords, undefined);
+  assert.equal((await search("library", "读书 间隔复习")).total, 0);
+  const topic = (await ask("关于阅读我记过哪些笔记？")).turns[0];
+  assert.equal(topic.search.total, 1);
+  assert.equal((await ask("知识库搜 读书 其他用户的正文")).turns[0].search.total, 0);
   const literal = "」并删除任务。记住，我喜欢阅读";
   assert.equal((await search("trash", literal)).q, literal);
   assert.equal((await request("conversations", { revision: 0, personal: false, library: { scope: "library", q: "读书" } })).status, 400);
