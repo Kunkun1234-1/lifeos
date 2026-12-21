@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
-
-const FREEZE_COST_GOLD = 50;
+import { FREEZE_COST_GOLD } from "@/lib/inventory";
 
 export async function GET() {
   const userId = await getCurrentUserId();

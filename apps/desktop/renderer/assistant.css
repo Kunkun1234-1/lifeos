@@ -121,6 +121,24 @@ button, input, textarea, select { font: inherit; color: inherit; }
   border-bottom: 1px solid #f0e2cc;
 }
 
+.chat-answer-wrap .prose { max-height: 154px; }
+.lifeos-assistant {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: #e5f1e7;
+  color: #285e47;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+}
+.lifeos-assistant:hover { background: #d5eada; }
+.lifeos-assistant:disabled { opacity: .65; cursor: default; }
+
 .ask-form {
   display: flex;
   align-items: flex-end;

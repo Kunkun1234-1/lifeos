@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
 import { NoteUpdateSchema } from "@/lib/validators";
+import { treeChanged, treeFields } from "@/lib/note-tree-version";
 import {
   NOTE_MAX_DEPTH,
   getNoteDepth,
@@ -45,11 +48,16 @@ export async function GET(_req: Request, { params }: Params) {
   return NextResponse.json(serializeNote(note));
 }
 
+const NoteEdit = NoteUpdateSchema.extend({
+  appendText: z.string().trim().min(1).max(8000).optional(),
+  expectedUpdatedAt: z.string().datetime().optional(),
+});
+
 export async function PATCH(req: Request, { params }: Params) {
   const userId = await getCurrentUserId();
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
-  const parsed = NoteUpdateSchema.safeParse(body);
+  const parsed = NoteEdit.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
       noteValidationError(parsed.error),
@@ -62,6 +70,15 @@ export async function PATCH(req: Request, { params }: Params) {
     where: { id, userId, deletedAt: null },
   });
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const stale = () => NextResponse.json({ error: "这篇笔记在确认前有变化，请重新读取后再修改。" }, { status: 409 });
+  if (data.expectedUpdatedAt && existing.updatedAt.toISOString() !== data.expectedUpdatedAt) return stale();
+  if (data.appendText) {
+    if (data.body !== undefined) return NextResponse.json({ error: "不能同时追加和替换正文。" }, { status: 400 });
+    data.body = existing.body + (existing.body ? "\n\n" : "") + data.appendText;
+    if (!NoteUpdateSchema.safeParse(data).success) {
+      return NextResponse.json({ error: "追加后超出笔记长度限制，请另建笔记。" }, { status: 400 });
+    }
+  }
 
   const nextContent = {
     title: data.title === undefined ? existing.title : data.title,
@@ -138,7 +155,7 @@ export async function PATCH(req: Request, { params }: Params) {
   }
 
   const updated = await prisma.note.update({
-    where: { id },
+    where: { id, userId, deletedAt: null, ...((data.expectedUpdatedAt || data.appendText) && { updatedAt: existing.updatedAt }) },
     data: {
       kind: data.kind,
       title: data.title === undefined ? undefined : normalizeNoteTitle(nextContent),
@@ -158,7 +175,11 @@ export async function PATCH(req: Request, { params }: Params) {
       archived: data.archived,
     },
     include: NOTE_INCLUDE,
+  }).catch(error => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return null;
+    throw error;
   });
+  if (!updated) return stale();
   return NextResponse.json(serializeNote(updated));
 }
 
@@ -176,12 +197,7 @@ export async function DELETE(req: Request, { params }: Params) {
 
     const all = await tx.note.findMany({
       where: { userId },
-      select: {
-        id: true,
-        parentId: true,
-        deletedAt: true,
-        deletionBatchId: true,
-      },
+      select: treeFields,
     });
 
     if (permanent) {
@@ -192,6 +208,7 @@ export async function DELETE(req: Request, { params }: Params) {
       } catch {
         return { status: "active-descendant" as const };
       }
+      if (treeChanged(req, all, deletedIds)) return { status: "stale" as const };
       await tx.note.deleteMany({
         where: { userId, id: { in: deletedIds }, deletedAt: { not: null } },
       });
@@ -200,6 +217,7 @@ export async function DELETE(req: Request, { params }: Params) {
 
     if (existing.deletedAt) return { status: "trashed" as const };
     const deletedIds = planNoteSoftDelete(all, id);
+    if (treeChanged(req, all, deletedIds)) return { status: "stale" as const };
     const deletedAt = new Date();
     const deletionBatchId = randomUUID();
     await tx.note.updateMany({
@@ -209,6 +227,9 @@ export async function DELETE(req: Request, { params }: Params) {
     return { status: "deleted" as const, deletedIds };
   });
 
+  if (result.status === "stale") {
+    return NextResponse.json({ error: "所选页面或子页面有变化，请重新核对删除范围。" }, { status: 412 });
+  }
   if (result.status === "missing") {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }

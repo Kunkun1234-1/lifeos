@@ -7,6 +7,15 @@ contextBridge.exposeInMainWorld('lifeosDesktop', {
   hidePet: () => ipcRenderer.invoke('app:pet-hide'),
   openPetSettings: () => ipcRenderer.invoke('app:pet-settings'),
   openAI: mode => ipcRenderer.invoke('app:ai-open', mode),
+  onAssistantRequest: callback => {
+    const handler = (_, draft) => callback(draft);
+    ipcRenderer.on('app:assistant-open', handler);
+    ipcRenderer.send('app:assistant-listen', true);
+    return () => {
+      ipcRenderer.removeListener('app:assistant-open', handler);
+      ipcRenderer.send('app:assistant-listen', false);
+    };
+  },
   configurePet: patch => ipcRenderer.invoke('app:pet-configure', patch),
   syncCompanion: payload => ipcRenderer.invoke('app:companion-sync', payload),
   getCompanionState: () => ipcRenderer.invoke('app:companion-get'),

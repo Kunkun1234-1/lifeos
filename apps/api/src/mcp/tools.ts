@@ -241,8 +241,10 @@ export const definitions: ToolDefinition[] = [
 ];
 
 // Callers authenticate the actor first. Every write still passes the same schema and audit log.
+export type BusinessRequest = Omit<Parameters<typeof callLifeOsApi>[0], "apiOrigin" | "formData">;
 export async function executeLifeOsTool(
-  definition: ToolDefinition, rawArgs: unknown, actor: { userId: string; clientId: string }, apiOrigin: string,
+  definition: ToolDefinition, rawArgs: unknown, actor: { userId: string; clientId: string },
+  transport: string | ((request: BusinessRequest) => Promise<unknown>),
 ) {
   const args = definition.schema.parse(rawArgs) as Args;
   const key = typeof args.idempotencyKey === "string" ? args.idempotencyKey : undefined;
@@ -256,15 +258,16 @@ export async function executeLifeOsTool(
     : definition.method === "GET" || definition.method === "DELETE"
       ? undefined
       : omit(args, ["idempotencyKey", ...pathKeys, ...queryKeys]);
-  const execute = () => callLifeOsApi({
-    apiOrigin,
+  const request: BusinessRequest = {
     userId: actor.userId,
     method: definition.method,
     path: path(definition.route, args),
     query,
     body,
     idempotencyKey: key,
-  });
+  };
+  const execute = () => typeof transport === "string"
+    ? callLifeOsApi({ ...request, apiOrigin: transport }) : transport(request);
 
   if (!key) return execute();
   return runAuditedAction({

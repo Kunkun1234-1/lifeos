@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
-import { buildNoteForest, serializeNoteTreeNode } from "@/lib/notes";
+import { buildNoteForest, noteSearchConditions, serializeNoteTreeNode } from "@/lib/notes";
 
 export async function GET(req: Request) {
   const userId = await getCurrentUserId();
@@ -15,14 +15,7 @@ export async function GET(req: Request) {
       userId,
       archived,
       deletedAt: null,
-      ...(q
-        ? {
-            OR: [
-              { title: { contains: q, mode: "insensitive" } },
-              { body: { contains: q, mode: "insensitive" } },
-            ],
-          }
-        : {}),
+      ...(q && { OR: noteSearchConditions(q) }),
     },
     select: {
       id: true,

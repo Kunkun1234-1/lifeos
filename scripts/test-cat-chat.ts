@@ -1,4 +1,5 @@
 import "./test-ai-models";
+import "./test-cat-workflows";
 import { accessFor, checkAnswer, domain, modules, queryTopic } from "../apps/api/src/cat/scope";
 import { taskCountRequest, monthRequest } from "../apps/api/src/cat/facts";
 import { expectedRead, initialRead, projectRecords } from "../apps/api/src/cat/reads";
@@ -99,7 +100,7 @@ const samples = {
   titles: "称号", commissions: "委托", user: "个人资料", resin: "树脂", freeze: "冻结道具", home: "家具",
 };
 const verbs: Record<string, string> = {
-  create: "新建", update: "修改", delete: "删除", permanently: "永久删除", archive: "归档", restore: "恢复",
+  create: "新建", update: "修改", append: "追加", delete: "删除", permanently: "永久删除", archive: "归档", restore: "恢复",
   complete: "完成", check: "打卡", tick: "打卡", move: "移动", review: "复盘", redeem: "兑换", claim: "领取",
   equip: "佩戴", unlock: "解锁", manage: "使用", buy: "购买", regenerate: "刷新", pull: "抽", initialize: "初始化",
   rollover: "月结", refund: "退款", energy: "校准",

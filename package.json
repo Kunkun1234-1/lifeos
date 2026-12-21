@@ -31,6 +31,7 @@
     "smoke:api": "node scripts/smoke-api.mjs",
     "smoke:wallet": "node scripts/smoke-wallet.mjs",
     "smoke:notes": "node scripts/smoke-notes.mjs",
+    "smoke:cat-chat": "node --import tsx scripts/smoke-cat-chat.mjs",
     "smoke:mcp": "node scripts/smoke-mcp.mjs",
     "smoke:mcp-connection": "node scripts/smoke-mcp-connection.mjs",
     "smoke:oauth": "node scripts/smoke-oauth.mjs",

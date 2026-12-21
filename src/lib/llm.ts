@@ -11,6 +11,8 @@ type ChatOptions = {
   temperature?: number;
   timeoutMs?: number;
   complex?: boolean;
+  // Some endpoints reject response_format or replace invalid JSON with spaces.
+  allowJsonPromptFallback?: boolean;
   onUsage?: (run: AiRun) => void;
 };
 
@@ -102,30 +104,40 @@ export async function chat(connection: Connection, opts: ChatOptions, json = fal
   const deep = runMode(connection, complex) === "deep";
   const timeout = setTimeout(() => controller.abort(), opts.timeoutMs ?? (deep ? 75000 : 30000));
   try {
-    const res = await fetch(connection.endpoint + "/chat/completions", {
+    const request = (jsonMode: boolean) => fetch(connection.endpoint + "/chat/completions", {
       method: "POST", redirect: "error", cache: "no-store",
       headers: { Authorization: "Bearer " + connection.key, "Content-Type": "application/json" },
       body: JSON.stringify({
         ...modelParams(connection, complex, opts.maxTokens ?? 800, opts.temperature),
         messages: opts.messages,
-        ...(json ? { response_format: { type: "json_object" } } : {}),
+        ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
       }),
       signal: controller.signal,
     });
-    if (!res.ok) {
-      if ([401, 403].includes(res.status)) throw new LLMError("模型服务拒绝了密钥，请在设置中检查。");
-      if (res.status === 429) throw new LLMError("模型请求过于频繁或额度不足，请稍后再试。", 429);
-      if ([400, 404].includes(res.status)) throw new LLMError("请检查模型名称和接口兼容性。");
-      throw new LLMError("模型服务暂时不可用，请稍后再试。");
+    // Both attempts share the original deadline. Never retry an application action here.
+    const modes = json && opts.allowJsonPromptFallback ? [true, false] : [json];
+    for (const jsonMode of modes) {
+      const res = await request(jsonMode);
+      const canRetry = jsonMode && modes.length > 1;
+      if (!res.ok) {
+        if (canRetry && [400, 422].includes(res.status) &&
+          /response[_ ]format|json[_ ](?:object|mode)/i.test((await res.text()).slice(0, 2000))) continue;
+        if ([401, 403].includes(res.status)) throw new LLMError("模型服务拒绝了密钥，请在设置中检查。");
+        if (res.status === 429) throw new LLMError("模型请求过于频繁或额度不足，请稍后再试。", 429);
+        if ([400, 404, 422].includes(res.status)) throw new LLMError("请检查模型名称和接口兼容性。");
+        throw new LLMError("模型服务暂时不可用，请稍后再试。");
+      }
+      const data = await res.json();
+      const choice = data?.choices?.[0];
+      if (choice?.finish_reason === "length") throw new LLMError("模型输出达到上限，请缩小问题范围后重试。");
+      const text = choice?.message?.content;
+      if (typeof text !== "string") break;
+      opts.onUsage?.(runReceipt(connection, complex, data?.usage?.completion_tokens_details?.reasoning_tokens,
+        typeof choice.message.reasoning_content === "string" && choice.message.reasoning_content.trim().length > 0));
+      if (text.trim()) return text.trim();
+      if (!canRetry || choice.finish_reason !== "stop") break;
     }
-    const data = await res.json();
-    const choice = data?.choices?.[0];
-    if (choice?.finish_reason === "length") throw new LLMError("模型输出达到上限，请缩小问题范围后重试。");
-    const text = choice?.message?.content;
-    if (typeof text !== "string" || !text.trim()) throw new LLMError("模型没有返回文字，请重试。");
-    opts.onUsage?.(runReceipt(connection, complex, data?.usage?.completion_tokens_details?.reasoning_tokens,
-      typeof choice.message.reasoning_content === "string" && choice.message.reasoning_content.trim().length > 0));
-    return text.trim();
+    throw new LLMError("模型没有返回文字，请重试。");
   } catch (e) {
     if (e instanceof LLMError) throw e;
     if (controller.signal.aborted) throw new LLMError("模型响应超时，请重试。", 504);
@@ -135,11 +147,14 @@ export async function chat(connection: Connection, opts: ChatOptions, json = fal
   }
 }
 
+export function parseModelObject(text: string): unknown {
+  const fenced = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  try { return JSON.parse(fenced?.[1] ?? text); } catch { return null; }
+}
+
 export async function chatJSON<T = unknown>(connection: Connection, opts: ChatOptions): Promise<T> {
-  const text = await chat(connection, opts, true);
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    throw new LLMError("模型返回格式异常，请重试。");
-  }
+  const text = await chat(connection, { allowJsonPromptFallback: true, ...opts }, true);
+  const result = parseModelObject(text);
+  if (!result || typeof result !== "object") throw new LLMError("模型返回格式异常，请重试。");
+  return result as T;
 }

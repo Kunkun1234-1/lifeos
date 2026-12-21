@@ -12,7 +12,7 @@ const TRANSLATE_SHORTCUT = 'CommandOrControl+Alt+T';
 const CHAT_SHORTCUT = 'CommandOrControl+Alt+A';
 const BUBBLE_WIDTH = 344;
 
-function createDesktopAI({ bounds, onActivity, onMenuRefresh }) {
+function createDesktopAI({ bounds, onActivity, onMenuRefresh, openAssistant }) {
   const vault = createVault(app.getPath('userData'), safeStorage);
   const ready = vault.load();
   const url = pathToFileURL(path.join(__dirname, 'renderer/assistant.html')).href;
@@ -428,6 +428,17 @@ function createDesktopAI({ bounds, onActivity, onMenuRefresh }) {
     requirePanel(event);
     return send(input);
   });
+  ipcMain.handle('ai:open-assistant', (event, draft) => {
+    requirePanel(event);
+    if (state.mode !== 'chat' || state.busy) return { error: '请先结束当前问答。' };
+    try {
+      openAssistant(draft);
+    } catch (error) {
+      return { error: error.message || '无法打开主窗口，请稍后重试。' };
+    }
+    hide();
+    return { ok: true };
+  });
   ipcMain.handle('ai:cancel', event => {
     requirePanel(event);
     cancel(true);
@@ -495,6 +506,7 @@ function createDesktopAI({ bounds, onActivity, onMenuRefresh }) {
     menuItems: () => [
       { label: '划词翻译气泡', accelerator: TRANSLATE_SHORTCUT, registerAccelerator: false, click: () => translateSelection().catch(() => {}) },
       { label: '气泡快捷问答', accelerator: CHAT_SHORTCUT, registerAccelerator: false, click: () => open('chat', { focus: true }) },
+      { label: '知识库与应用操作', click: () => openAssistant() },
       ...(process.platform === 'darwin'
         ? [{ label: '鼠标划词自动翻译', type: 'checkbox', checked: autoSelectEnabled, click: item => setAutoSelect(item.checked) }]
         : []),

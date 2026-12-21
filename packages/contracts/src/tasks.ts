@@ -15,6 +15,12 @@ export const TaskStatusSchema = z.enum([
   "CANCELED",
 ]);
 
+const timeBlock = z.object({
+  scheduledDate: z.string().date(),
+  scheduledStart: z.number().int().min(0).max(1439),
+  scheduledEnd: z.number().int().min(1).max(1440),
+}).strict().refine(v => v.scheduledStart < v.scheduledEnd);
+
 export const TaskCreateSchema = z.object({
   title: z.string().min(1).max(200),
   notes: z.string().max(2000).optional().nullable(),
@@ -23,6 +29,7 @@ export const TaskCreateSchema = z.object({
   milestoneId: z.string().optional().nullable(),
   priority: z.number().int().min(1).max(3).optional(),
   dueDate: z.string().datetime().optional().nullable(),
+  schedule: timeBlock.optional(),
   xpReward: z.number().int().min(0).max(1000).optional(),
   goldReward: z.number().int().min(0).max(1000).optional(),
 });
@@ -32,11 +39,7 @@ export const TaskUpdateSchema = TaskCreateSchema.partial().extend({
   energy: EnergyProfileSchema.optional(),
   schedule: z.union([
     z.object({ scheduledDate: z.string().date(), routineId: z.string().min(1) }).strict(),
-    z.object({
-      scheduledDate: z.string().date(),
-      scheduledStart: z.number().int().min(0).max(1439),
-      scheduledEnd: z.number().int().min(1).max(1440),
-    }).strict().refine(v => v.scheduledStart < v.scheduledEnd),
+    timeBlock,
   ]).nullable().optional(),
 });
 

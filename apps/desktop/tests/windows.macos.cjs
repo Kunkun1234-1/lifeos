@@ -86,6 +86,23 @@ test('macOS keeps LifeOS in the Dock while companion panels change Spaces', {
   await expect.poll(state).toEqual(normal);
   await primary.evaluate(w => w.close());
   await expect.poll(state).toEqual({ ...normal, main: false });
+  // The main window receives an unsent draft without a desktop API key.
+  await main.evaluate(() => {
+    window.received = [];
+    window.lifeosDesktop.onAssistantRequest(text => window.received.push(text));
+    return window.lifeosDesktop.openAI('chat');
+  });
+  const bubble = () => client.windows().find(page => page.url().endsWith('/renderer/assistant.html'));
+  await expect.poll(() => !!bubble()).toBe(true);
+  const prompt = bubble().getByLabel('应用助手问题');
+  await expect(prompt).toBeVisible();
+  await expect(bubble().getByRole('button', { name: '知识库与应用操作' })).toBeVisible();
+  await prompt.fill('看看知识库');
+  await prompt.press('Enter');
+  await expect.poll(() => main.evaluate(() => window.received)).toEqual(['看看知识库']);
+  await expect.poll(state).toEqual(normal);
+  await primary.evaluate(w => w.close());
+  await expect.poll(state).toEqual({ ...normal, main: false });
   await client.evaluate(({ app }) => app.emit('activate'));
   await expect.poll(state).toEqual(normal);
 });

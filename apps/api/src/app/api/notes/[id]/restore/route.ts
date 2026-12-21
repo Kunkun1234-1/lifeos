@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
 import { planNoteRestore, serializeNote } from "@/lib/notes";
+import { treeChanged, treeFields } from "@/lib/note-tree-version";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -11,19 +12,14 @@ const NOTE_INCLUDE = {
   goal: { select: { id: true, objective: true } },
 };
 
-export async function POST(_req: Request, { params }: Params) {
+export async function POST(req: Request, { params }: Params) {
   const userId = await getCurrentUserId();
   const { id } = await params;
 
   const result = await prisma.$transaction(async (tx) => {
     const all = await tx.note.findMany({
       where: { userId },
-      select: {
-        id: true,
-        parentId: true,
-        deletedAt: true,
-        deletionBatchId: true,
-      },
+      select: treeFields,
     });
     const selected = all.find((note) => note.id === id);
     if (!selected) return { status: "missing" as const };
@@ -31,6 +27,7 @@ export async function POST(_req: Request, { params }: Params) {
 
     const plan = planNoteRestore(all, id);
     if (plan.restoredIds.length === 0) return { status: "missing" as const };
+    if (treeChanged(req, all, plan.restoredIds, plan.detachRootIds)) return { status: "stale" as const };
 
     if (plan.detachRootIds.length > 0) {
       await tx.note.updateMany({
@@ -53,6 +50,9 @@ export async function POST(_req: Request, { params }: Params) {
     };
   });
 
+  if (result.status === "stale") {
+    return NextResponse.json({ error: "所选页面或子页面有变化，请重新核对恢复范围。" }, { status: 412 });
+  }
   if (result.status === "missing") {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }

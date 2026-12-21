@@ -9,6 +9,7 @@ import {
   getNoteDepth,
   hasNoteWritableContent,
   normalizeNoteTitle,
+  noteSearchConditions,
   serializeNote,
   tagsToString,
   tagFilterPattern,
@@ -61,15 +62,8 @@ export async function GET(req: Request) {
   if (areaId) where.areaId = areaId;
   if (projectId) where.projectId = projectId;
   if (goalId) where.goalId = goalId;
-  if (tag) where.tags = { contains: tagFilterPattern(tag) };
-  if (q) {
-    where.OR = [
-      { title: { contains: q } },
-      { body: { contains: q } },
-      { author: { contains: q } },
-      { sourceTitle: { contains: q } },
-    ];
-  }
+  if (tag) where.tags = { contains: tagFilterPattern(tag), mode: "insensitive" };
+  if (q?.trim()) where.OR = noteSearchConditions(q);
 
   const notes = await prisma.note.findMany({
     where,

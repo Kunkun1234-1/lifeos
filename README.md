@@ -41,7 +41,7 @@ PostgreSQL / Prisma
 ```
 
 - Web：页面、Auth.js Google 登录、MCP OAuth 授权服务器。
-- API：全部业务 API、93 个 MCP 工具、鉴权、审计和幂等执行。
+- API：全部业务 API、MCP 工具、鉴权、审计和幂等执行。
 - `packages/contracts`：任务、目标等共享请求契约。
 - `packages/domain`：可复用领域逻辑。
 - `prisma`：PostgreSQL schema、迁移和种子数据。
@@ -51,7 +51,7 @@ PostgreSQL / Prisma
 
 MCP 是 tool-only 服务，不需要额外 Widget。Agent 登录 LifeOS 后只能访问当前用户自己的数据。工具层使用明确的白名单调用现有业务 API，不提供任意 URL、任意 SQL 或任意数据库工具。
 
-当前共 93 个工具，覆盖网页已有功能：
+当前的外部 MCP 目录包含 111 个工具。具体可用范围取决于账号授权。
 
 - 查询：Dashboard、Analytics、Areas、Tasks、Habits、Routines、Goals/KR、Projects、Notes/Tree、Principles、Decisions、Reviews、Reward Store、Inventory、Achievements、Events、Battle Pass、Gacha、Wallet/Transactions、Equipment、Titles、Commissions、Profile、Resin、Freeze。
 - 计划与执行：创建、修改、完成、归档或删除任务、习惯、例行事项、目标、关键结果和项目。
@@ -88,7 +88,7 @@ MCP 是 tool-only 服务，不需要额外 Widget。Agent 登录 LifeOS 后只�
 2. 在 ChatGPT 开启 Developer mode，创建远程 MCP app/connector。
 3. MCP Server URL 填写 `https://lifeos-api-nine.vercel.app/mcp`。
 4. ChatGPT 会自动读取 Protected Resource Metadata，跳转到 LifeOS Web 登录并显示权限同意页。
-5. 如果之前连接过 7 工具旧版 MCP，断开后重新连接一次，以授予新增 scope 并刷新到 93 个工具。
+5. 如果之前连接过 7 工具旧版 MCP，断开后重新连接一次，以授予新增 scope 并刷新工具目录。
 
 Vercel 的 API Production Deployment Protection 必须允许 ChatGPT 公网访问，否则远程 MCP 无法读取 metadata 或连接 `/mcp`。
 
@@ -137,15 +137,33 @@ cp .env.example .env.local
 
 #### 猫猫问答和应用操作
 
-应用数据库迁移后，在「设置 → AI 模型」选择服务、填写模型名和密钥并测试连接。猫猫问答、精力分析、决策和复盘共用当前账号的连接。个性化问答要求模型支持 Chat Completions 的 JSON 对象输出。测试连接只验证基础问答。
+更新应用时先在目标环境运行 `npm run db:deploy`，确保模型设置、对话和操作审计表均为最新版本。登录后点击猫猫，或在知识库工具栏点击「问猫猫」，开启「结合应用数据」。点击「示例」可浏览模块入口，点示例会将问题填入输入框，编辑后再发送。
 
-点击猫猫可以新建、切换或删除对话。默认开启「结合应用数据」，发送时刷新今日精力、最多 6 个任务和 5 个日程，并带上最近 8 轮对话。模型按需请求相关记录，可能包括笔记正文、反思或账本数据。这个开关按账号保存在当前设备。关闭后只发送当前问题和最近 8 轮普通对话，其他 AI 功能仍遵循全局设置。
+| 想做的事 | 可以这样问 |
+| --- | --- |
+| 打开知识库、搜索和阅读 | “知识库里有什么”“在知识库里搜索「读书」”“阅读第二篇”“继续阅读” |
+| 管理笔记 | “给当前笔记追加「周末再读」”“查看知识库垃圾桶”“恢复第一篇笔记” |
+| 安排任务和日程 | “新建两个任务「阅读」和「散步」”“明天上午9点到10点安排日程「读书会」” |
+| 查看并处理记录 | “今天有哪些习惯还没打卡”“给第一个习惯打卡”“查看未完成的任务”“完成第一项任务” |
+| 结合模型处理多步请求 | “总结当前笔记并拆成三个任务”“根据当前精力推荐一个任务” |
+
+每个模块都提供不依赖模型的示例。常用的查询和明确的操作请求由应用直接处理。知识库默认检索当前账号的未归档页面，支持按标题、正文、标签、来源或作者搜索。结果上方的搜索框可切换知识库、文件夹、归档和垃圾桶，留空搜索会列出所选范围的全部结果。每页显示 8 项，序号以当前页为准，同名记录先核对目标。笔记页会先保存当前编辑再读取正文。长文可分段阅读。
+
+在新版桌宠的问答气泡或菜单中点「知识库与应用操作」，可以直接打开主窗口的猫猫问答。气泡里已经输入的问题可作为草稿带入，需要手动发送。桌宠普通问答、划词翻译和主窗口的聊天记录各自独立。
+
+在「设置 → AI 模型」选择服务，填写模型名和密钥，测试连接后保存。测试会检查 Chat Completions 能否返回可解析的 JSON 回答。猫猫问答、精力分析、决策和复盘共用当前账号的连接。
+
+「结合应用数据」默认开启，选择按账号保存在当前设备。需要模型时，助手刷新今日精力、最多 6 个任务和 5 个日程，附上最近 8 轮可用的模型对话。按问题查询的记录可能包括笔记正文、反思或账本数据。直接查询的本地结果不作为后续模型聊天历史，但追问指定记录时会重新读取。关闭开关后只发送当前问题和最近 8 轮普通对话，其他 AI 功能仍遵循全局设置。
 
 「设置 → AI 模型 → 长期记忆」按账号管理最多 30 条习惯和偏好，每条最多 120 字。默认开启。个性化聊天用本地规则识别用户本人明确说出的固定偏好，也可直接说「记住，我喜欢上午写作」。开新对话时按问题挑选最多 6 条发给当前模型，在「查看今日概览」中可预览。普通聊天不读写记忆。暂停会保留已存条目，关闭期间不自动学习或引用。
 
 旧对话不会自动导入。「从旧对话挑选」只扫描最近 20 段对话中符合规则的个性化提问，选中并保存后才加入。记忆与聊天记录独立保存，删除一方不会清除另一方。同一对话的近期原文仍可能包含已删除的偏好。
 
-猫猫通过当前账号访问登记过的业务接口。`MCP_RESOURCE_URL` 应指向同一环境的 API。修改操作先生成草案，用户确认后服务端校验对话版本、按唯一操作号执行并保留审计记录。删除对话不会撤销操作或删除审计记录。钱包只处理应用内账本。密码、密钥、上传、重置账本和设备本地设置不开放给模型。
+猫猫覆盖 29 个模块，可调用 40 项查询和 71 项需确认的操作。它在当前请求内调用已登记的业务接口，使用登录账号和原有业务校验。与外部 MCP 相比，猫猫多了笔记追加、反向链接、任务移动、每日任务周视图和家园等工具，排除了上传和调用其他 AI 的工具。外部 MCP 连接仍需正确配置 `MCP_RESOURCE_URL`。
+
+修改业务记录先展示草案，可以取消、修改要求或确认。确认后服务端核对对话版本，按唯一操作号执行并保留审计记录。单次最多确认 6 项独立操作，按顺序执行，遇到失败时停止，之前成功的操作保留。删除对话不会撤销操作或删除审计记录。钱包只处理应用内账本。密码、密钥、上传、重置账本和设备本地设置不开放给猫猫。
+
+运行 `npm run test:cat-chat` 和 `npm run test:cat-memory` 检查工具注册、权限、对话和记忆。运行 `npm run build:api` 后，将 `CAT_SMOKE_DATABASE_URL` 设为已迁移的本机测试数据库（主机为 `127.0.0.1`），执行 `npm run smoke:cat-chat`。测试启动临时 API 和模拟模型，验证知识库检索、跨账号隔离、并发确认、恢复回执及版本冲突，并清理自己创建的测试账号。
 
 部署后用下面命令检查配置是否生效：
 
@@ -204,7 +222,7 @@ npm run smoke:wallet
 npm run smoke:mcp
 ```
 
-`smoke:mcp` 会启动临时 Web/API 服务，实际验证 OAuth Dynamic Client Registration、Authorization Code + PKCE、refresh token rotation、93 个工具发现、鉴权读写和幂等重放。
+`smoke:mcp` 会启动临时 Web/API 服务，实际验证 OAuth Dynamic Client Registration、Authorization Code + PKCE、refresh token rotation、工具发现、鉴权读写和幂等重放。
 
 ## 参与贡献
 
@@ -246,7 +264,7 @@ MCP 依赖 `OAuthClient`、`OAuthAuthorizationCode`、`OAuthRefreshToken` 和 `A
 3. API 正式构建会先自动执行 `prisma migrate deploy`，成功后才构建并发布 API；本地手动发布也可执行 `npm run db:deploy`。
 4. 等待 `lifeos` 与 `lifeos-api` 两个 Vercel Production Deployment 成功。两个项目并行构建，迁移保证先于 API 发布，Web 可能先完成；本次迁移均为兼容旧数据的增量变更。
 5. 检查 `/health`、两个 OAuth metadata 和 `/login`。
-6. 重新连接 ChatGPT MCP，确认能发现 108 个工具。
+6. 重新连接 ChatGPT MCP，确认能发现完整的授权工具目录。
 
 ## 常见故障
 
@@ -266,7 +284,7 @@ MCP 依赖 `OAuthClient`、`OAuthAuthorizationCode`、`OAuthRefreshToken` 和 `A
 
 完整 MCP 连接的首次授权会一次请求 `lifeos:read lifeos:write lifeos:economy lifeos:ai` 四类权限；旧版 `tasks:write` / `goals:write` 仍兼容，但不再重复出现在默认申请中。明确申请只读权限的客户端仍只获得只读令牌，刷新不会扩大权限。旧只读连接调用写入工具时会收到带 `insufficient_scope` 的 `mcp/www_authenticate` 结果，客户端应引导补充授权；若客户端缓存了旧目录或未处理此提示，需要刷新 MCP 工具目录并重新授权，确认同意页显示四类权限。
 
-工具逐项声明 OAuth scopes。`tools/list` 导出顶层对象参数，保留 `idempotencyKey`、实体 ID 和业务字段；原始组合校验仍在服务端执行。`smoke:mcp` 和 CI 会实际走发现权限 → 提交同意表单 → 检查授权令牌 → 发现 108 个工具参数 → 临时笔记增改删，并验证钱包参数、只读权限隔离及补充授权。测试使用独立本地账号，不调用外部 AI。对已运行的本地服务可单独执行 `node --env-file=.env scripts/smoke-mcp-connection.mjs`。
+工具逐项声明 OAuth scopes。`tools/list` 导出顶层对象参数，保留 `idempotencyKey`、实体 ID 和业务字段。原始组合校验仍在服务端执行。`smoke:mcp` 和 CI 会验证权限发现、提交同意表单、授权令牌、工具参数和临时笔记增改删，并验证钱包参数、只读权限隔离及补充授权。测试使用独立本地账号，不调用外部 AI。对已运行的本地服务可单独执行 `node --env-file=.env scripts/smoke-mcp-connection.mjs`。
 
 ### 四层任务规划与思维导图
 

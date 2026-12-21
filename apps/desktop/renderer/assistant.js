@@ -28,7 +28,14 @@ function autoSizeTextarea() {
   if (!el) return;
   el.style.height = 'auto';
   el.style.height = `${Math.min(92, Math.max(34, el.scrollHeight))}px`;
+  updateAssistantButton();
   syncHeight();
+}
+
+function updateAssistantButton() {
+  const draft = !$('#chat-view').hidden && $('#prompt').value.trim();
+  $('#assistant-label').textContent = draft ? '知识库与应用操作 · 带入草稿' : '知识库与应用操作';
+  $('#lifeos-assistant').title = draft ? '将当前问题填入 LifeOS，核对后手动发送' : '在 LifeOS 主窗口打开猫猫问答';
 }
 
 function flashCopied(btn) {
@@ -41,21 +48,29 @@ function render(state) {
   current = state;
   const isTranslate = state.mode === 'translate';
   const configured = !!state.connection?.configured;
-  const setupVisible = !configured || showSetup;
+  const setupVisible = showSetup || (!configured && isTranslate);
+  const appOnly = !configured && !isTranslate;
 
   $('#bubble-wrap').dataset.placement = state.placement || 'above';
   $('#bubble-tag').textContent = setupVisible
     ? '连接 DeepSeek'
     : isTranslate
       ? (state.busy ? '翻译中…' : '译文')
-      : (state.busy ? '思考中…' : '小伴问答');
+      : (appOnly ? 'LifeOS 助手' : state.busy ? '思考中…' : '小伴问答');
 
   $('#setup-form').hidden = !setupVisible;
   $('#translate-view').hidden = setupVisible || !isTranslate;
   $('#chat-view').hidden = setupVisible || isTranslate;
+  $('#lifeos-assistant').hidden = isTranslate || state.busy;
+  $('#prompt').placeholder = appOnly ? '查笔记、建任务、安排日程…' : '普通问答 · Enter 发送';
+  $('#prompt').setAttribute('aria-label', appOnly ? '应用助手问题' : '普通问答');
+  $('#send-btn').textContent = appOnly ? '↗' : '↵';
+  $('#send-btn').title = appOnly ? '在主窗口核对草稿 (Enter)' : '发送普通问答 (Enter)';
+  updateAssistantButton();
 
   if (!setupVisible && state.connection?.model) {
-    $('#model').value = state.connection.model;
+    $('#model').value = ['deepseek-chat', 'deepseek-v4-flash'].includes(state.connection.model)
+      ? 'deepseek-flash' : state.connection.model;
   }
 
   const copyText = isTranslate ? state.output : state.answer;
@@ -119,9 +134,33 @@ api.read().then(render).catch(err => {
 
 $('#prompt').oninput = autoSizeTextarea;
 
+$('#lifeos-assistant').onclick = async () => {
+  const button = $('#lifeos-assistant');
+  const draft = $('#chat-view').hidden ? '' : $('#prompt').value.trim();
+  button.disabled = true;
+  try {
+    const result = await api.openAssistant(draft);
+    if (!result?.ok) throw new Error(result?.error || '未能打开 LifeOS，请重试。');
+    if (draft && $('#prompt').value.trim() === draft) {
+      $('#prompt').value = '';
+      autoSizeTextarea();
+    }
+  } catch (err) {
+    $('#error-line').hidden = false;
+    $('#error-line').textContent = errorMessage(err);
+    syncHeight();
+  } finally {
+    button.disabled = false;
+  }
+};
+
 $('#ask-form').onsubmit = async event => {
   event.preventDefault();
-  if (!current) return;
+  if (!current || current.busy) return;
+  if (!current.connection?.configured) {
+    $('#lifeos-assistant').click();
+    return;
+  }
   const text = $('#prompt').value.trim();
   if (!text) {
     $('#prompt').focus();
@@ -148,7 +187,7 @@ $('#prompt').onkeydown = event => {
 
 window.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
-    if (showSetup && current?.connection?.configured) {
+    if (showSetup && (current?.connection?.configured || current?.mode === 'chat')) {
       showSetup = false;
       render(current);
       return;
@@ -174,6 +213,8 @@ $('#copy-btn').onclick = () => {
 $('#config-btn').onclick = () => {
   showSetup = !showSetup;
   if (current) render(current);
+  if (!$('#setup-form').hidden) $('#api-key').focus();
+  else if (!$('#chat-view').hidden) $('#prompt').focus();
 };
 
 $('#paste-translate').onclick = () => {

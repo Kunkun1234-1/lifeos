@@ -6,6 +6,8 @@ import type {
   RewardItemDTO,
 } from "./types";
 
+export const FREEZE_COST_GOLD = 50;
+
 const REWARD_TIERS = new Set(["common", "rare", "epic", "legendary"]);
 
 type RewardRecord = {

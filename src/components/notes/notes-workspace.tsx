@@ -11,6 +11,7 @@ import {
   FilePlus,
   FolderPlus,
   MoreHorizontal,
+  MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -18,6 +19,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useNoteAutosave } from "./use-note-autosave";
+import { useCompanionStore } from "@/stores/companion";
 import { SidebarResize } from "./sidebar-resize";
 import { PageTree } from "./page-tree";
 import { useNoteScrollPosition } from "./use-note-scroll-position";
@@ -145,6 +147,10 @@ function EditorPaneHeader({
         ))}
       </div>
       <div className={styles.editorModes}>
+        <button type="button" className={styles.askCat} title="问猫猫" aria-label="在知识库问猫猫"
+          onClick={() => useCompanionStore.getState().setChatOpen(true)}>
+          <MessageCircle size={16} /><span>问猫猫</span>
+        </button>
         {onDelete ? (
           <button type="button" title="移入垃圾桶" aria-label="移入垃圾桶" disabled={deleting} onClick={onDelete}>
             <Trash2 size={16} />

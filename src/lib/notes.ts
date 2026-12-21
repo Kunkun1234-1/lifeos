@@ -103,6 +103,12 @@ export function tagFilterPattern(tag: string): string {
   return `,${safe},`;
 }
 
+/** Share literal, case-insensitive searches across the library, tree and chat. */
+export function noteSearchConditions(query: string) {
+  const contains = { contains: query.trim().replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const };
+  return [{ title: contains }, { tags: contains }, { body: contains }, { author: contains }, { sourceTitle: contains }];
+}
+
 export function serializeNote(n: DBNote): NoteDTO {
   return {
     id: n.id,

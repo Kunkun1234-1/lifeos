@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createDesktopAI } = require('./ai-controller.cjs');
+const { createAssistantBridge } = require('./assistant-bridge.cjs');
 const { setPanelWorkspaces } = require('./panel-workspaces.cjs');
 const {
   DEFAULT_WEB_URL,
@@ -631,12 +632,13 @@ if (!app.requestSingleInstanceLock()) {
     app.setAboutPanelOptions({
       applicationName: 'LifeOS',
       applicationVersion: require('./package.json').version,
-      version: '3',
+      version: '2',
       copyright: '© 2026 LifeOS · 人生游戏',
     });
     // A monochrome template icon remains visible in light and dark macOS menu bars.
     const icon = nativeImage.createFromPath(path.join(__dirname, 'tray.png'));
     ai = createDesktopAI({
+      openAssistant: createAssistantBridge({ ipcMain, trustedMain, openMainWindow }),
       bounds: (width, height) => bubbleBounds(win.getBounds(), currentArea(), width, height),
       onMenuRefresh: () => refreshMenus(),
       onActivity: phase => {

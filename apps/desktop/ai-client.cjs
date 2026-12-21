@@ -1,5 +1,7 @@
 const ENDPOINT = 'https://api.deepseek.com/chat/completions';
-const MODELS = ['deepseek-chat', 'deepseek-reasoner', 'deepseek-flash', 'deepseek-v4-pro'];
+// Keep preferences from older releases readable. Only current model names go
+// to the provider, with the old reasoner preference translated to thinking.
+const MODELS = ['deepseek-flash', 'deepseek-v4-pro', 'deepseek-chat', 'deepseek-reasoner', 'deepseek-v4-flash'];
 const DEFAULT_MODEL = MODELS[0];
 const DIRECTIONS = ['auto', 'en2zh', 'zh2en'];
 const MAX_INPUT = 12000;
@@ -40,17 +42,17 @@ function translateSystemPrompt(direction) {
 function messagesFor(request) {
   const system = request.mode === 'translate'
     ? translateSystemPrompt(request.direction || 'auto')
-    : '你是 LifeOS 桌宠里的轻量问答助手「小伴」。默认使用简体中文，回答简明、清晰、友善、实用；适合直接给出结论与要点。遇到不确定的信息请说明，不要编造。你不能读取用户电脑、执行操作、联网搜索或访问除用户主动提供内容以外的资料，不要声称已经执行这些操作。';
+    : '你是 LifeOS 桌宠里的普通问答助手「小伴」。默认使用简体中文，回答简明、清晰、友善、实用。遇到不确定的信息请说明，不要编造。你只能看到用户主动提供的内容，不能读取电脑、联网搜索或执行操作。需要查 LifeOS 知识库、读取个人记录或修改应用数据时，请引导用户点上方的「知识库与应用操作」，在主窗口的猫猫问答中发送请求。不要声称已经执行。';
   return [{ role: 'system', content: system }, ...request.history, { role: 'user', content: request.text }];
 }
 
 function statusError(status) {
   return ({
-    400: '请求参数或所选模型不受当前接口支持，请在设置中切换为 deepseek-chat 后重试。',
+    400: '请求参数或所选模型不受当前接口支持，请检查模型设置和问题长度。',
     401: 'DeepSeek 密钥无效或已失效，请在连接设置中更换。',
     402: 'DeepSeek 账户余额不足，请充值后重试。',
     403: 'DeepSeek 拒绝了请求，请检查账户权限。',
-    404: '所选模型不可用，请在连接设置中切换为 deepseek-chat。',
+    404: '所选模型不可用，请在连接设置中检查模型。',
     429: '请求过于频繁，请稍后重试。',
     500: 'DeepSeek 暂时出现错误，请稍后重试。',
     503: 'DeepSeek 当前繁忙，请稍后重试。',
@@ -66,37 +68,23 @@ async function requestCompletion({ key, model = DEFAULT_MODEL, request, signal, 
   const combined = signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal;
   let reader, output = '', completed = false;
 
+  const deep = model === 'deepseek-reasoner' && normalized.mode === 'chat';
   const payload = {
-    model,
+    model: model === 'deepseek-v4-pro' ? model : 'deepseek-flash',
     messages: messagesFor(normalized),
-    max_tokens: 2048,
+    thinking: { type: deep ? 'enabled' : 'disabled' },
+    max_tokens: deep ? 8192 : 2048,
     stream: true,
   };
-  if (model !== 'deepseek-reasoner') {
-    payload.temperature = normalized.mode === 'translate' ? 0.2 : 0.6;
-  }
 
   try {
-    let activeModel = model;
-    let response = await fetchImpl(ENDPOINT, {
+    const response = await fetchImpl(ENDPOINT, {
       method: 'POST',
       redirect: 'error',
       signal: combined,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
       body: JSON.stringify(payload),
     });
-    // Gracefully fallback legacy saved models (deepseek-flash / deepseek-v4-pro) to deepseek-chat if rejected by official API.
-    if (!response.ok && (response.status === 400 || response.status === 404) && (activeModel === 'deepseek-flash' || activeModel === 'deepseek-v4-pro')) {
-      activeModel = 'deepseek-chat';
-      const fallbackPayload = { ...payload, model: activeModel, temperature: normalized.mode === 'translate' ? 0.2 : 0.6 };
-      response = await fetchImpl(ENDPOINT, {
-        method: 'POST',
-        redirect: 'error',
-        signal: combined,
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-        body: JSON.stringify(fallbackPayload),
-      });
-    }
     if (!response.ok) throw new Error(statusError(response.status));
     if (!response.body) throw new Error('服务未返回内容，请重试。');
     reader = response.body.getReader();

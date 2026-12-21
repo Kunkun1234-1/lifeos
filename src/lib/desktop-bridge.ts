@@ -20,6 +20,7 @@ export interface LifeOSDesktopBridge {
   hidePet(): Promise<{ visible: boolean }>;
   openPetSettings(): Promise<void>;
   openAI(mode?: "translate" | "chat"): Promise<void>;
+  onAssistantRequest?(callback: (draft: string) => void): () => void;
   configurePet(patch: Partial<DesktopPetConfig>): Promise<DesktopPetConfig>;
   syncCompanion(payload: CompanionSyncPayload): Promise<boolean>;
   getCompanionState(): Promise<{

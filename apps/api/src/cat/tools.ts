@@ -3,10 +3,13 @@ import { z } from "zod";
 import { BuyHomeItemInputSchema } from "@lifeos/contracts";
 import { DailyTaskWeekQuerySchema } from "@lifeos/contracts/periodic-tasks";
 import { getHomeItemDef, HOME_ITEM_CATALOG } from "@lifeos/domain";
-import { getMcpResourceUrl } from "@/lib/mcp-auth";
+import { ProjectTaskBoardOrderSchema } from "@/lib/validators";
+import { FREEZE_COST_GOLD } from "@/lib/inventory";
+import { GOLD_PER_PULL } from "@/lib/gacha-rules";
 import type { CatAction } from "@/lib/ai-types";
 import { definitions, executeLifeOsTool, type ToolDefinition } from "../mcp/tools";
 import { mcpInputSchema } from "../mcp/input-schema";
+import { calendarSlot, normalizeSchedule } from "./schedule";
 
 type Args = Record<string, unknown>;
 const labels: Record<string, string> = {
@@ -42,6 +45,17 @@ export function label(tool: ToolDefinition) {
 // Share the business tool registry. Do not let the model invoke other models or arbitrary endpoints.
 const additional: ToolDefinition[] = [
   {
+    name: "append_note", title: "追加笔记正文", description: "在笔记末尾另起一段，只传新增内容 text。不会替换原文。",
+    method: "PATCH", route: "/api/notes/:id", pathKeys: ["id"], scopes: ["lifeos:write"],
+    schema: z.object({ id: z.string().min(1), text: z.string().trim().min(1).max(8000), idempotencyKey: z.string().uuid() }),
+    body: a => ({ appendText: a.text }),
+  },
+  {
+    name: "move_task", title: "移动看板任务", description: "在项目内移动任务，传入该项目的任务位置及移动后的状态。",
+    method: "PATCH", route: "/api/tasks/board-move", scopes: ["lifeos:write"],
+    schema: ProjectTaskBoardOrderSchema.extend({ idempotencyKey: z.string().uuid() }),
+  },
+  {
     name: "get_note_links", title: "笔记反向链接", description: "查询引用这篇笔记的其他页面。",
     method: "GET", route: "/api/notes/:id/links", pathKeys: ["id"],
     schema: z.object({ id: z.string().min(1) }), scopes: ["lifeos:read"],
@@ -61,7 +75,17 @@ const additional: ToolDefinition[] = [
     schema: BuyHomeItemInputSchema.extend({ idempotencyKey: z.string().uuid() }),
   },
 ];
-export const tools = [...definitions.filter(t => !t.openWorld && !t.scopes.includes("lifeos:ai")), ...additional];
+const offset = z.number().int().nonnegative().optional();
+export const tools = [...definitions.filter(t => !t.openWorld && !t.scopes.includes("lifeos:ai")), ...additional].map(t => {
+  if (t.name === "create_routine" || t.name === "update_routine") {
+    return { ...t, schema: t.schema.and(z.object({ schedule: calendarSlot.optional() })) };
+  }
+  if (t.name === "search_notes") return { ...t, schema: mcpInputSchema(t.schema).extend({
+    offset, parentId: z.string().nullable().optional(), pagesOnly: z.boolean().optional(),
+  }) };
+  if (t.name === "get_note") return { ...t, schema: mcpInputSchema(t.schema).extend({ offset }) };
+  return t;
+});
 export const readOnly = (t: ToolDefinition) => t.method === "GET" && t.scopes.includes("lifeos:read");
 export function schemaFor(t: ToolDefinition) {
   const fields = { ...mcpInputSchema(t.schema).shape };
@@ -69,8 +93,14 @@ export function schemaFor(t: ToolDefinition) {
   return z.toJSONSchema(z.object(fields), { io: "input", unrepresentable: "any" });
 }
 
-export async function run(userId: string, t: ToolDefinition, args: Args) {
-  const result = await executeLifeOsTool(t, args, { userId, clientId: "lifeos-cat" }, new URL(getMcpResourceUrl()).origin);
+export async function run(userId: string, t: ToolDefinition, args: Args, version?: string) {
+  const { dispatch } = await import("./dispatch");
+  const result = await executeLifeOsTool(t, args, { userId, clientId: "lifeos-cat" }, request => {
+    if (version && t.name === "update_note") {
+      request.body = { ...request.body as Args, expectedUpdatedAt: version };
+    }
+    return dispatch(t, request, t.name === "update_note" ? undefined : version);
+  });
   if (t.name === "get_home") {
     const shop = HOME_ITEM_CATALOG.filter(item => item.priceGold > 0 && !item.isCoreFurniture)
       .map(({ itemKey, name, priceGold }) => ({ itemKey, name, priceGold }));
@@ -86,9 +116,10 @@ export function summarize(value: unknown, targets: Map<string, string>, level = 
   if (!value || typeof value !== "object") return value;
   if (Array.isArray(value)) return value.slice(0, 24).map(v => summarize(v, targets, level + 1));
   const item = value as Args;
+  const reward = item.reward && typeof item.reward === "object" && "name" in item.reward ? item.reward.name : undefined;
   const name = typeof item.amountCents === "number"
     ? ["¥" + (item.amountCents / 100).toFixed(2), item.counterparty, item.occurredAt].filter(Boolean).join(" ")
-    : item.title ?? item.name ?? item.objective ?? item.description;
+    : item.title ?? item.name ?? item.objective ?? reward ?? item.description;
   if (typeof item.id === "string") targets.set(item.id, String(name || item.id).slice(0, 100));
   return Object.fromEntries(Object.entries(item).filter(([k]) => !privateKeys.test(k))
     .map(([k, v]) => [k, summarize(v, targets, level + 1)]));
@@ -97,14 +128,27 @@ export function summarize(value: unknown, targets: Map<string, string>, level = 
 export function proposal(t: ToolDefinition, raw: Args, targets: Map<string, string>): CatAction {
   if (readOnly(t)) throw new Error("只读操作无需提交");
   const id = randomUUID();
-  const args = t.schema.parse({ ...raw, idempotencyKey: id }) as Args;
+  const args = t.schema.parse({ ...normalizeSchedule(t.name, raw), idempotencyKey: id }) as Args;
   delete args.idempotencyKey;
   if ("preferences" in args || "onboarded" in args) throw new Error("应用设置请在设置页面修改");
-  const linkedIds = ["parentId", "projectId", "milestoneId", "areaId", "goalId", "routineId"].filter(k => args[k] != null);
+  const linkedIds = ["parentId", "projectId", "milestoneId", "areaId", "goalId", "itemId", "movedTaskId"].filter(k => args[k] != null);
+  if (typeof args.schedule === "object" && args.schedule && "routineId" in args.schedule && !targets.has(String(args.schedule.routineId))) {
+    throw new Error("请先查询目标日程");
+  }
+  if (t.name === "move_task" && (args.tasks as { id: string }[]).some(item => !targets.has(item.id))) {
+    throw new Error("请先查询看板任务");
+  }
+  if (t.name.startsWith("update_") && !Object.keys(args).some(key => !t.pathKeys?.includes(key))) {
+    throw new Error("没有可修改的字段，请检查参数名");
+  }
+  if (t.name === "update_task" && args.status === "DONE") throw new Error("完成任务请使用 complete_task");
+  if (t.name === "create_note" && ![args.title, args.body, args.sourceTitle, args.sourceUrl].some(v => typeof v === "string" && v.trim())) {
+    throw new Error("新建笔记需要标题或内容");
+  }
   for (const key of [...(t.pathKeys ?? []), ...linkedIds]) {
     if (typeof args[key] !== "string" || !targets.has(String(args[key]))) throw new Error("先查询并核对目标的真实 ID");
   }
-  const targetId = t.pathKeys?.[0];
+  const targetId = t.pathKeys?.[0] ?? (args.itemId ? "itemId" : args.movedTaskId ? "movedTaskId" : undefined);
   if ("acknowledgeWarning" in args) {
     args.acknowledgeWarning = args.sourcePoolType === "savings" || (args.type === "expense" && args.necessity === "essential" && args.sourcePoolType === "flexible");
   }
@@ -113,6 +157,8 @@ export function proposal(t: ToolDefinition, raw: Args, targets: Map<string, stri
     throw new Error("请先查询家园商店，使用可购买家具的 itemKey");
   }
   const warning = furniture ? "将花费 " + furniture.priceGold * Number(args.quantity ?? 1) + " 金币购买「" + furniture.name + "」。" :
+    t.name === "buy_freeze" ? "将花费 " + FREEZE_COST_GOLD + " 金币购买一个习惯冻结道具。" :
+    t.name === "pull_gacha" ? "将花费 " + GOLD_PER_PULL * Number(args.count ?? 1) + " 金币进行 " + (args.count ?? 1) + " 次祈愿。" :
     args.acknowledgeWarning ? (args.sourcePoolType === "savings"
     ? "将动用储蓄池余额。只修改应用账本，不会发起银行转账。"
     : "这笔必要支出将动用自由池。只修改应用账本。") :
@@ -124,6 +170,7 @@ export function proposal(t: ToolDefinition, raw: Args, targets: Map<string, stri
   return {
     id, tool: t.name, title: label(t), args, status: "pending",
     ...(targetId ? { target: targets.get(String(args[targetId])) } : {}),
+    ...(linkedIds.length ? { linked: Object.fromEntries(linkedIds.map(k => [k, targets.get(String(args[k]))!])) } : {}),
     ...(warning ? { warning } : {}),
   };
 }

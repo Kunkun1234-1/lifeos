@@ -24,6 +24,10 @@ export async function POST(req: Request, { params }: Params) {
     where: { id, userId, archived: false },
   });
   if (!reward) return NextResponse.json({ error: "商品不存在或已下架" }, { status: 404 });
+  const version = req.headers.get("If-Match");
+  if (version && version !== JSON.stringify(reward.updatedAt.toISOString())) {
+    return NextResponse.json({ error: "商品信息或价格已变化，请重新核对后兑换。" }, { status: 412 });
+  }
 
   const { plan } = await ensureWalletDefaults(userId);
   if (reward.costMoneyCents > 0 && !plan.initialized) {

@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
 import { parseFrameStyle } from "@/lib/equipment";
-import { serializeInventoryReward } from "@/lib/inventory";
+import { FREEZE_COST_GOLD, serializeInventoryReward } from "@/lib/inventory";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/user";
-
-const FREEZE_COST_GOLD = 50;
 
 function titleTier(value: string) {
   if (value === "silver" || value === "gold" || value === "legendary") return value;

@@ -6,6 +6,13 @@ import { NoteSaveQueue, type NotePatch } from "@/lib/notes/save-queue";
 
 const PREFIX = "lifeos-note-recovery:";
 
+// There is one persistent notes workspace. Flush its queue before the
+// assistant reads the current document or confirms a change.
+let activeFlush: (() => Promise<boolean>) | undefined;
+export async function flushPendingNotes() {
+  if (activeFlush && !await activeFlush()) throw new Error("当前笔记尚未保存，请先重试保存。");
+}
+
 export function useNoteAutosave() {
   const { mutateAsync } = useUpdateNote();
   const writeRef = useRef(mutateAsync);
@@ -53,6 +60,7 @@ export function useNoteAutosave() {
   }, [enqueue]);
 
   useEffect(() => {
+    activeFlush = flush;
     const unload = (event: BeforeUnloadEvent) => {
       if (!queue.dirty) return;
       void flush();
@@ -65,6 +73,7 @@ export function useNoteAutosave() {
     window.addEventListener("online", online);
     document.addEventListener("visibilitychange", hidden);
     return () => {
+      if (activeFlush === flush) activeFlush = undefined;
       window.removeEventListener("beforeunload", unload);
       window.removeEventListener("online", online);
       document.removeEventListener("visibilitychange", hidden);

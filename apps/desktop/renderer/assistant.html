@@ -16,20 +16,24 @@
         <div class="bubble-tools">
           <button id="copy-btn" type="button" class="mini-icon" hidden title="复制内容">复制</button>
           <button id="clear-btn" type="button" class="mini-icon" hidden title="清空对话">清空</button>
-          <button id="config-btn" type="button" class="mini-icon" title="密钥设置">⚙</button>
+          <button id="config-btn" type="button" class="mini-icon" aria-label="普通问答和翻译设置" title="普通问答和翻译设置">⚙</button>
           <button id="close-btn" type="button" class="mini-icon close" aria-label="关闭气泡" title="关闭 (Esc)">×</button>
         </div>
       </div>
 
-      <!-- Inline compact key setup (only shown when unconfigured or toggled) -->
+      <button id="lifeos-assistant" class="lifeos-assistant" type="button" hidden>
+        <span id="assistant-label">知识库与应用操作</span>
+        <span aria-hidden="true">↗</span>
+      </button>
+
+      <!-- Only translation and ordinary Q&A need a desktop key. -->
       <form id="setup-form" class="setup-form" hidden>
         <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 DeepSeek API Key (sk-...)" aria-label="DeepSeek API Key">
         <div class="setup-row">
           <select id="model" aria-label="模型">
-            <option value="deepseek-chat">deepseek-chat</option>
-            <option value="deepseek-reasoner">deepseek-reasoner</option>
-            <option value="deepseek-flash">deepseek-flash</option>
-            <option value="deepseek-v4-pro">deepseek-v4-pro</option>
+            <option value="deepseek-flash">DeepSeek Flash</option>
+            <option value="deepseek-reasoner">DeepSeek Flash · 深度思考</option>
+            <option value="deepseek-v4-pro">DeepSeek V4 Pro</option>
           </select>
           <button id="save-key" type="submit" class="send-btn">保存</button>
         </div>
@@ -51,7 +55,7 @@
           <div id="chat-answer" class="prose"></div>
         </div>
         <form id="ask-form" class="ask-form">
-          <textarea id="prompt" rows="1" maxlength="12000" placeholder="问点什么…（Enter 发送）" spellcheck="false"></textarea>
+          <textarea id="prompt" aria-label="普通问答" rows="1" maxlength="12000" placeholder="普通问答 · Enter 发送" spellcheck="false"></textarea>
           <button id="cancel-btn" type="button" class="stop-btn" hidden>停</button>
           <button id="send-btn" type="submit" class="send-btn" title="发送 (Enter)">↵</button>
         </form>

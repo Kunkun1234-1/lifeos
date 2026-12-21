@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { aiState, chat, LLMError, sealKey } from "@/lib/llm";
+import { aiState, chat, LLMError, parseModelObject, sealKey } from "@/lib/llm";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 import { getCurrentUserId } from "@/lib/user";
@@ -56,8 +56,14 @@ async function configure(req: Request, test: boolean) {
     }
     if (test) {
       let aiRun: AiRun | undefined;
-      await chat(candidate, { messages: [{ role: "user", content: "请只回答 OK" }], maxTokens: 64,
-        timeoutMs: thinkingMode === "deep" ? 75000 : 15000, onUsage: run => { aiRun = run; } });
+      const probe = await chat(candidate, {
+        messages: [{ role: "user", content: '这是连接测试。请只返回这个 JSON 对象 {"answer":"OK"}' }],
+        maxTokens: 256, allowJsonPromptFallback: true,
+        timeoutMs: thinkingMode === "deep" ? 75000 : 15000, onUsage: run => { aiRun = run; },
+      }, true);
+      if (!z.object({ answer: z.string().trim().min(1) }).safeParse(parseModelObject(probe)).success) {
+        return fail("模型可连接，但未能按要求返回 JSON。请更换支持结构化问答的模型后重试。");
+      }
       return Response.json({ ok: true, aiRun });
     }
     if (reuse) {

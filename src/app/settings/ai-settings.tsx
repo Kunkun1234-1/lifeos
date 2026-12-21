@@ -64,12 +64,12 @@ export function AiSettingsPanel() {
         : { endpoint: form.endpoint, model: form.model.trim(), key: form.key, thinkingMode: mode };
       const result = await api<AiSettings | { ok: true; aiRun?: AiRun }>("/api/ai/settings", { method, json });
       if ("ok" in result) {
-        setNotice("连接正常" + (result.aiRun ? " · " + runLabel(result.aiRun) : "") + (draft ? "。保存后生效。" : "。"));
+        setNotice("连接与结构化问答正常" + (result.aiRun ? " · " + runLabel(result.aiRun) : "") + (draft ? "。保存后生效。" : "。"));
       } else {
         setDraft(undefined);
         cache.setQueryData(key, result);
         void cache.invalidateQueries({ queryKey: ["energy"] });
-        setNotice(method === "DELETE" ? "已移除个人密钥。" : result.enabled ? "已保存模型设置。" : "AI 已停用，本地精力排序仍可用。");
+        setNotice(method === "DELETE" ? "已移除个人密钥。" : result.enabled ? "已保存模型设置。" : "模型已停用。猫猫仍可查笔记、建任务，精力排序也可继续使用。");
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "操作失败，请稍后重试。");

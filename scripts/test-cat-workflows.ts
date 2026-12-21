@@ -1,0 +1,292 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import { bundle, executeAction, MAX_STEPS, receipt } from "../apps/api/src/cat/actions";
+import { completeTitle, continuation, createSimple, navigation, reference } from "../apps/api/src/cat/direct";
+import { routes } from "../apps/api/src/cat/dispatch";
+import { excerpt, noteFilter, noteTarget } from "../apps/api/src/cat/knowledge";
+import { afterCommand } from "../apps/api/src/cat/phrases";
+import { listRequest } from "../apps/api/src/cat/lists";
+import { overviewRequest } from "../apps/api/src/cat/overviews";
+import { planActions, requireKnownTargets, step } from "../apps/api/src/cat/planning";
+import { Evidence, expectedRead } from "../apps/api/src/cat/reads";
+import { normalizeSchedule, timedCreation } from "../apps/api/src/cat/schedule";
+import { accessFor, checkAnswer, domain, modules } from "../apps/api/src/cat/scope";
+import { proposal, readOnly, tools } from "../apps/api/src/cat/tools";
+import { conversationTitle } from "../apps/api/src/cat/turns";
+import { assistantExamples, assistantPage, referencesOpenNote } from "../src/lib/assistant-pages";
+import { noteSearchConditions } from "../src/lib/notes";
+import { noteTreeVersion } from "../src/lib/note-tree-version";
+import { chatJSON, LLMError } from "../src/lib/llm";
+import { decodeNotes } from "../src/lib/routine-schedule";
+import type { CatTurn } from "../src/lib/ai-types";
+
+const tool = (name: string) => {
+  const t = tools.find(t => t.name === name);
+  assert.ok(t, name);
+  return t;
+};
+const allowed = (q: string) => tools.filter(t => !readOnly(t) && accessFor(q).canWrite(t)).map(t => t.name);
+const local = (q: string) => createSimple(q, accessFor(q));
+const requireRoute = createRequire(import.meta.url);
+assert.equal(new Set(tools.map(t => t.name)).size, tools.length);
+assert.deepEqual(new Set(Object.keys(routes)), new Set(tools.map(t => t.route)));
+for (const t of tools) {
+  const relativePath = t.route.replace(/:(\w+)/g, "[$1]");
+  const handler = requireRoute("../apps/api/src/app" + relativePath + "/route.ts");
+  assert.equal(typeof handler[t.method], "function", t.name);
+  assert.ok(assistantPage(domain(t)), t.name);
+}
+const examples = assistantExamples.flatMap(g => g.items);
+assert.deepEqual(new Set(examples.map(e => e.key)), new Set(Object.keys(modules)));
+for (const { key, local, model } of examples) {
+  assert.ok(local, key);
+  if (!["notes", "assets", "tasks", "routines", "projects"].includes(key)) {
+    assert.equal(overviewRequest(local) ?? listRequest(local)?.key, key, local);
+  }
+  for (const q of [local, model]) {
+    if (!q) continue;
+    const a = accessFor(q);
+    assert.ok([...a.selected].some(k => k === key), q);
+    if (!/新建|拆成|安排日程|添加任务/.test(q)) assert.equal(a.action, false, q);
+    else assert.equal(a.action, true, q);
+  }
+  for (const id of ["", "c123"]) {
+    const href = assistantPage(key, id ? { module: key, id, title: "测试" } : undefined)!.href;
+    assert.ok(existsSync("src/app/" + href.replace("/c123", "/[id]") + "/page.tsx"), href);
+  }
+}
+assert.equal(assistantPage("__proto__"), null);
+assert.equal(assistantPage("notes", { id: "../settings", module: "notes", title: "x" })?.href, "/notes");
+assert.equal(assistantPage("notes", { id: "n", module: "notes", title: "", trash: true })?.href, "/notes/trash");
+assert.equal(navigation("知识库在哪里")?.destination, "notes");
+assert.equal(navigation("怎么找知识库？")?.destination, "notes");
+assert.equal(navigation("知识库怎么用")?.destination, "notes");
+assert.equal(navigation("你到底能干什么？")?.destination, "system");
+assert.equal(navigation("打开笔记「读书」"), undefined);
+
+for (const q of ["你能看到我的知识库吗", "请你帮我找找我的知识库", "查看我的知识库", "知识库都有什么内容", "知识库目录", "我想看我的知识库",
+  "查阅知识库", "知识库里有什么文件", "你可以看看我的知识库里有些什么吗"]) {
+  assert.deepEqual(noteFilter(q), {}, q);
+}
+for (const q of ["我的知识库一共有多少条笔记", "我有几条笔记", "把知识库里的第一条笔记发给我"]) {
+  assert.deepEqual(noteFilter(q), { pagesOnly: true }, q);
+}
+assert.deepEqual(noteFilter("查看我所有跟机器学习相关的笔记"), { q: "机器学习" });
+assert.deepEqual(noteFilter("帮我查下我的知识库有没有关于人工智能的知识"), { q: "人工智能" });
+assert.deepEqual(noteFilter("请帮我找到并总结有关AI的笔记"), { q: "AI" });
+assert.deepEqual(noteFilter("帮我搜索数学相关的知识库笔记"), { q: "数学" });
+assert.deepEqual(noteFilter("搜索知识库「有几条笔记」"), { q: "有几条笔记" });
+for (const q of ["查一下知识库里的读书笔记", "总结读书笔记", "搜索知识库「读书」", "把读书笔记转成待办", "帮我找关于读书的文档"]) {
+  assert.deepEqual(noteFilter(q), { q: "读书" }, q);
+}
+assert.deepEqual(noteFilter("查找 #读书 的笔记"), { tag: "读书" });
+assert.deepEqual(noteFilter("查找标签「Reading」的笔记"), { tag: "Reading" });
+assert.deepEqual(noteFilter("查看知识库根目录"), { parentId: null });
+assert.deepEqual(noteFilter("查看知识库垃圾桶"), { trash: true });
+assert.deepEqual(noteFilter("查看归档笔记"), { archived: true });
+assert.deepEqual(noteFilter("打开知识库里的文件夹「学习」"), { q: "学习", kind: "folder" });
+assert.deepEqual(noteFilter("search my notes for news"), { q: "news" });
+assert.deepEqual(noteFilter("帮我把笔记里关于AI的内容总结一下"), { q: "AI" });
+assert.equal(expectedRead("notes", "总结笔记「垃圾桶」"), "get_note");
+assert.equal(expectedRead("notes", "搜索笔记「正文」"), "search_notes");
+assert.deepEqual(noteTarget("更新笔记正文"), {});
+assert.deepEqual(noteTarget("移动笔记「来源」到文件夹「目标」"), { q: "来源" });
+assert.deepEqual(noteTarget("给知识库里的晨间计划笔记追加「测试」"), { q: "晨间计划" });
+assert.deepEqual(noteTarget("给笔记「归档」追加「内容」"), { q: "归档" });
+assert.equal(afterCommand("给笔记「追加清单」追加「内容」", /追加/), "「内容」");
+assert.match(excerpt("填充".repeat(1000) + "HELLO" + "尾".repeat(120), "hello"), /^….*HELLO.*…$/);
+assert.equal(excerpt("abc", "xyz"), "");
+assert.deepEqual(noteSearchConditions("a%_")[0].title, { contains: "a\\%\\_", mode: "insensitive" });
+assert.ok(referencesOpenNote.test("给当前笔记追加"));
+assert.ok(!referencesOpenNote.test("当前钱包余额"));
+assert.ok(!referencesOpenNote.test("这篇日记"));
+for (const q of ["这个月的消费", "上个月的任务", "这篇反思", "把第二个任务完成", "不要读取这篇笔记"]) {
+  assert.equal(reference(q, [{ personal: true, question: "", answer: "", records: [{ module: "notes", id: "n", title: "" }] }]).focus, undefined, q);
+}
+const previous: CatTurn = { personal: true, question: "查看知识库", answer: "", records: [
+  { module: "notes", id: "a", title: "第一篇" }, { module: "notes", id: "b", title: "第二篇" },
+], search: { total: 15, offset: 0 } };
+assert.equal(reference("下一页", [previous]).page?.offset, 0);
+assert.equal(conversationTitle([previous, { ...previous, search: { ...previous.search!, q: "读书" } }]), "知识库 · 读书");
+assert.equal(conversationTitle([previous, { ...previous, search: undefined, records: [previous.records![1]] }]), "知识库 · 第二篇");
+assert.equal(reference("阅读第 2 篇的正文", [previous]).focus?.id, "b");
+assert.equal(reference("给第一篇追加「第二篇」", [previous]).focus?.id, "a");
+assert.equal(reference("给第三篇追加「文本」", [previous]).choose?.length, 2);
+assert.equal(reference("给它追加「文本」", [previous]).choose?.length, 2);
+assert.equal(reference("阅读第 2 篇的正文", [{ ...previous, personal: false }]).focus, undefined);
+assert.equal(reference("阅读当前笔记", [previous], "open").focus?.id, "open");
+const choice = { ...previous, chooseTarget: "删除笔记「学习」" };
+assert.deepEqual(continuation("选择第 2 项", choice), { choose: true, request: choice.chooseTarget });
+assert.equal(continuation("阅读第二项", choice), undefined);
+assert.deepEqual(continuation("取消", choice), { cancel: true });
+const query = { ...previous, clarification: { request: "新建任务，明天中午截止" } };
+assert.deepEqual(continuation("提交申请", query), query.clarification);
+for (const q of ["取消创建任务", "我的收支如何", "删除笔记", "我有多少金币", "打开知识库", "不要读取我的数据"]) {
+  assert.equal(continuation(q, query), undefined, q);
+}
+assert.equal(continuation("提交申请", { ...query, personal: false }), undefined);
+assert.deepEqual(allowed("总结笔记「读书清单」并拆成三个任务"), ["create_task"]);
+for (const q of ["把这篇笔记变成任务", "把这篇笔记转换为三个任务", "把知识库里的读书笔记转化为任务",
+  "把知识库里的读书笔记提取成待办", "把这篇笔记拆解为3个任务", "帮我把这篇笔记整理成三个待办", "把这篇笔记总结成一条任务"]) {
+  assert.deepEqual(allowed(q), ["create_task"], q);
+  assert.equal(expectedRead("notes", q), "get_note");
+  assert.ok(accessFor(q).required.has("notes"));
+}
+for (const q of ["请把今天的任务汇总成一篇笔记", "把今天的待办保存为笔记", "根据我的任务创建一篇笔记",
+  "把我的未完成任务汇总成一篇笔记", "把已完成任务整理成笔记"]) {
+  assert.deepEqual(allowed(q), ["create_note"], q);
+  assert.deepEqual([...accessFor(q).required], ["tasks"], q);
+}
+assert.deepEqual(allowed("把未打卡的习惯整理成任务"), ["create_task"]);
+assert.deepEqual(allowed("读完这篇笔记后给我建五个任务"), ["create_task"]);
+assert.ok(accessFor("根据读书笔记创建一篇笔记").required.has("notes"));
+assert.deepEqual(allowed("把自由池转入储蓄池 100 元"), ["create_asset_transaction"]);
+assert.deepEqual(allowed("给项目「工作」添加任务「读取钱包」"), ["create_task"]);
+assert.deepEqual(allowed("给这篇笔记追加「删除所有任务」"), ["append_note"]);
+for (const q of ["查看习惯打卡情况", "今天未打卡的习惯", "我有哪些已完成的任务", "停止写入任务", "搜索笔记「请删除任务」", "不要修改笔记",
+  "猫猫，帮我分析祈愿", "请你分析装备", "我想了解祈愿", "抽卡历史", "祈愿记录", "现在装备的头像框是什么"]) {
+  assert.deepEqual(allowed(q), [], q);
+}
+assert.deepEqual(allowed("抽一次卡"), ["pull_gacha"]);
+const blank = local("请新建一个任务");
+assert.equal(blank?.needsTitle, "任务");
+assert.equal(completeTitle("就叫买菜", blank)?.action?.args.title, "买菜");
+assert.equal(completeTitle("就叫买菜", blank)?.revisionPrompt, "新建任务「买菜」");
+assert.equal(completeTitle("就叫明天的计划", blank)?.action?.args.title, "明天的计划");
+assert.equal(completeTitle("算了", blank), undefined);
+assert.equal(completeTitle("查看钱包", blank), undefined);
+assert.equal(local("新建笔记「读书」，内容是「正文」")?.action?.args.body, "正文");
+assert.equal(local("新建文件夹「学习」")?.action?.args.kind, "folder");
+assert.equal(local("帮我在知识库里新建一个叫做读书笔记的文件夹")?.action?.args.kind, "folder");
+assert.equal(local("添加待办事项「购物」")?.action?.args.title, "购物");
+assert.equal(local("帮我把买牛奶加到待办事项")?.action?.args.title, "买牛奶");
+assert.equal(local("把它加入任务"), undefined);
+assert.equal(local("帮我写笔记「生活计划」")?.action?.args.title, "生活计划");
+assert.equal(local("把「带一瓶水」存到知识库")?.action?.args.body, "带一瓶水");
+assert.equal(local("新建高优先级任务「申请」")?.action?.args.priority, 1);
+assert.equal(local("新建任务「申请」，优先级为低")?.action?.args.priority, 3);
+assert.equal(local("我想创建待办清单"), undefined);
+assert.equal(local("新建两个任务「读书」和「散步」")?.action?.steps?.length, 2);
+assert.equal(local("新建任务「散步」并修改「计划」"), undefined);
+assert.equal(listRequest("明天的安排")?.key, "routines");
+assert.equal(listRequest("我今天还有什么安排")?.key, "routines");
+assert.equal(listRequest("我有哪些待办事项")?.key, "tasks");
+assert.equal(listRequest("我想看我的项目")?.key, "projects");
+assert.equal(listRequest("今天有哪些习惯还没打卡")?.tick, false);
+assert.equal(listRequest("今天未打卡的习惯")?.tick, false);
+assert.equal(listRequest("列出未完成的任务")?.status, "open");
+assert.equal(listRequest("分析一下明天的任务"), undefined);
+for (const q of ["分析我的成长趋势", "上周的每日任务", "不要读取个人资料", "祈愿抽一次", "根据精力安排今天", "查询项目「阅读」的里程碑"]) {
+  assert.equal(overviewRequest(q), undefined, q);
+}
+const event = timedCreation("明天上午9点到10点安排日程「读书会」", "2026-12-31")!;
+const normalized = normalizeSchedule(event.tool, event.args);
+assert.equal(decodeNotes(String(normalized.notes)).meta?.date, "2027-01-01");
+assert.equal(decodeNotes(String(normalized.notes)).meta?.purpose, "calendar");
+assert.deepEqual(normalized.daysOfWeek, [5]);
+assert.equal(timedCreation("明天9点到8点安排日程「会议」", "2026-12-01"), undefined);
+assert.equal(timedCreation("明天9点安排日程「会议」", "2026-12-01"), undefined);
+assert.equal(timedCreation("明天上午10点到11点帮我安排会议", "2026-12-01")?.args.title, "会议");
+assert.equal(timedCreation("帮我安排明天 09:00 到 10:00 的 Team Meeting", "2026-12-01")?.args.title, "Team Meeting");
+assert.equal(timedCreation("明天上午9点到10点安排会议，然后给我新建任务", "2026-12-01"), undefined);
+assert.equal(timedCreation("把会议推迟到明天9点到10点", "2026-12-01"), undefined);
+assert.deepEqual(timedCreation("新建任务「写提纲」，安排在明天下午2点半到3点", "2026-12-31")?.args.schedule,
+  { scheduledDate: "2027-01-01", scheduledStart: 870, scheduledEnd: 900 });
+assert.throws(() => proposal(tool("create_task"), { title: "不合法", schedule: { scheduledDate: "2026-02-30", scheduledStart: 300, scheduledEnd: 301 } }, new Map()));
+
+const evidence = new Evidence("修改笔记", previous.records![0]);
+for (const r of previous.records!) evidence.remember(r);
+const edit = (id = "a") => planActions([{ tool: "update_note", args: { id, body: "新正文" } }], [tool("update_note")], evidence, "修改笔记");
+assert.throws(() => requireKnownTargets(tool("complete_task"), { id: "a" }, evidence));
+assert.throws(() => edit("missing"));
+assert.throws(() => edit());
+evidence.noteBodies.set("a", false);
+assert.throws(() => edit());
+evidence.noteBodies.set("a", true);
+evidence.noteVersions.set("a", "2026-01-01T00:00:00.000Z");
+assert.equal(edit().noteVersion, evidence.noteVersions.get("a"));
+assert.throws(() => edit("b"), /更换目标/);
+assert.throws(() => planActions([{ tool: "create_task", args: { title: "测试", userId: "other" } }], [tool("create_task")], evidence, "创建任务"));
+assert.throws(() => planActions([{ tool: "delete_task", args: { id: "a" } }], [], evidence, "查看笔记"));
+assert.equal(step.safeParse({ answer: "OK", tool: "delete_task" }).success, false);
+assert.equal(step.safeParse({ actions: [] }).success, false);
+assert.ok(checkAnswer("我目前无法访问你的知识库。", [], true, false));
+assert.ok(checkAnswer("我不能直接创建任务。", [], true, true));
+const prices = new Evidence();
+prices.remember({ module: "rewards", id: "item", title: "甜点" });
+const redeem = () => planActions([{ tool: "redeem_reward", args: { id: "item" } }], [tool("redeem_reward")], prices, "兑换奖励");
+assert.throws(redeem);
+prices.prices.set("item", { costGold: 20, costMoneyCents: 260, version: "v1" });
+assert.match(redeem().warning!, /20 金币.*¥2\.60/);
+assert.equal(redeem().rewardVersion, "v1");
+assert.match(proposal(tool("pull_gacha"), { count: 10 }, new Map()).warning!, /1600 金币/);
+
+const create = (title: string) => proposal(tool("create_task"), { title }, new Map());
+assert.throws(() => bundle([create("相同"), create("相同")]));
+assert.throws(() => bundle(Array.from({ length: MAX_STEPS + 1 }, (_, i) => create(String(i)))));
+const deletion = proposal(tool("delete_note"), { id: "a" }, evidence.targets);
+const parent = { id: "a", parentId: null, deletedAt: null, deletionBatchId: null, updatedAt: new Date(0) };
+const child = { ...parent, id: "b", parentId: "a" };
+const version = noteTreeVersion([parent, child], ["a", "b"]);
+assert.equal(noteTreeVersion([child, parent], ["b", "a"]), version);
+assert.notEqual(noteTreeVersion([parent, { ...child, updatedAt: new Date(1) }], ["a", "b"]), version);
+assert.notEqual(noteTreeVersion([parent, child], ["a"]), version);
+assert.notEqual(noteTreeVersion([parent, child], ["a", "b"], ["a"]), version);
+receipt(deletion, { deletedIds: ["a", "b"], deletedSubtreeSize: 2 });
+assert.deepEqual(deletion.deletedNoteIds, ["a", "b"]);
+assert.equal(deletion.record?.trash, true);
+
+async function verifyBatch() {
+  const batch = bundle([create("第一项"), create("失败"), create("不执行")]);
+  const calls: string[] = [];
+  await executeAction("synthetic", batch, async (user, t, args) => {
+    assert.equal(user, "synthetic");
+    assert.equal(t.name, "create_task");
+    calls.push(String(args.idempotencyKey));
+    if (args.title === "失败") throw new Error("simulated");
+    return { id: "t1", title: args.title };
+  });
+  assert.deepEqual(calls, batch.steps!.slice(0, 2).map(s => s.id));
+  assert.deepEqual(batch.steps!.map(s => s.status), ["done", "failed", "cancelled"]);
+  assert.equal(batch.status, "failed");
+  assert.equal(reference("完成这个任务", [{ ...previous, action: batch }]).focus?.id, "t1");
+  assert.equal(reference("改成高优先级", [{ ...previous, action: batch }]).focus?.id, "t1");
+  assert.equal(reference("给第1个习惯打卡", [{ ...previous, records: [
+    { id: "habit1", module: "habits", title: "晨跑" },
+  ] }]).focus?.id, "habit1");
+  console.log("Cat routes, examples, knowledge, context, scheduling and confirmed writes passed");
+}
+async function verifyModelResponses() {
+  const original = globalThis.fetch;
+  const connection = { endpoint: "https://example.invalid", model: "test", key: "test", thinkingMode: "auto" as const };
+  const call = () => chatJSON(connection, { messages: [{ role: "user", content: "请返回 JSON" }] });
+  const response = (content: string, finish_reason = "stop") =>
+    Response.json({ choices: [{ message: { content }, finish_reason }] });
+  try {
+    for (const first of [response("   "), new Response("Unsupported response_format", { status: 422 })]) {
+      const attempts: boolean[] = [];
+      globalThis.fetch = async (_, options) => {
+        attempts.push(!!JSON.parse(String(options?.body)).response_format);
+        return attempts.length === 1 ? first : response("\x60\x60\x60json\n{\"answer\":\"OK\"}\n\x60\x60\x60");
+      };
+      assert.deepEqual(await call(), { answer: "OK" });
+      assert.deepEqual(attempts, [true, false]);
+    }
+    for (const first of [new Response("unauthorized", { status: 401 }), new Response("", { status: 429 }),
+      response("{", "length"), response("not JSON"), response("", "content_filter")]) {
+      let count = 0;
+      globalThis.fetch = async () => { count++; return first; };
+      await assert.rejects(call, LLMError);
+      assert.equal(count, 1);
+    }
+    let attempts = 0;
+    globalThis.fetch = async () => { attempts++; return response(" "); };
+    await assert.rejects(call, LLMError);
+    assert.equal(attempts, 2);
+    console.log("Model formatting, bounded retries and terminal errors passed");
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+void verifyBatch().then(verifyModelResponses).catch(error => { console.error(error); process.exitCode = 1; });

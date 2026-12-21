@@ -625,6 +625,21 @@
   background: #eff7e9 !important;
 }
 
+.editorModes .askCat {
+  width: auto;
+  gap: 4px;
+  padding-inline: 6px;
+  color: var(--workspace-emerald-deep);
+}
+@media (max-width: 740px) {
+  .askCat span { display: none; }
+  .editorModes .askCat { padding-inline: 0; }
+}
+@media (max-width: 374px) {
+  .editorPaneHeader .editorModes { gap: 0; }
+  .editorPaneHeader { gap: 0; padding-inline: 2px; }
+}
+
 .main {
   min-width: 0;
   min-height: 0;

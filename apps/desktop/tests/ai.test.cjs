@@ -66,9 +66,27 @@ test('bidirectional translation prompts and official DeepSeek models work cleanl
   assert.match(messagesFor(en2zhReq)[0].content,/英译中/);
   await requestCompletion({key:'test-only',model:'deepseek-reasoner',request:{mode:'chat',text:'Hi'},fetchImpl:async(_url,options)=>{
     const body=JSON.parse(options.body);
-    assert.equal(body.model,'deepseek-reasoner');
+    assert.equal(body.model,'deepseek-flash');
     assert.equal(body.temperature,undefined);
-    assert.equal(body.thinking,undefined);
+    assert.deepEqual(body.thinking,{type:'enabled'});
+    assert.equal(body.max_tokens,8192);
     return streamed('你好！');
   }});
+});
+test('quick answers migrate old model IDs, preserve the selected model and point to account actions',async()=>{
+  for(const model of [undefined,'deepseek-chat','deepseek-v4-flash','deepseek-flash','deepseek-v4-pro']){
+    await requestCompletion({key:'test-only',model,request:{mode:'chat',text:'查看我的笔记'},fetchImpl:async(_url,options)=>{
+      const body=JSON.parse(options.body);
+      assert.equal(body.model,model==='deepseek-v4-pro'?model:'deepseek-flash');
+      assert.deepEqual(body.thinking,{type:'disabled'});
+      assert.match(body.messages[0].content,/知识库与应用操作/);
+      return streamed('请在主窗口使用猫猫问答');
+    }});
+  }
+  let calls=0;
+  await assert.rejects(requestCompletion({key:'test-only',model:'deepseek-v4-pro',request,fetchImpl:async()=>{
+    calls++;
+    return new Response('',{status:404});
+  }}),/模型不可用/);
+  assert.equal(calls,1);
 });

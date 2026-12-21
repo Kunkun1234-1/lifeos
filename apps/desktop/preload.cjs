@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('petAI', {
   saveConnection: input => ipcRenderer.invoke('ai:save', input),
   forgetKey: () => ipcRenderer.invoke('ai:forget'),
   send: input => ipcRenderer.invoke('ai:send', input),
+  openAssistant: draft => ipcRenderer.invoke('ai:open-assistant', draft),
   cancel: () => ipcRenderer.invoke('ai:cancel'),
   hide: () => ipcRenderer.invoke('ai:hide'),
   clear: () => ipcRenderer.invoke('ai:clear'),

@@ -70,6 +70,7 @@ export async function createTask(
       milestoneId: links.milestoneId,
       priority: data.priority ?? 2,
       dueDate: data.dueDate ? new Date(data.dueDate) : null,
+      ...data.schedule,
       xpReward: data.xpReward ?? 10,
       goldReward: data.goldReward ?? 5,
     },

@@ -23,8 +23,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const userId = await getCurrentUserId();
-  const body = await req.json();
-  const data = TaskCreateSchema.parse(body);
+  const parsed = TaskCreateSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "请核对任务标题、日期和时间段。" }, { status: 400 });
+  const data = parsed.data;
 
   try {
     const task = await createTask(prisma, userId, data);

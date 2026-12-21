@@ -3,48 +3,62 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, BookHeart, ChevronDown, ChevronLeft, History, MessageCircle, Plus, Settings2, Timer, Trash2, X } from "lucide-react";
+import { ArrowUp, BookHeart, ChevronDown, ChevronLeft, History, LayoutGrid, Library, MessageCircle, Plus, Search, Settings2, Timer, Trash2, X } from "lucide-react";
+import { flushPendingNotes } from "@/components/notes/use-note-autosave";
 import { memoryKey, useCatMemory } from "@/hooks/use-cat-memory";
 import { recall } from "@/lib/cat-memory";
 import { useAiSettings } from "@/hooks/use-ai-settings";
 import { api } from "@/lib/fetcher";
+import { getDesktopBridge } from "@/lib/desktop-bridge";
 import { runLabel } from "@/lib/ai-models";
-import type { CatContext, CatConversation, CatThread } from "@/lib/ai-types";
+import { libraryQuestion, referencesOpenNote } from "@/lib/assistant-pages";
+import type { CatContext, CatConversation, CatThread, LibraryQuery } from "@/lib/ai-types";
 import { useCompanionStore } from "@/stores/companion";
 import { ActionCard } from "./cat-action";
+import { CatExamples } from "./cat-examples";
+import { RecordList } from "./cat-records";
 import styles from "./cat-chat.module.css";
 
 const path = "/api/ai/conversations";
-const suggestions = ["我现在最适合做什么？", "查一下知识库里的读书笔记", "我的储蓄池有多少钱？"];
+const threadDate = new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+const suggestions = ["查看我的知识库", "我现在最适合做什么？", "新建任务「整理读书清单」"];
+const localIdeas = ["查看我的知识库", "新建笔记「读书清单」", "我的未完成任务有几项？"];
 const ideas = ["我有半小时，怎么安排？", "有点提不起劲，怎么开始？", "帮我想一个今天的反思问题"];
 
 export function CatChat() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const noteId = pathname.match(/^\/notes\/(c[\w]{8,})$/)?.[1];
   const open = useCompanionStore(s => s.chatOpen);
   const setOpen = useCompanionStore(s => s.setChatOpen);
   const { query: settings, userId } = useAiSettings(open);
   const [active, setActive] = useState<string | null>(null);
   const [history, setHistory] = useState(false);
+  const [filter, setFilter] = useState("");
   const [draft, setDraft] = useState("");
+  const [desktopDraft, setDesktopDraft] = useState("");
   const [error, setError] = useState("");
   const preferenceKey = "lifeos-cat-context:" + userId;
   const [personal, setPersonal] = useState(() => {
     try { return localStorage.getItem(preferenceKey) !== "off"; }
     catch { return true; }
   });
-  const [preview, setPreview] = useState(false);
+  const [panel, setPanel] = useState<"today" | "examples" | null>(null);
+  const preview = panel === "today";
   function changeContext(enabled: boolean) {
     setPersonal(enabled);
-    setPreview(false);
+    setPanel(null);
     try { localStorage.setItem(preferenceKey, enabled ? "on" : "off"); }
     catch { /* Keep the choice for this session if device storage is unavailable. */ }
   }
-  const memory = useCatMemory(userId, open && personal && !!settings.data?.configured);
+  const memory = useCatMemory(userId, open && personal);
   const remembered = personal && memory.query.data?.enabled ? memory.query.data.entries : [];
   const selected = draft.trim() ? recall(remembered, draft) : [];
   const today = useQuery({
-    queryKey: ["cat", userId, "today"], enabled: open && !!userId && personal && !!settings.data?.configured,
+    queryKey: ["cat", userId, "today"], enabled: open && !!userId && personal && preview,
     queryFn: () => api<CatContext>("/api/ai/context"), staleTime: 0, refetchInterval: 60000,
   });
   const scroll = useRef<HTMLDivElement>(null);
@@ -56,20 +70,30 @@ export function CatChat() {
     queryKey: listKey, enabled: open && !!userId,
     queryFn: () => api<CatThread[]>(path), retry: 1,
   });
+  const matching = filter.trim().toLowerCase();
+  const threads = list.data?.filter(t => !matching || t.title.toLowerCase().includes(matching));
   const current = useQuery({
     queryKey: detailKey(active), enabled: open && !!userId && !!active,
     queryFn: () => api<CatConversation>(path + "?id=" + active), retry: false,
     refetchInterval: query => query.state.data?.turns.at(-1)?.action?.status === "running" ? 2500 : false,
   });
   const send = useMutation({
-    mutationFn: (question: string) => api<CatConversation>(path, { method: "POST", json: {
-      id: active ?? undefined, question, personal, revision: current.data?.revision ?? 0,
-    } }),
-    onSuccess(thread) {
+    mutationFn: async (request: string | LibraryQuery) => {
+      if (personal && noteId) await flushPendingNotes();
+      return api<CatConversation>(path, { method: "POST", json: {
+        id: active ?? undefined, personal, revision: current.data?.revision ?? 0,
+        ...(typeof request === "string"
+          ? { question: request, noteId: personal && referencesOpenNote.test(request) ? noteId : undefined }
+          : { library: request }),
+      } });
+    },
+    onSuccess(thread, question) {
       cache.setQueryData(detailKey(thread.id), thread);
       setActive(thread.id);
-      if (personal) void cache.invalidateQueries({ queryKey: memoryKey(userId) });
-      setDraft("");
+      if (typeof question === "string") {
+        if (personal) void cache.invalidateQueries({ queryKey: memoryKey(userId) });
+        setDraft(value => value.trim() === question ? "" : value);
+      }
       void cache.invalidateQueries({ queryKey: listKey });
     },
     onError(e) {
@@ -87,13 +111,21 @@ export function CatChat() {
     onError(e) { setError(e.message); },
   });
   const decision = useMutation({
-    mutationFn: ({ actionId, decision }: { actionId: string; decision: "confirm" | "cancel" }) =>
-      api<CatConversation>("/api/ai/actions", { method: "POST", json: {
+    mutationFn: async ({ actionId, decision }: { actionId: string; decision: "confirm" | "cancel" }) => {
+      if (noteId && decision === "confirm") await flushPendingNotes();
+      return api<CatConversation>("/api/ai/actions", { method: "POST", json: {
         id: active, actionId, decision, revision: current.data?.revision,
-      } }),
+      } });
+    },
     onSuccess(thread) {
       cache.setQueryData(detailKey(thread.id), thread);
-      if (thread.turns.at(-1)?.action?.status === "done") void cache.invalidateQueries();
+      const action = thread.turns.at(-1)?.action;
+      const applied = (action?.steps ?? (action ? [action] : [])).filter(step => step.status === "done");
+      if (applied.length) {
+        if (noteId && applied.some(step => step.tool === "delete_note" &&
+          (step.args.id === noteId || step.deletedNoteIds?.includes(noteId)))) router.replace("/notes/trash");
+        void cache.invalidateQueries({ predicate: query => query.queryKey[0] !== "cat" || query.queryKey[2] !== "thread" });
+      }
       else void cache.invalidateQueries({ queryKey: listKey });
     },
     onError(e) {
@@ -104,33 +136,66 @@ export function CatChat() {
   const busy = send.isPending || remove.isPending || decision.isPending;
   const status = current.data?.turns.at(-1)?.action?.status;
   const waiting = status === "pending" || status === "running";
-  const linked = settings.data?.configured;
+  const linked = !!settings.data?.configured;
   const full = (current.data?.turns.length ?? 0) >= 50;
-  const unavailable = busy || waiting || !linked || full || (!!active && !current.data);
+  const unavailable = busy || waiting || (!linked && !personal) || !userId || full || (!!active && !current.data);
+  const prompts = personal ? (noteId ? [linked ? "总结当前笔记" : "阅读当前笔记", "查看我的知识库", "给当前笔记追加「待补充」"]
+    : linked ? suggestions : localIdeas) : ideas;
 
   useEffect(() => {
-    if (!open || history || preview) return;
+    if (!userId) return;
+    return getDesktopBridge()?.onAssistantRequest?.(question => {
+      setHistory(false);
+      setPanel(null);
+      setOpen(true);
+      if (question) setDesktopDraft(question);
+    });
+  }, [setOpen, userId]);
+
+  // Preserve a draft already in the editor, a pending confirmation and the
+  // user's data-sharing choice. The desktop never submits a chat request.
+  useEffect(() => {
+    if (!open || !personal || unavailable || draft || !desktopDraft) return;
+    setDraft(desktopDraft);
+    setDesktopDraft("");
+    input.current?.focus();
+  }, [desktopDraft, draft, open, personal, unavailable]);
+
+  useEffect(() => {
+    if (!open || history || panel) return;
     const frame = requestAnimationFrame(() => {
-      if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
+      const container = scroll.current;
+      if (!container) return;
+      const last = container.lastElementChild;
+      container.scrollTop = last && last.clientHeight > container.clientHeight - 36
+        ? container.scrollTop + last.getBoundingClientRect().top - container.getBoundingClientRect().top - 12
+        : container.scrollHeight;
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, history, preview, active, current.data, memory.query.data?.revision, send.isPending, error]);
+  }, [open, history, panel, active, current.data, memory.query.data?.revision, send.isPending, error]);
 
   function choose(id: string | null) {
     setHistory(false);
-    setPreview(false);
+    setFilter("");
+    setPanel(null);
     setActive(id);
     setError("");
     if (!id || id !== active) setDraft("");
   }
-  function submit() {
-    if (unavailable || !draft.trim()) return;
+  function submit(question: string | LibraryQuery = draft.trim()) {
+    if (unavailable || !question || (!personal && typeof question !== "string")) return;
     setError("");
-    setPreview(false);
-    send.mutate(draft.trim());
+    setPanel(null);
+    send.mutate(question);
   }
 
-  return <Dialog.Root open={open} onOpenChange={v => { setOpen(v); setHistory(false); }}>
+  function fill(text: string) {
+    setDraft(text);
+    setPanel(null);
+    input.current?.focus();
+  }
+
+  return <Dialog.Root open={open} onOpenChange={v => { setOpen(v); setHistory(false); setPanel(null); }}>
     <Dialog.Portal>
       <Dialog.Overlay className={styles.overlay} />
       <Dialog.Content className={styles.window} data-history={history} aria-describedby={undefined}
@@ -139,6 +204,11 @@ export function CatChat() {
           <button className={styles.mobile} aria-label={history ? "返回聊天" : "历史对话"}
             onClick={() => setHistory(!history)}>{history ? <ChevronLeft /> : <History />}</button>
           <Dialog.Title className={styles.title}>{history ? "历史对话" : "猫猫问答"}</Dialog.Title>
+          {personal && !history && !waiting && !full && <button className={styles.guide} disabled={unavailable}
+            aria-expanded={panel === "examples"} aria-label={panel === "examples" ? "返回对话" : "功能示例"}
+            onClick={() => setPanel(panel === "examples" ? null : "examples")}>
+            {panel === "examples" ? <ChevronLeft /> : <LayoutGrid />}{panel === "examples" ? "返回" : "示例"}
+          </button>}
           <button className={styles.timer} aria-label="陪伴计时"
             onClick={() => useCompanionStore.getState().setSheetOpen(true)}><Timer />计时</button>
           <button className={styles.mobile} disabled={busy} aria-label="新建对话" onClick={() => choose(null)}><Plus /></button>
@@ -147,12 +217,18 @@ export function CatChat() {
         <aside className={styles.side}>
           <button className={styles.create} disabled={busy} onClick={() => choose(null)}><Plus />新建对话</button>
           <strong>历史对话</strong>
+          {!!list.data?.length && <label className={styles.threadSearch}>
+            <Search />
+            <input type="search" autoComplete="off" aria-label="搜索对话标题" placeholder="搜索对话标题"
+              value={filter} onChange={e => setFilter(e.target.value)} />
+          </label>}
           <div className={styles.list}>
             {list.isError ? <button onClick={() => void list.refetch()}>加载失败，重试</button>
-              : list.isPending ? "正在读取…" : !list.data.length ? "还没有对话" : list.data.map(item =>
+              : list.isPending ? "正在读取…" : !list.data.length ? "还没有对话" : !threads?.length ? "没有匹配的对话" : threads.map(item =>
                 <div key={item.id} className={styles.item} data-selected={item.id === active}>
                   <button title={item.title} disabled={busy} onClick={() => choose(item.id)}>
-                    <MessageCircle /><span>{item.title}</span>
+                    <MessageCircle />
+                    <span>{item.title}<time dateTime={item.updatedAt}>{threadDate.format(new Date(item.updatedAt))}</time></span>
                   </button>
                   <button disabled={busy} aria-label={"删除对话 " + item.title} onClick={() => {
                     if (window.confirm("删除「" + item.title + "」及其全部消息？已保存的长期记忆会保留。")) remove.mutate(item.id);
@@ -163,7 +239,7 @@ export function CatChat() {
           <Link href="/settings#settings-ai" onClick={() => setOpen(false)}><Settings2 />AI 模型设置</Link>
         </aside>
         <div className={styles.chat}>
-          {preview ? <div className={styles.preview}>
+          {panel === "examples" ? <CatExamples linked={linked} select={fill} /> : preview ? <div className={styles.preview}>
             <div className={styles.memoryPreview}>
               <Link href="/settings#settings-ai" onClick={() => setOpen(false)}>
                 <BookHeart />长期记忆{memory.query.data?.enabled === false ? "已暂停" : " · " + remembered.length + " 条"} · 管理
@@ -178,7 +254,7 @@ export function CatChat() {
               <strong>{today.data.energy}</strong>
               <p>{today.data.progress}</p>
               {today.data.tasks.map(task => <button key={task.id} disabled={unavailable} onClick={() => {
-                setDraft("「" + task.title + "」可以从哪一步开始？"); setPreview(false); input.current?.focus();
+                fill("任务「" + task.title + "」可以从哪一步开始？");
               }}>{task.title}<span>{task.detail}</span></button>)}
               {!!today.data.schedule.length && <h3>接下来的日程</h3>}
               {today.data.schedule.map((slot,i) => <p key={i}>{slot}</p>)}
@@ -187,10 +263,13 @@ export function CatChat() {
           </div> : <div className={styles.scroll} ref={scroll} role="log" aria-label="对话内容">
             {!active && !send.isPending && <div className={styles.welcome}>
               <Image src="/art-packs/desktop-pet/cat-awake.webp" width={84} height={62} alt="" unoptimized />
-              <h3>今天想聊点什么？</h3>
+              <h3>{personal ? "今天想让我帮你做什么？" : "今天想聊点什么？"}</h3>
               {settings.isPending ? <p>正在读取模型设置…</p>
                 : settings.isError ? <button onClick={() => void settings.refetch()}>读取失败，点击重试</button>
-                : linked ? (personal ? suggestions : ideas).map(q => <button key={q} onClick={() => { setDraft(q); input.current?.focus(); }}>{q}</button>)
+                : linked || personal ? prompts.map(q => <button key={q} disabled={unavailable} onClick={() => {
+                  if (q === "查看我的知识库" || q === "阅读当前笔记") submit(q);
+                  else { setDraft(q); input.current?.focus(); }
+                }}>{q}</button>)
                 : <p>在设置中连接 AI 模型，就可以开始聊天了。</p>}
             </div>}
             {active && !current.data && (current.isError
@@ -202,9 +281,10 @@ export function CatChat() {
                 <div>
                   <p>{turn.action && turn.action.status !== "pending" ? "操作记录" : turn.answer}</p>
                   {turn.aiRun && <span className={styles.sources} title={turn.aiRun.model}>{runLabel(turn.aiRun)}</span>}
-                  {turn.sources && <span className={styles.sources}>参考了 {turn.sources.join(" · ")}</span>}
+                  {!!turn.sources?.length && <span className={styles.sources}>参考了 {turn.sources.join(" · ")}</span>}
                 </div>
               </div>
+              {!turn.action && <RecordList turn={turn} linked={linked} ask={personal && !unavailable && i === current.data.turns.length - 1 ? submit : undefined} />}
               {turn.remembered?.map(id => {
                 const entry = remembered.find(e => e.id === id);
                 return entry && <div key={id} className={styles.memoryRow}>
@@ -216,28 +296,51 @@ export function CatChat() {
                 </div>;
               })}
               {turn.memoryFull && <Link href="/settings#settings-ai" onClick={() => setOpen(false)}>记忆已满，前往整理</Link>}
-              {turn.action && <ActionCard action={turn.action} busy={busy} decide={(actionId, choice) => {
-                setError("");
-                decision.mutate({ actionId, decision: choice });
-              }} />}
+              {turn.action && <ActionCard action={turn.action} busy={busy}
+                revise={full || !personal ? undefined : () => {
+                  if (!turn.action) return;
+                  setError("");
+                  decision.mutate({ actionId: turn.action.id, decision: "cancel" }, { onSuccess() {
+                    setDraft(turn.revisionPrompt ?? turn.question);
+                    requestAnimationFrame(() => input.current?.focus());
+                  } });
+                }}
+                decide={(actionId, choice) => {
+                  setError("");
+                  decision.mutate({ actionId, decision: choice });
+                }} />}
             </div>)}
             {send.isPending && <div className={styles.turn}>
-              <p className={styles.question}>{send.variables}</p><p role="status">猫猫正在想…</p>
+              <p className={styles.question}>{typeof send.variables === "string" ? send.variables : libraryQuestion(send.variables)}</p>
+              <p role="status">{typeof send.variables === "string" ? "猫猫正在想…" : "正在搜索知识库…"}</p>
             </div>}
           </div>}
-          {linked && !waiting && !full && <div className={styles.context}>
+          {desktopDraft && <div className={styles.desktopDraft} role="status">
+            <span title={desktopDraft}>桌宠草稿 · {desktopDraft}</span>
+            {waiting || full ? <button disabled={busy} onClick={() => choose(null)}>用新对话打开</button>
+              : !personal ? <span>请先开启「结合应用数据」</span>
+              : draft && <button disabled={unavailable} onClick={() => {
+                fill(desktopDraft);
+                setDesktopDraft("");
+              }}>替换当前草稿</button>}
+            <button aria-label="忽略桌宠草稿" onClick={() => setDesktopDraft("")}><X /></button>
+          </div>}
+          {!waiting && !full && <div className={styles.context}>
             <label><input type="checkbox" checked={personal} disabled={busy}
               onChange={e => changeContext(e.target.checked)} />结合应用数据</label>
-            {personal && <button aria-expanded={preview} disabled={busy} onClick={() => setPreview(!preview)}>
-              {preview ? "返回对话" : "查看今日概览"}<ChevronDown /></button>}
+            {personal && <div className={styles.shortcuts}>
+              <button disabled={unavailable} onClick={() => submit("查看我的知识库")}><Library />知识库</button>
+              <button aria-expanded={preview} disabled={busy} onClick={() => setPanel(preview ? null : "today")}>
+                {preview ? "返回对话" : "今日概览"}<ChevronDown /></button>
+            </div>}
           </div>}
           {error && <p role="alert">{error}</p>}
           {waiting ? null : full ? <button className={styles.connect} onClick={() => choose(null)}>已聊满 50 轮，开启新对话</button>
-            : !linked && !settings.isPending ? <Link className={styles.connect} href="/settings#settings-ai" onClick={() => setOpen(false)}>
+            : !linked && !personal && !settings.isPending ? <Link className={styles.connect} href="/settings#settings-ai" onClick={() => setOpen(false)}>
               <Settings2 />前往 AI 模型设置</Link>
             : <form onSubmit={e => { e.preventDefault(); submit(); }}>
               <textarea ref={input} rows={2} value={draft} maxLength={2000} disabled={unavailable}
-                aria-label="问猫猫" placeholder={personal && memory.query.data?.enabled && !active ? "试试说「记住，我喜欢上午写作」" : "问问猫猫…"} onChange={e => setDraft(e.target.value)}
+                aria-label="问猫猫" placeholder={!personal ? "问问猫猫…" : noteId ? (linked ? "总结当前笔记，或给当前笔记追加…" : "阅读当前笔记，或给当前笔记追加…") : "查笔记、建任务、安排日程…"} onChange={e => setDraft(e.target.value)}
                 onKeyDown={e => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229 &&
                     window.matchMedia("(pointer:fine)").matches) {
@@ -247,10 +350,9 @@ export function CatChat() {
               <button type="submit" aria-label="发送" disabled={unavailable || !draft.trim()}><ArrowUp /></button>
             </form>}
           <small>{status === "running" ? "正在执行，请勿重复提交。" : waiting ? "仅在确认后执行，关闭对话会保留待确认的操作。"
-            : !linked ? "对话保存在当前账号。"
-            : personal ? memory.query.data?.enabled === false ? "记忆已暂停。发送今日概览、近期对话和按需查询的记录。"
-              : "记住习惯和偏好。向模型发送相关记忆、今日概览、近期对话和按需查询的记录。"
-            : "普通聊天只发送本次问题和最近 8 轮普通对话。"}</small>
+            : !personal ? "普通聊天只发送本次问题和最近 8 轮普通对话。查知识库或管理记录请开启「结合应用数据」。"
+            : !linked ? <>本地可查笔记、建任务。<Link href="/settings#settings-ai" onClick={() => setOpen(false)}>连接模型</Link>后可分析和规划。</>
+            : "修改前会请你确认。模型按需接收概览、近期对话、相关记录" + (memory.query.data?.enabled ? "和记忆。" : "。")}</small>
         </div>
       </Dialog.Content>
     </Dialog.Portal>
