@@ -3,7 +3,7 @@ import type { CatAction, CatRecord, CatTurn } from "@/lib/ai-types";
 import { assistantPage, referencesOpenNote } from "@/lib/assistant-pages";
 import { prisma } from "@/lib/prisma";
 import { bundle, MAX_STEPS } from "./actions";
-import { namedNoteLookup, noteFilter, noteRecord, noteTarget, PAGE_SIZE, readKnowledge, searchKnowledge } from "./knowledge";
+import { namedNoteChange, namedNoteLookup, noteFilter, noteRecord, noteTarget, PAGE_SIZE, readKnowledge, searchKnowledge } from "./knowledge";
 import { accessFor, blockedRead, commandText, undatedTaskRequest, type Module } from "./scope";
 import { proposal, readOnly, tools } from "./tools";
 import { directList } from "./lists";
@@ -200,7 +200,8 @@ async function noteOperation(userId: string, question: string, access: Access, f
   const append = afterCommand(text, /(?:追加|补充|附加|末尾加上?|加上)(?:一(?:行|句|段|条))?(?:内容|正文|文字)?\s*[:：]?\s*/);
   const rename = afterCommand(text, /(?:重命名为?|改名为?|标题改[为成])\s*[:：]?\s*/);
   const command = commandText(text);
-  if (/然后|同时|并且|分别|全部|所有|并把|总结|根据|分析|生成|整理|再把/.test(command)) return;
+  if (/然后|同时|并且|分别|全部|所有|并把|总结|分析|生成|整理|再把/.test(command)) return;
+  if (/根据/.test(command) && !(focus && namedNoteChange(question))) return;
   const name = append ? "append_note" : rename || /置顶|归档/.test(command) ? "update_note" :
     /还原|恢复/.test(command) ? "restore_note" : /彻底删除|永久删除/.test(command) ? "permanently_delete_note" :
     /删除|删掉|移入垃圾桶|移入回收站/.test(command) ? "delete_note" : "";
@@ -224,6 +225,10 @@ async function noteOperation(userId: string, question: string, access: Access, f
   }
   const note = await readKnowledge(userId, id, trash);
   if (!note) return turn(question, "该页面不存在或状态已变化，请重新搜索。", { destination: "notes" });
+  const named = namedNoteChange(question);
+  if (named && note.title.toLowerCase() !== named.title.toLowerCase()) {
+    return turn(question, "页面标题已变化，请重新核对要操作的标题。", { destination: trash ? "trash" : "notes" });
+  }
   const patch = append ? { text: unquote(append) } : rename ? { title: unquote(rename) } :
     /置顶/.test(command) ? { pinned: !/取消|不再/.test(command) } : /归档/.test(command) ? { archived: !/取消|不再/.test(command) } : {};
   const action = proposal(tool, { id, ...patch }, new Map([[id, note.title]]));

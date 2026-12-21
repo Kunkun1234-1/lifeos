@@ -364,6 +364,21 @@ try {
   assert.equal((await device.request("actions", approved)).status, 200);
   assert.equal((await device.request("actions", approved)).status, 409);
   assert.equal(await db.task.count({ where: { userId: device.id, title: "桌宠演练任务" } }), 1);
+  const names = await account();
+  await db.note.createMany({ data: ["山茶", "山茶", "山茶附页"].map(title => ({ userId: names.id, title, body: "测试" })) });
+  const namedRequest = { revision: 0, personal: true, device: localConfig,
+    question: "根据知识库搜索结果，删除标题完全等于「山茶」的笔记，保留其他页面。" };
+  const namedThread = await (await names.request("conversations", namedRequest)).json();
+  const clarify = namedThread.turns[0];
+  assert.equal(clarify.action, undefined);
+  assert.equal(clarify.chooseTarget, namedRequest.question);
+  assert.deepEqual(clarify.records.map(r => r.title), ["山茶", "山茶"]);
+  const chosen = await (await names.request("conversations", { ...namedRequest, id: namedThread.id,
+    revision: namedThread.revision, question: "第2篇" })).json();
+  assert.equal(chosen.turns[1].action.tool, "delete_note");
+  assert.equal(chosen.turns[1].action.args.id, clarify.records[1].id);
+  assert.ok((await names.request("actions", decision(chosen, "cancel"))).ok);
+  assert.equal(await db.note.count({ where: { userId: names.id, deletedAt: null } }), 3);
   assert.equal(chatCalls().length, before);
   console.log("Desktop provider passed: scoped note, no key or fallback, stale response, confirmation, replay");
   console.log("Cat API smoke passed: knowledge, privacy, proposals, concurrency, receipts, stale edits, cancellation");

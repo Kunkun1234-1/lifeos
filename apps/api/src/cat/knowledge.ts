@@ -160,9 +160,27 @@ export function noteTarget(question: string): Filter {
     .replace(/(?:中|里|的|上|，|,|。|\s)+$/, "");
   const filter = noteFilter(subject);
   if (subject.includes("「…」")) filter.q = quoted(question)[0]?.slice(0, 200);
+  // In “根据搜索结果，删除标题完全等于「X」的笔记” the command
+  // comes after a preamble. Only a quoted source in that clause qualifies.
+  if (!filter.q) {
+    const source = afterCommand(question, /(?:删除|删掉|恢复|还原)(?:其中的?|这篇|该)?(?:笔记|文档|页面)?(?:标题(?:完全)?(?:等于|为|是)|名为)?\s*/);
+    if (maskQuoted(source, "「…」").startsWith("「…」")) filter.q = quoted(source)[0]?.slice(0, 200);
+  }
   if (trash) filter.trash = true;
   if (archived) filter.archived = true;
   return filter;
+}
+
+// A destructive selection by literal title must never fall back to the
+// closest full-text result, even if the model has seen a valid record ID.
+export function namedNoteChange(question: string) {
+  const command = commandText(question);
+  if (!/删除|删掉|恢复|还原|移入回收站|移入垃圾桶/.test(command) ||
+      /正文|内容包含|提到|关键[词字]|批量|分别/.test(command)) return;
+  const names = quoted(question);
+  if (names.length !== 1 || names[0].length > 200) return;
+  const filter = noteTarget(question);
+  if (filter.q === names[0]) return { title: names[0], trash: !!filter.trash };
 }
 
 // Resolve the destination separately from the page to move. A title may

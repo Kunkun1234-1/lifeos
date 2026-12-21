@@ -18,6 +18,7 @@ export function expectedRead(key: Module, text: string) {
   text = commandText(text);
   if (key === "notes") {
     if (/回收站|垃圾桶|已删除|还原笔记|恢复笔记/.test(text)) return "list_note_trash";
+    if (/删除|删掉/.test(text) && /标题|搜索结果/.test(text) && !/正文|全文|原文/.test(text)) return "search_notes";
     if (/反向链接|引用这篇/.test(text)) return "get_note_links";
     if (/目录|层级|文件夹结构|知识库结构|文件夹(?:下|里|内|中)|子页面/.test(text) &&
         !/正文|全文|原文|这篇|当前笔记|当前页|翻译|改写|润色/.test(text)) return "get_notes_tree";
@@ -53,8 +54,12 @@ export function initialRead(key: Module, text: string): { name: string; args: Ar
     return { name: "list_" + key, args: status ? { status } : {} };
   }
   if (key === "tasks" && !/项目|里程碑/.test(text)) {
-    const status = /已完成/.test(text) ? "DONE" : /待验收/.test(text) ? "REVIEW" :
-      /已取消/.test(text) ? "CANCELED" : /进行中/.test(text) ? "IN_PROGRESS" : /待办/.test(text) ? "TODO" : undefined;
+    // “在未完成任务中找到 X 并标记为已完成” describes a destination,
+    // not a filter on the source. Quoted titles are not filters either.
+    const source = commandText(text).split(/标记为?|标为|设为|改为|改成|设置为|调整为|移动到|移到/)[0];
+    const status = /未完成|待完成|没完成/.test(source) ? undefined : /已完成/.test(source) ? "DONE" :
+      /待验收/.test(source) ? "REVIEW" : /已取消/.test(source) ? "CANCELED" :
+      /进行中/.test(source) ? "IN_PROGRESS" : /待办/.test(source) ? "TODO" : undefined;
     return { name: "list_tasks", args: status ? { status } : {} };
   }
   if (key === "principles") return { name: "list_principles", args: /归档/.test(text) ? { archived: true } : {} };
@@ -291,6 +296,11 @@ export class Evidence {
   remember(record: CatRecord) {
     this.targets.set(record.id, record.title);
     this.records.set(record.id, record);
+  }
+
+  matchingNotes({ title, trash }: { title: string; trash: boolean }) {
+    return [...this.records.values()].filter(r => r.module === "notes" && !!r.trash === trash &&
+      r.title.toLowerCase() === title.toLowerCase());
   }
 
   private save(tool: ToolDefinition, args: Args, result: unknown, partial: boolean, count?: number) {

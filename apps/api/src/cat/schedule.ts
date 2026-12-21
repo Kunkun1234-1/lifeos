@@ -21,8 +21,20 @@ export function normalizeSchedule(tool: string, raw: Args) {
   if (tool === "update_routine" && raw.schedule === undefined && raw.notes === undefined) return raw;
   const notes = typeof raw.notes === "string" ? raw.notes : "";
   const slot = calendarSlot.parse(raw.schedule ?? decodeNotes(notes).meta);
-  if (slot.kind === "recurring" && !Array.isArray(raw.daysOfWeek)) throw new Error("重复日程请提供 daysOfWeek，0 是周日");
   const args = { ...raw };
+  if (slot.kind === "recurring") {
+    // Accept both common model spellings, but never silently choose between
+    // two conflicting schedules or let a missing value default to every day.
+    const nested = (raw.schedule as Args | null | undefined)?.daysOfWeek;
+    const days = z.array(z.number().int().min(0).max(6)).min(1).max(7);
+    const normalize = (value: unknown) => [...new Set(days.parse(value))].sort();
+    if (nested === undefined && raw.daysOfWeek === undefined) throw new Error("重复日程请提供 daysOfWeek，0 是周日");
+    const selected = normalize(nested === undefined ? raw.daysOfWeek : nested);
+    if (nested !== undefined && raw.daysOfWeek !== undefined && selected.join() !== normalize(raw.daysOfWeek).join()) {
+      throw new Error("两组重复日期不一致，请核对星期。");
+    }
+    args.daysOfWeek = selected;
+  }
   delete args.schedule;
   args.notes = encodeNotes({ ...slot, __lifeosSchedule: true, purpose: "calendar" });
   if (slot.kind === "single") args.daysOfWeek = [dayOfWeek(slot.date!)];

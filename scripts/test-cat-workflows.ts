@@ -209,6 +209,9 @@ assert.deepEqual(noteFilter("帮我把笔记里关于AI的内容总结一下"), 
 assert.equal(expectedRead("notes", "总结笔记「垃圾桶」"), "get_note");
 assert.equal(expectedRead("notes", "搜索笔记「正文」"), "search_notes");
 assert.deepEqual(noteTarget("更新笔记正文"), {});
+const byName = "根据知识库搜索结果，删除标题完全等于「星桥导读」的笔记，保留其他页面。";
+assert.deepEqual(noteTarget(byName), { q: "星桥导读" });
+assert.equal(expectedRead("notes", byName), "search_notes");
 assert.deepEqual(noteTarget("移动笔记「来源」到文件夹「目标」"), { q: "来源" });
 assert.deepEqual(noteTarget("给知识库里的晨间计划笔记追加「测试」"), { q: "晨间计划" });
 assert.deepEqual(noteTarget("给笔记「归档」追加「内容」"), { q: "归档" });
@@ -305,6 +308,15 @@ const normalized = normalizeSchedule(event.tool, event.args);
 assert.equal(decodeNotes(String(normalized.notes)).meta?.date, "2027-01-01");
 assert.equal(decodeNotes(String(normalized.notes)).meta?.purpose, "calendar");
 assert.deepEqual(normalized.daysOfWeek, [5]);
+const recurring = { kind: "recurring", startTime: "08:00", endTime: "08:30", daysOfWeek: [1, 3] };
+const routine = normalizeSchedule("create_routine", { title: "晨读会", schedule: recurring });
+assert.deepEqual(routine.daysOfWeek, [1, 3]);
+assert.equal(decodeNotes(String(routine.notes)).meta?.kind, "recurring");
+assert.deepEqual(normalizeSchedule("update_routine", { schedule: recurring, daysOfWeek: [3, 1] }).daysOfWeek, [1, 3]);
+assert.throws(() => normalizeSchedule("create_routine", { schedule: recurring, daysOfWeek: [3] }), /不一致/);
+for (const daysOfWeek of [undefined, [], [7], ["3"], [-1]]) {
+  assert.throws(() => normalizeSchedule("create_routine", { schedule: { ...recurring, daysOfWeek } }));
+}
 assert.equal(timedCreation("明天9点到8点安排日程「会议」", "2026-12-01"), undefined);
 assert.equal(timedCreation("明天9点安排日程「会议」", "2026-12-01"), undefined);
 assert.equal(timedCreation("明天上午10点到11点帮我安排会议", "2026-12-01")?.args.title, "会议");
@@ -322,6 +334,14 @@ assert.deepEqual(moveDestination("将笔记「计划」移到知识库根目录"
 assert.equal(moveDestination("给笔记「移到周六」追加一句「移到周日」"), undefined);
 const tree = new Evidence(moving);
 const movedPageId = "c" + "a".repeat(24), folderId = "c" + "b".repeat(24);
+const titled = new Evidence(byName);
+titled.remember({ module: "notes", id: movedPageId, title: "星桥导读" });
+titled.remember({ module: "notes", id: folderId, title: "星桥导读附页" });
+const removeNamed = (id: string) => planActions([{ tool: "delete_note", args: { id } }], [tool("delete_note")], titled, byName);
+assert.equal(removeNamed(movedPageId).args.id, movedPageId);
+assert.throws(() => removeNamed(folderId), /唯一匹配/);
+titled.remember({ module: "notes", id: folderId, title: "星桥导读" });
+assert.throws(() => removeNamed(movedPageId), /唯一匹配/);
 tree.remember({ module: "notes", id: movedPageId, title: "把会议移到周六" });
 tree.remember({ module: "notes", id: folderId, title: "周末", folder: true });
 const move = (parentId: string | null, q = moving) => planActions([

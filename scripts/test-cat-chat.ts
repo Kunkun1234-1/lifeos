@@ -162,6 +162,9 @@ assert.match(tree, /读三篇/);
 assert.match(tree, /"milestoneId":"m"/);
 assert.doesNotMatch(tree, /private/);
 assert.deepEqual(initialRead("tasks", "列出进行中的任务"), { name: "list_tasks", args: { status: "IN_PROGRESS" } });
+assert.deepEqual(initialRead("tasks", "请在未完成任务中找到「星桥初稿」，将它标记为已完成。"), { name: "list_tasks", args: {} });
+assert.deepEqual(initialRead("tasks", "请把任务「已完成」设为高优先级"), { name: "list_tasks", args: {} });
+assert.deepEqual(initialRead("tasks", "筛选已完成的任务"), { name: "list_tasks", args: { status: "DONE" } });
 assert.equal(initialRead("assets", "查看上周消费流水"), null);
 assert.equal(initialRead("notes", "查看某篇笔记的正文"), null);
 const samples = {

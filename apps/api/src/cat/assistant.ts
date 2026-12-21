@@ -7,7 +7,7 @@ import { catClock, catContext } from "./context";
 import { factReply, monthlyAmount } from "./facts";
 import { accessFor, checkAnswer, domain, queryTopic, readableAnswer } from "./scope";
 import { Evidence, expectedRead } from "./reads";
-import { moveDestination, noteFilter } from "./knowledge";
+import { moveDestination, namedNoteChange, noteFilter } from "./knowledge";
 import { completeTitle, continuation, directReply, navigation, reference, referenceModule } from "./direct";
 import { planActions, prefetch, requireKnownTargets, step, toolCatalog } from "./planning";
 import { label, readOnly, schemaFor, tools } from "./tools";
@@ -138,6 +138,17 @@ export async function reply(userId: string, connection: Connection | null, turns
   catch {
     return result(ref.focus ? "没有读到所选记录，请核对它是否仍然存在。" : "读取应用记录失败，请打开对应页面核对，或稍后重试。");
   }
+  if (!ref.focus && writes.some(t => ["delete_note", "permanently_delete_note", "restore_note"].includes(t.name))) {
+    const named = namedNoteChange(intent);
+    if (named) {
+      const matches = evidence.matchingNotes(named);
+      if (matches.length !== 1) return {
+        ...result(matches.length ? "有多篇同名页面，请告诉我要操作第几项。" : "没有找到完全同名的页面，请核对标题。"),
+        records: matches, chooseTarget: matches.length ? intent : undefined,
+        localFact: true, destination: named.trash ? "trash" : "notes",
+      };
+    }
+  }
   if (writes.some(t => t.name === "move_note")) {
     const dest = moveDestination(topic);
     if (dest && !dest.root) {
@@ -186,6 +197,7 @@ export async function reply(userId: string, connection: Connection | null, turns
       待补充的操作: resumed?.request, 用户问题: question }) },
   ];
   let corrections = 0;
+  const attempts = new Map<string, number>();
   for (let i = 0; i < 8 && Date.now() < deadline; i++) {
     let text: string;
     try {
@@ -225,6 +237,12 @@ export async function reply(userId: string, connection: Connection | null, turns
       continue;
     }
     const batch = "actions" in parsed.data ? parsed.data.actions : null;
+    // Repeating an invalid step without acquiring any new evidence cannot
+    // make it valid. Keep the longer budget for genuinely different reads.
+    const signature = JSON.stringify([evidence.lookups.length, parsed.data]);
+    const count = (attempts.get(signature) ?? 0) + 1;
+    if (count > 2) break;
+    attempts.set(signature, count);
     const { tool, args: supplied } = "tool" in parsed.data ? parsed.data : parsed.data.actions[0];
     const definition = [...reads, ...writes].find(t => t.name === tool);
     if (!definition) {

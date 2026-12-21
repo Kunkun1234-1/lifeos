@@ -7,7 +7,7 @@ import { Evidence, expectedRead, initialRead } from "./reads";
 import { accessFor, commandText, domain, undatedTaskRequest, type Module } from "./scope";
 import { label, proposal, readOnly, tools } from "./tools";
 import { checkRefund, transactionDraft, walletDraft } from "./wallet-draft";
-import { moveDestination, noteTarget } from "./knowledge";
+import { moveDestination, namedNoteChange, noteTarget } from "./knowledge";
 import { quoted } from "./phrases";
 import { FREEZE_COST_GOLD } from "@/lib/inventory";
 import { normalizeEventMetric, type EventMetric } from "@/lib/events";
@@ -85,6 +85,15 @@ export function planActions(operations: z.infer<typeof operation>[], writes: Too
     const invalid = Object.keys(args).filter(k => !Object.hasOwn(shape, k));
     if (invalid.length) throw new Error("未识别的参数：" + invalid.join("、") + "，请查参数格式。");
     requireKnownTargets(definition, args, evidence);
+    if (["delete_note", "permanently_delete_note", "restore_note"].includes(tool)) {
+      const named = namedNoteChange(question);
+      if (named) {
+        const matches = evidence.matchingNotes(named);
+        if (matches.length !== 1 || matches[0].id !== args.id) {
+          throw new Error("只能操作唯一匹配所指标题的页面。没有同名结果或重名时请用户核对。");
+        }
+      }
+    }
     if (tool === "move_note") {
       if (args.id === args.parentId) throw new Error("不能把笔记移动到自身，请分别查询原页面与目标。");
       const pages = [...evidence.records.values()].filter(r => r.module === "notes" && !r.trash);
