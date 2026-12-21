@@ -3,7 +3,7 @@ import type { CatAction, CatRecord, CatTurn } from "@/lib/ai-types";
 import { assistantPage, referencesOpenNote } from "@/lib/assistant-pages";
 import { prisma } from "@/lib/prisma";
 import { bundle, MAX_STEPS } from "./actions";
-import { noteFilter, noteRecord, noteTarget, PAGE_SIZE, readKnowledge, searchKnowledge } from "./knowledge";
+import { namedNoteLookup, noteFilter, noteRecord, noteTarget, PAGE_SIZE, readKnowledge, searchKnowledge } from "./knowledge";
 import { accessFor, blockedRead, commandText, undatedTaskRequest, type Module } from "./scope";
 import { proposal, readOnly, tools } from "./tools";
 import { directList } from "./lists";
@@ -50,6 +50,7 @@ function recordIndex(text: string, length: number) {
 export function reference(question: string, turns: readonly CatTurn[], noteId?: string) {
   const text = commandText(question);
   if (blockedRead(text)) return {};
+  if (namedNoteLookup(question)) return {};
   // When revising a cancelled proposal, preserve the list the ordinal referred to.
   let i = turns.length - 1;
   while (i > 0 && turns[i].personal && turns[i].action?.status === "cancelled" &&

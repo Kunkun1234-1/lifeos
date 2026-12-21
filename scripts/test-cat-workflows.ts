@@ -93,6 +93,26 @@ for (const q of ["查一下知识库里的读书笔记", "总结读书笔记", "
   assert.deepEqual(noteFilter(q), { q: "读书" }, q);
 }
 assert.deepEqual(noteFilter("查找 #读书 的笔记"), { tag: "读书" });
+for (const q of [
+  "我有关于星桥的笔记吗？", "我之前有关于星桥的笔记吗", "我有没有写过星桥相关的笔记？",
+  "知识库中有没有提到过星桥", "我的知识库里能找到星桥吗？", "哪些笔记提到星桥",
+  "查查我的笔记里面有没有星桥", "帮我从知识库中找到星桥相关资料", "星桥在我知识库里吗？",
+  "帮我从我的笔记里找出与星桥有关的内容", "列出知识库里所有提到星桥的笔记",
+  "找出包含星桥的所有笔记", "找一下关于星桥的相关笔记", "找到星桥这篇笔记",
+  "我的知识库里有关于星桥的吗？", "我写过星桥的笔记没有？", "知识库里能不能搜到星桥",
+  "帮我找一找知识库里关于星桥的笔记", "我的知识库有没有提及星桥？", "之前写过的星桥笔记",
+]) assert.deepEqual(noteFilter(q), { q: "星桥" }, q);
+assert.deepEqual(noteFilter("搜索「有关于星桥的记录」"), { q: "有关于星桥的记录" });
+assert.deepEqual(noteFilter("搜索笔记「记录」"), { q: "记录" });
+assert.deepEqual(noteFilter("找一下这篇笔记"), {});
+assert.deepEqual(noteFilter("我之前有关于青竹5826的笔记吗"), { q: "青竹5826" });
+assert.deepEqual([...accessFor("我有关于钱包余额的笔记吗？").permitted], ["notes"]);
+assert.deepEqual([...accessFor("哪些笔记提到健康目标？").permitted], ["notes"]);
+assert.deepEqual(allowed("在项目「阅读计划」中新建里程碑「初稿」"), ["create_milestone"]);
+assert.equal(reference("打开「星桥」这篇笔记", [], "open-page").focus, undefined);
+assert.equal(reference("帮我找到星桥这篇笔记", [], "open-page").focus, undefined);
+assert.equal(reference("帮我找到这篇笔记", [], "open-page").focus?.id, "open-page");
+assert.equal(reference("阅读当前这篇笔记", [], "open-page").focus?.id, "open-page");
 assert.deepEqual(noteFilter("查找标签「Reading」的笔记"), { tag: "Reading" });
 assert.deepEqual(noteFilter("查看知识库根目录"), { parentId: null });
 assert.deepEqual(noteFilter("查看知识库垃圾桶"), { trash: true });

@@ -148,7 +148,7 @@ export function accessFor(question: string, topic = question, referenced?: Modul
   if (/我的习惯和偏好|记住|记得|长期记忆|我习惯|我喜欢/.test(text) && !/习惯打卡/.test(text)) selected.delete("habits");
   if (/树脂余额|金币余额/.test(text)) selected.delete("assets");
   // A search term or a page title is not permission to look up a second domain.
-  const noteQuery = /(?:知识库|笔记|文档)(?:里|中)|(?:搜索|查找|查一下|查查|搜一下|找一下|检索).{0,25}(?:笔记|知识库|文档)|(?:知识库|笔记).{0,6}(?:搜索|搜一下|找一下|查找)|(?:search|find).{0,14}(?:notes|knowledge base)/i;
+  const noteQuery = /(?:知识库|笔记|文档)(?:里|中)|(?:有关于|关于|写过|有没有|搜索|查找|找到|找出|阅读|打开|查一下|查查|搜一下|找一下|检索).{0,25}(?:笔记|知识库|文档)|(?:哪些|哪篇)(?:笔记|文档)(?:提到|包含|涉及)|(?:知识库|笔记).{0,6}(?:搜索|搜一下|找一下|查找)|(?:search|find).{0,14}(?:notes|knowledge base)/i;
   const crossModule = /结合|对照|以及|同时|并且|然后|转成|转为|生成|提取|根据|参考|规划|拆解|(?:创建|新建|添加|加到|加入|保存到|写入|安排).{0,5}(?:任务|项目|目标|日程|待办)|(?:项目|目标|任务).{0,6}(?:关联|存到|保存到|添加到|写入)/;
   if (noteQuery.test(text) && !crossModule.test(text)) {
     selected.clear();
@@ -160,7 +160,7 @@ export function accessFor(question: string, topic = question, referenced?: Modul
   const requested = topic === question && writeIntent(operations) && !blocked;
   // Reading a note to generate a task (or vice versa) only authorizes a
   // proposal in the destination. A prior result supplies an object, never a verb.
-  const destination = text.match(/(?:转成|转为|汇总为|保存到|存到|写入|添加到|加到|加入|放入|放到|记到|记录到|提取为|生成|创建|新建|添加|新增|拆[分解]?成)(?:我的?)?(?:一|几|多|[0-9两三四五六])?[个篇条项份]?(?:新的?)?(任务|待办|笔记|知识库|日程|项目|目标|习惯)/);
+  const destination = text.match(/(?:转成|转为|汇总为|保存到|存到|写入|添加到|加到|加入|放入|放到|记到|记录到|提取为|生成|创建|新建|添加|新增|拆[分解]?成)(?:我的?)?(?:一|几|多|[0-9两三四五六])?[个篇条项份]?(?:新的?)?(任务|待办|笔记|知识库|日程|项目|目标|习惯|里程碑)/);
   const target = destination && (Object.keys(modules) as Module[]).find(key => modules[key].test(destination[1]));
   const multiple = /(?:创建|添加|新建|新增).*(?:以及|和|与|并|再|、)|(?:并|然后|接着|再)(?:帮我|给我)?(?:创建|添加|新建|新增|完成|打卡|修改|删除|保存)/.test(text);
   const permitted = new Set(selected);

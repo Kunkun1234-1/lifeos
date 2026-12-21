@@ -127,6 +127,16 @@ try {
   assert.equal(found.turns[0].records[0].id, note.id);
   const read = await ask("阅读第一篇", found);
   assert.ok(read.turns.at(-1).answer.includes("间隔复习"));
+  for (const question of ["我有关于间隔复习的笔记吗？", "哪些笔记提到间隔复习", "间隔复习在我的知识库里吗？"]) {
+    const hit = (await ask(question)).turns[0];
+    assert.equal(hit.search.total, 1, question);
+    assert.equal(hit.records[0].id, note.id);
+  }
+  const elsewhere = await db.note.findFirstOrThrow({ where: { userId, title: "学习 1" } });
+  const named = (await ask("打开「读书清单」这篇笔记", undefined, { noteId: elsewhere.id })).turns[0];
+  assert.equal(named.records[0].id, note.id);
+  assert.ok(named.answer.includes("间隔复习"));
+  assert.ok(!named.answer.includes("其他用户的正文"));
   const search = async (scope, q = "") => {
     const thread = await send("conversations", { revision: 0, personal: true, library: { scope, q } });
     assert.equal(thread.turns[0].action, undefined);
