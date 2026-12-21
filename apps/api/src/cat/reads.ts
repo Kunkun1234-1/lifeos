@@ -7,7 +7,7 @@ import { BODY_SIZE, noteFilter, noteTarget, searchKnowledge } from "./knowledge"
 import { decodeNotes } from "@/lib/routine-schedule";
 import type { ToolDefinition } from "../mcp/tools";
 import { accessFor, commandText, type Module, domain } from "./scope";
-import { label, readOnly, run, summarize, tools } from "./tools";
+import { label, MAX_PREVIEW_ITEMS, readOnly, run, summarize, tools } from "./tools";
 
 type Args = Record<string, unknown>;
 const isObject = (v: unknown): v is Args => !!v && typeof v === "object" && !Array.isArray(v);
@@ -19,6 +19,8 @@ export function expectedRead(key: Module, text: string) {
   if (key === "notes") {
     if (/回收站|垃圾桶|已删除|还原笔记|恢复笔记/.test(text)) return "list_note_trash";
     if (/反向链接|引用这篇/.test(text)) return "get_note_links";
+    if (/目录|层级|文件夹结构|知识库结构|文件夹(?:下|里|内|中)|子页面/.test(text) &&
+        !/正文|全文|原文|这篇|当前笔记|当前页|翻译|改写|润色/.test(text)) return "get_notes_tree";
     if (/正文|全文|打开第|总结|概括|这篇.*内容|阅读.*(?:笔记|文档)|读取这篇|当前页|提炼|提取|整理出|根据.*笔记|写了什么|转为|转成|拆[分解]?成|改写|润色|提到的|笔记里.*什么|翻译|摘要|读完|讲了什么|讲的什么|有哪些方法|summari[sz]e/i.test(text)) return "get_note";
     if (/目录|层级/.test(text)) return "get_notes_tree";
     return "search_notes";
@@ -39,6 +41,12 @@ export function initialRead(key: Module, text: string): { name: string; args: Ar
   const choices = tools.filter(t => readOnly(t) && domain(t) === key && (!expected || t.name === expected));
   const direct = choices.filter(t => !t.pathKeys?.length && !t.queryKeys?.length && !t.query && t.schema.safeParse({}).success);
   if (direct.length === 1) return { name: direct[0].name, args: {} };
+  if (key === "energy" && expected === "energy_get_report" &&
+      !/上周|上月|昨天|前天|去年|过去|最近|\d/.test(text)) {
+    const kind = /本周|这周|周报/.test(text) ? "weekly" : /本月|这个月|月报/.test(text) ? "monthly" :
+      /今天|今日|日报/.test(text) ? "daily" : undefined;
+    if (kind) return { name: expected, args: { kind } };
+  }
   if (key === "projects" || key === "goals") {
     const status = /归档/.test(text) ? "archived" : /已完成/.test(text) ? "done" :
       /进行中|活跃/.test(text) ? "active" : /暂停/.test(text) ? "paused" : undefined;
@@ -82,7 +90,12 @@ export function initialRead(key: Module, text: string): { name: string; args: Ar
       return target.trash ? { name: "list_note_trash", args: {} } : { name: "search_notes", args: target };
     }
     const filter = noteFilter(text);
-    if (expected === "get_notes_tree") return { name: expected, args: { flat: true, ...filter } };
+    if (expected === "get_notes_tree") {
+      // A title search cannot match the children of a named folder. Resolve
+      // that branch in the scoped tree before sending any nodes to the model.
+      const q = folderName(text) ? undefined : quoted(text)[0] || (/搜索|查找|关于|包含|筛选/.test(text) ? filter.q : undefined);
+      return { name: expected, args: { flat: true, ...(filter.archived && { archived: true }), ...(q && { q }) } };
+    }
     if (filter.q || filter.tag || expected === "search_notes") return { name: "search_notes", args: filter };
   }
   if (key === "review" && expectedRead(key, text) === "list_reviews" && !/上周|上月|去年|今年|几篇|多少/.test(text)) {
@@ -93,8 +106,55 @@ export function initialRead(key: Module, text: string): { name: string; args: Ar
   return null;
 }
 
+function folderName(topic: string) {
+  const titles = quoted(topic);
+  if (titles.length === 1 && /文件夹|子页面|目录下|的层级|的目录结构/.test(commandText(topic)) &&
+      !/搜索|查找|筛选|关键词|关键字/.test(commandText(topic))) return titles[0];
+}
+
+export function directoryBranch(nodes: Args[], root: { id?: string; title?: string }) {
+  const children = new Map<string, Args[]>();
+  for (const node of nodes) {
+    if (typeof node.parentId !== "string") continue;
+    const group = children.get(node.parentId) ?? [];
+    group.push(node);
+    children.set(node.parentId, group);
+  }
+  const pending = nodes.filter(n => root.id ? n.id === root.id : typeof n.title === "string" &&
+    n.title.toLowerCase() === root.title?.toLowerCase());
+  const seen = new Set<string>();
+  const result: Args[] = [];
+  for (const node of pending) {
+    if (typeof node.id !== "string" || seen.has(node.id)) continue;
+    seen.add(node.id);
+    result.push(node);
+    pending.push(...(children.get(node.id) ?? []));
+  }
+  return result;
+}
+
+function isBranch(value: unknown): value is { project: Args; milestones: unknown[]; tasks: unknown[] } {
+  return isObject(value) && isObject(value.project) && Array.isArray(value.milestones) && Array.isArray(value.tasks);
+}
+
+function hasPartialBranch(tool: string, value: unknown) {
+  if (tool !== "get_project_tree" && tool !== "get_goal_tree") return false;
+  const branches = tool === "get_project_tree" ? [value] : isObject(value) && value.projects;
+  return !Array.isArray(branches) || branches.length > MAX_PREVIEW_ITEMS || branches.some(branch =>
+    !isBranch(branch) || branch.tasks.length > MAX_PREVIEW_ITEMS || branch.milestones.length > MAX_PREVIEW_ITEMS);
+}
+
+function projectBranch(value: Args) {
+  const { project, milestones, tasks } = value;
+  return { project, milestones, tasks: projectRecords("list_tasks", tasks) };
+}
+
 export function projectRecords(tool: string, records: unknown): unknown {
   if (isObject(records)) {
+    if (tool === "get_project_tree" && isBranch(records)) return projectBranch(records);
+    if (tool === "get_goal_tree" && Array.isArray(records.projects) && records.projects.every(isBranch)) {
+      return { goal: records.goal, projects: records.projects.map(projectBranch) };
+    }
     if (tool === "energy_get_today") {
       const { current, overall, needsRecovery, todayCore, top3, localDate, timezone, lastCompletion, lastCalibration, sleepDue } = records;
       const tasks = Array.isArray(records.candidates) ? records.candidates.filter(isObject) : [];
@@ -121,7 +181,12 @@ export function projectRecords(tool: string, records: unknown): unknown {
           achievement: isObject(sourceAchievement) ? sourceAchievement.name : undefined }));
       return { equippedKey, totalCount, unlockedCount, items };
     }
-    if (tool === "get_notes_tree" && Array.isArray(records.nodes)) return records.nodes;
+    if (tool === "get_notes_tree" && Array.isArray(records.nodes)) {
+      const nodes = records.nodes.filter(isObject);
+      const titles = new Map(nodes.map(n => [n.id, n.title]));
+      return nodes.map(({ id, title, kind, parentId, updatedAt, archived }) =>
+        ({ id, title, kind, parentId, 上级页面: parentId == null ? "顶层" : titles.get(parentId), updatedAt, archived }));
+    }
     if (tool === "get_note_links" && Array.isArray(records.backlinks)) return records.backlinks;
     if (tool === "get_profile") {
       const { name, timezone, visionStatement, coreValues, identityStatements, motto, level, totalXp } = records;
@@ -152,9 +217,10 @@ export function projectRecords(tool: string, records: unknown): unknown {
     }
     if (tool === "list_periodic_tasks" && Array.isArray(records.tasks)) {
       const { frequency, periodStart, periodEnd, today, timeZone } = records;
-      const tasks = records.tasks.filter(isObject).map(({ id, title, completed, completedAt }) => ({ id, title, completed, completedAt }));
+      const tasks = records.tasks.filter(isObject).map(({ id, title, completed, completedAt }) =>
+        ({ id, title, completed, completedAt, 本期状态: completed ? "已打卡" : "待打卡" }));
       return { frequency, periodStart, periodEnd, today, timeZone, 本期完成数: tasks.filter(t => t.completed).length,
-        本期总数: tasks.length, 说明: "仅表示本期，无法据此推断连续完成天数。", tasks };
+        本期总数: tasks.length, 说明: "仅限本期。用已打卡、待打卡描述任务状态，不推断连续天数、过去表现或漏打卡。", tasks };
     }
     if (tool === "get_daily_task_week" && Array.isArray(records.tasks)) {
       const { periodStart, periodEnd, today, timeZone } = records;
@@ -284,6 +350,11 @@ export class Evidence {
       }
     }
     let records = projectRecords(tool.name, raw);
+    if (tool.name === "get_notes_tree" && !args.q && Array.isArray(records)) {
+      const title = folderName(this.topic);
+      const id = !title && this.focus?.module === "notes" ? this.focus.id : undefined;
+      if (id || title) records = directoryBranch(records, { id, title });
+    }
     if (tool.name === "list_asset_transactions" && Array.isArray(records)) {
       // Keep originals server-side. The model only sees the limited projection.
       if (Array.isArray(raw)) for (const original of raw) {
@@ -322,7 +393,17 @@ export class Evidence {
     const names = new Map<string, string>();
     const preview = summarize(records, names);
     let data = JSON.stringify(preview);
-    const truncated = data.length > 8000 || data.includes("（已截断）") || (Array.isArray(records) && records.length > 24);
+    const truncated = data.length > 8000 || data.includes("（已截断）") || (Array.isArray(records) && records.length > MAX_PREVIEW_ITEMS)
+      || hasPartialBranch(tool.name, raw)
+      || (tool.name === "get_notes_tree" && isObject(raw) && Array.isArray(raw.nodes) && raw.nodes.length >= 2000);
+    // A complete hierarchy is already a scoped lookup of the child collections.
+    // Do not substitute a partial tree for a separate task or milestone query.
+    if (!truncated && (tool.name === "get_project_tree" || tool.name === "get_goal_tree") &&
+        expectedRead(domain(tool), this.topic) === tool.name && !/其他|之外|全局|所有项目|全部项目|所有目标|全部目标/.test(commandText(this.topic))) {
+      this.modules.add("tasks");
+      this.modules.add("milestones");
+      if (tool.name === "get_goal_tree") this.modules.add("projects");
+    }
     if (Array.isArray(preview)) {
       while (preview.length > 1 && data.length > 8000) {
         preview.pop();
@@ -338,6 +419,7 @@ export class Evidence {
         if (!isObject(item) || typeof item.id !== "string" || !this.targets.has(item.id)) continue;
         const title = this.targets.get(item.id)!;
         if (title !== item.id) this.remember({ module: domain(tool), id: item.id, title,
+          ...(domain(tool) === "notes" && item.kind === "folder" && { folder: true }),
           ...(tool.name === "list_note_trash" && { trash: true }) });
         if (domain(tool) === "notes" && typeof item.updatedAt === "string") this.noteVersions.set(item.id, item.updatedAt);
       }

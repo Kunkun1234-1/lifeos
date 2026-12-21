@@ -14,6 +14,7 @@ export const deviceRequest = z.object({
 }).strict().refine(d => d.model !== localModelId || d.thinkingMode === "fast");
 
 export class DeviceInference {
+  progress?: string;
   constructor(readonly prompt: DevicePrompt) {}
 }
 

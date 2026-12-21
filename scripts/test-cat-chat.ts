@@ -2,7 +2,7 @@ import "./test-ai-models";
 import "./test-cat-workflows";
 import { accessFor, checkAnswer, domain, modules, queryTopic } from "../apps/api/src/cat/scope";
 import { taskCountRequest, monthRequest } from "../apps/api/src/cat/facts";
-import { expectedRead, initialRead, projectRecords } from "../apps/api/src/cat/reads";
+import { directoryBranch, expectedRead, initialRead, projectRecords } from "../apps/api/src/cat/reads";
 import { balancePools, describeBalances } from "../apps/api/src/cat/balance";
 import assert from "node:assert/strict";
 import { label, proposal, readOnly, schemaFor, summarize, tools } from "../apps/api/src/cat/tools";
@@ -135,6 +135,32 @@ assert.match(JSON.stringify(projectRecords("get_daily_task_week", { tasks: [{ co
 assert.match(JSON.stringify(projectRecords("list_periodic_tasks", { tasks: [{ completed: true }, { completed: false }] })),
   /"本期完成数":1/);
 assert.deepEqual(initialRead("energy", "我现在的精力如何？"), { name: "energy_get_today", args: {} });
+assert.deepEqual(initialRead("energy", "请根据我的本周精力报告分析精力变化"), { name: "energy_get_report", args: { kind: "weekly" } });
+assert.deepEqual(initialRead("energy", "分析这个月的精力报告"), { name: "energy_get_report", args: { kind: "monthly" } });
+assert.equal(initialRead("energy", "比较上周和本周的精力报告"), null);
+assert.deepEqual(initialRead("notes", "根据知识库目录层级，用一句话概括有哪些文件夹和子页面。"),
+  { name: "get_notes_tree", args: { flat: true } });
+assert.equal(expectedRead("notes", "请总结笔记「文件夹结构」的正文"), "get_note");
+const directory = projectRecords("get_notes_tree", { nodes: [
+  { id: "a", title: "阅读", kind: "folder", parentId: null },
+  { id: "b", title: "摘录", kind: "note", parentId: "a" },
+] }) as { 上级页面: string }[];
+assert.deepEqual(directory.map(n => n.上级页面), ["顶层", "阅读"]);
+assert.deepEqual(initialRead("notes", "请分析「阅读」文件夹下的层级，列出它的子页面。"),
+  { name: "get_notes_tree", args: { flat: true } });
+assert.deepEqual(initialRead("notes", "搜索知识库目录中含有「读书」的文件夹"),
+  { name: "get_notes_tree", args: { flat: true, q: "读书" } });
+const subTree = [...directory, { id: "other", title: "别的目录" }, { id: "c", title: "章节", parentId: "b" }];
+assert.deepEqual(directoryBranch(subTree, { title: "阅读" }).map(n => n.id), ["a", "b", "c"]);
+assert.deepEqual(directoryBranch(subTree, { id: "b" }).map(n => n.id), ["b", "c"]);
+assert.deepEqual(directoryBranch(subTree, { title: "没有的文件夹" }), []);
+assert.equal(directoryBranch([{ id: "a", parentId: "b" }, { id: "b", parentId: "a" }], { id: "b" }).length, 2);
+const branch = { project: { id: "p", title: "晨读" }, milestones: [{ id: "m", title: "大纲" }],
+  tasks: [{ id: "t", title: "读三篇", milestoneId: "m", project: { userId: "private" } }] };
+const tree = JSON.stringify(projectRecords("get_goal_tree", { goal: { objective: "学习" }, projects: [branch] }));
+assert.match(tree, /读三篇/);
+assert.match(tree, /"milestoneId":"m"/);
+assert.doesNotMatch(tree, /private/);
 assert.deepEqual(initialRead("tasks", "列出进行中的任务"), { name: "list_tasks", args: { status: "IN_PROGRESS" } });
 assert.equal(initialRead("assets", "查看上周消费流水"), null);
 assert.equal(initialRead("notes", "查看某篇笔记的正文"), null);

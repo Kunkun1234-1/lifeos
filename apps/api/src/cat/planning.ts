@@ -8,6 +8,7 @@ import { accessFor, commandText, domain, undatedTaskRequest, type Module } from 
 import { label, proposal, readOnly, tools } from "./tools";
 import { checkRefund, transactionDraft, walletDraft } from "./wallet-draft";
 import { moveDestination, noteTarget } from "./knowledge";
+import { quoted } from "./phrases";
 import { FREEZE_COST_GOLD } from "@/lib/inventory";
 import { normalizeEventMetric, type EventMetric } from "@/lib/events";
 
@@ -177,7 +178,7 @@ export async function prefetch(userId: string, topic: string, access: Access, ev
   }
   if (access.selected.has("milestones")) keys.add("projects");
   if (focus && access.permitted.has(focus.module as Module)) {
-    if (focus.module === "notes" && !focus.trash) {
+    if (focus.module === "notes" && !focus.trash && (writes.length || expectedRead("notes", topic) !== "get_notes_tree")) {
       await evidence.read(userId, tools.find(t => t.name === "get_note")!, { id: focus.id });
       if (!/移动|放进|移到|移入|挪到/.test(topic)) keys.delete("notes");
     }
@@ -189,6 +190,7 @@ export async function prefetch(userId: string, topic: string, access: Access, ev
   }
   for (const key of keys) {
     if (evidence.calls.size >= 6) break;
+    if (!writes.length && evidence.modules.has(key) && !expectedRead(key, topic)) continue;
     const lookup = initialRead(key, topic);
     if (key === "periodic-tasks" && !lookup && !writes.length && /周期任务/.test(topic) &&
         !/日|天|周(?!期)|月|年|过去|近期|最近|历史|连续|上期|下期|\d/.test(commandText(topic))) {
@@ -202,6 +204,15 @@ export async function prefetch(userId: string, topic: string, access: Access, ev
     const tool = tools.find(t => readOnly(t) && domain(t) === key && t.name === lookup.name);
     if (!tool) continue;
     await evidence.read(userId, tool, lookup.args);
+    if (!writes.length && (key === "goals" || key === "projects")) {
+      const tree = expectedRead(key, topic);
+      if (tree) {
+        const names = quoted(topic);
+        const matches = [...evidence.records.values()].filter(r => r.module === key &&
+          (names.length ? names.includes(r.title) : focus?.id === r.id));
+        if (matches.length === 1) await evidence.read(userId, tools.find(t => t.name === tree)!, { id: matches[0].id });
+      }
+    }
     if (key === "notes" && tool.name === "search_notes" && !focus) {
       const records = [...evidence.records.values()].filter(r => r.module === "notes");
       const exact = records.filter(r => r.title.toLowerCase() === String(lookup.args.q).toLowerCase());

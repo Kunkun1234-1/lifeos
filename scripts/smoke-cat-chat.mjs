@@ -294,7 +294,9 @@ try {
   assert.match((await directDevice.json()).turns[0].answer, /2713/);
   const pending = await device.request("conversations", viaDevice());
   assert.equal(pending.status, 202);
-  const { devicePrompt } = await pending.json();
+  const { devicePrompt, progress } = await pending.json();
+  assert.match(progress, /已找到.*练习/);
+  assert.doesNotMatch(progress, /2713/);
   assert.equal(devicePrompt.json, true);
   assert.equal(devicePrompt.deep, false);
   assert(!("key" in devicePrompt));

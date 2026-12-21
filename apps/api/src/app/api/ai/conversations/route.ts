@@ -117,7 +117,7 @@ export async function POST(req: Request) {
     });
     return Response.json(saved, { status: id ? 200 : 201 });
   } catch (e) {
-    if (e instanceof DeviceInference) return Response.json({ devicePrompt: e.prompt }, {
+    if (e instanceof DeviceInference) return Response.json({ devicePrompt: e.prompt, progress: e.progress }, {
       status: 202, headers: { "Cache-Control": "private, no-store" },
     });
     if (e instanceof ThreadConflict) return conflict();

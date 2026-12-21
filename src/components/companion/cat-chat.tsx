@@ -41,6 +41,7 @@ export function CatChat() {
   const [filter, setFilter] = useState("");
   const [draft, setDraft] = useState("");
   const [desktopDraft, setDesktopDraft] = useState("");
+  const [readProgress, setReadProgress] = useState("");
   const [error, setError] = useState("");
   const bridge = open ? getDesktopBridge() : null;
   const localModel = useQuery({
@@ -109,6 +110,8 @@ export function CatChat() {
     refetchInterval: query => query.state.data?.turns.at(-1)?.action?.status === "running" ? 2500 : false,
   });
   const send = useMutation({
+    onMutate() { setReadProgress(""); },
+    onSettled() { setReadProgress(""); },
     mutationFn: async (request: string | LibraryQuery) => {
       if (personal && noteId) await flushPendingNotes();
       return sendCatRequest({
@@ -116,7 +119,7 @@ export function CatChat() {
         ...(typeof request === "string"
           ? { question: request, noteId: personal && referencesOpenNote.test(request) ? noteId : undefined }
           : { library: request }),
-      }, model.data);
+      }, model.data, setReadProgress);
     },
     onSuccess(thread, question) {
       cache.setQueryData(detailKey(thread.id), thread);
@@ -203,7 +206,7 @@ export function CatChat() {
         : container.scrollHeight;
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, history, panel, active, current.data, memory.query.data?.revision, send.isPending, error]);
+  }, [open, history, panel, active, current.data, memory.query.data?.revision, send.isPending, readProgress, error]);
 
   function choose(id: string | null) {
     setHistory(false);
@@ -358,7 +361,8 @@ export function CatChat() {
             </div>)}
             {send.isPending && <div className={styles.turn}>
               <p className={styles.question}>{typeof send.variables === "string" ? send.variables : libraryQuestion(send.variables)}</p>
-              <p role="status">{typeof send.variables === "string" ? "猫猫正在想…" : "正在搜索知识库…"}</p>
+              <p role="status">{readProgress && personal ? readProgress + "，正在整理回答…" :
+                typeof send.variables === "string" ? "猫猫正在想…" : "正在搜索知识库…"}</p>
             </div>}
           </div>}
           {desktopDraft && <div className={styles.desktopDraft} role="status">

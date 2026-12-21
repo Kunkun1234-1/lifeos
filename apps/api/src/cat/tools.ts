@@ -110,11 +110,13 @@ export async function run(userId: string, t: ToolDefinition, args: Args, version
 }
 
 const privateKeys = /password|token|secret|keyhash|preferences|email|avatar|imageUrl|sealedKey|userId|^notes$|energyChronotypeJson/i;
+export const MAX_PREVIEW_ITEMS = 24;
+
 export function summarize(value: unknown, targets: Map<string, string>, level = 0): unknown {
   if (level > 5) return undefined;
   if (typeof value === "string") return value.length > 900 ? value.slice(0, 900) + "（已截断）" : value;
   if (!value || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.slice(0, 24).map(v => summarize(v, targets, level + 1));
+  if (Array.isArray(value)) return value.slice(0, MAX_PREVIEW_ITEMS).map(v => summarize(v, targets, level + 1));
   const item = value as Args;
   const reward = item.reward && typeof item.reward === "object" && "name" in item.reward ? item.reward.name : undefined;
   const name = typeof item.amountCents === "number"
