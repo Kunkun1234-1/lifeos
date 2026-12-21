@@ -198,6 +198,9 @@ const progress = projectRecords("list_projects", [{ id: "p", title: "阅读", de
 }], "分析我的项目「阅读」目前的状态");
 assert.match(JSON.stringify(progress), /读书手册.*"任务总数":2,"已完成任务数":1,"已取消任务数":1/);
 assert.doesNotMatch(JSON.stringify(progress), /private/);
+assert.doesNotMatch(JSON.stringify(projectRecords("list_projects", [{
+  id: "project", title: "阅读计划", tasks: [{ id: "other-task", status: "DONE" }],
+}])), /other-task/);
 assert.match(tree, /读三篇/);
 assert.match(tree, /"milestoneId":"m"/);
 assert.doesNotMatch(tree, /private/);
@@ -233,7 +236,8 @@ for (const tool of tools) {
   assert.equal(lookup.canWrite(tool), false, tool.name);
   assert.equal(accessFor("你好").permitted.has(key), false, tool.name);
   if (!readOnly(tool)) {
-    const command = "帮我" + verbs[tool.name.split("_")[0]] + samples[key];
+    const object = tool.name.endsWith("_key_result") ? "关键结果" : samples[key];
+    const command = "帮我" + verbs[tool.name.split("_")[0]] + object;
     assert.ok(accessFor(command).canWrite(tool), tool.name + ": " + command);
   }
 }

@@ -134,7 +134,7 @@ export function proposal(t: ToolDefinition, raw: Args, targets: Map<string, stri
   const args = t.schema.parse({ ...normalizeSchedule(t.name, raw), idempotencyKey: id }) as Args;
   delete args.idempotencyKey;
   if ("preferences" in args || "onboarded" in args) throw new Error("应用设置请在设置页面修改");
-  const linkedIds = ["parentId", "projectId", "milestoneId", "areaId", "goalId", "itemId", "movedTaskId"].filter(k => args[k] != null);
+  const linkedIds = ["parentId", "projectId", "milestoneId", "areaId", "goalId", "krId", "itemId", "movedTaskId"].filter(k => args[k] != null);
   if (typeof args.schedule === "object" && args.schedule && "routineId" in args.schedule && !targets.has(String(args.schedule.routineId))) {
     throw new Error("请先查询目标日程");
   }

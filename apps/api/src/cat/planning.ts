@@ -8,7 +8,7 @@ import { accessFor, commandText, domain, noteContentLimit, undatedTaskRequest, t
 import { label, proposal, readOnly, tools } from "./tools";
 import { checkRefund, transactionDraft, walletDraft } from "./wallet-draft";
 import { appendDestination, moveDestination, namedNoteChange, noteTarget, sourceNoteTitle } from "./knowledge";
-import { quoted } from "./phrases";
+import { afterCommand, maskQuoted, quoted } from "./phrases";
 import { FREEZE_COST_GOLD } from "@/lib/inventory";
 import { noteMoveVersion } from "@/lib/note-tree-version";
 import { normalizeEventMetric, type EventMetric } from "@/lib/events";
@@ -42,7 +42,12 @@ export function toolCatalog(definitions: ToolDefinition[]) {
     const shape = mcpInputSchema(t.schema).shape;
     const fields = Object.keys(shape).filter(k => !["idempotencyKey", "preferences", "onboarded"].includes(k))
       .map(k => k + (shape[k].isOptional() ? "?" : ""));
-    return t.name + "(" + fields.join(",") + ") " + label(t);
+    const signature = t.name + "(" + fields.join(",") + ") " + label(t);
+    if (t.name.endsWith("_key_result")) return signature +
+      "，id 用 list_goals 中的目标 id，krId 用该目标下 keyResults 中的子项 id，两者不同。";
+    if (t.name === "update_milestone" || t.name === "delete_milestone") return signature +
+      "，id 必须是 list_milestones 返回的里程碑 id。";
+    return signature;
   }).join("\n") || "无";
 }
 
@@ -56,6 +61,12 @@ export function requireKnownTargets(tool: ToolDefinition, args: Record<string, u
         routineId: "routines", movedTaskId: "tasks" } as Record<string, string>)[key];
     const record = evidence.records.get(id);
     if (record && expected && record.module !== expected) throw new Error("记录类型不符，请查 " + expected);
+    if (expected === "milestones" && !evidence.milestoneProjects.has(id)) {
+      throw new Error("请先用 list_milestones 查询所属项目，使用里程碑本身的 id。");
+    }
+    if (key === "krId" && (!evidence.keyResultGoals.has(id) || evidence.keyResultGoals.get(id) !== args.id)) {
+      throw new Error("请用 list_goals 查询目标，并使用该目标下关键结果的 krId。");
+    }
   }
   if (Array.isArray(args.principleIds)) {
     for (const id of args.principleIds) {
@@ -64,13 +75,46 @@ export function requireKnownTargets(tool: ToolDefinition, args: Record<string, u
   }
 }
 
+function namedAfter(question: string, noun: RegExp) {
+  const tail = afterCommand(question, noun).replace(/^(?:名为|叫做|叫|标题为)\s*/, "");
+  return maskQuoted(tail, "「…」").startsWith("「…」") ? quoted(tail)[0] : undefined;
+}
+
+function checkChild(tool: string, args: Record<string, unknown>, evidence: Evidence, question: string) {
+  const milestone = tool.endsWith("_milestone");
+  if (!milestone && !tool.endsWith("_key_result")) return;
+  const id = String(milestone ? args.id : args.krId);
+  const parents = milestone ? evidence.milestoneProjects : evidence.keyResultGoals;
+  const parentId = tool === "create_milestone" ? args.projectId : parents.get(id);
+  const parentName = namedAfter(question, milestone ? /项目|\bproject\b/i : /目标|\bgoal\b/i);
+  if (parentName) {
+    const records = [...evidence.records.values()].filter(r =>
+      r.module === (milestone ? "projects" : "goals") && r.title === parentName);
+    if (records.length !== 1 || records[0].id !== parentId) throw new Error("请核对所属项目或目标，重名时请用户先区分。");
+  }
+  if (tool === "create_milestone") return;
+  if (milestone && args.projectId && args.projectId !== parentId && !/移动到|移到|转移到|更换项目/.test(commandText(question))) {
+    throw new Error("本次没有要求更换里程碑所属项目。");
+  }
+  const title = namedAfter(question, milestone ? /里程碑|\bmilestone\b/i : /关键结果|\bkr\b|key result/i);
+  if (!title) return;
+  const matches = [...parents].filter(([key, owner]) => owner === parentId && evidence.targets.get(key) === title);
+  if (matches.length !== 1 || matches[0][0] !== id) throw new Error("请核对项目或目标下唯一同名的子项，不能更换操作对象。");
+}
+
 export function planActions(operations: z.infer<typeof operation>[], writes: ToolDefinition[], evidence: Evidence, question: string) {
   if (operations.length > 1 && !/批量|[两二三四五六多几\d](?:个|项|条|篇)|都|全部|分别|一组|一批|清单|拆[分解成]|所有|同时|并|然后|和|以及|、|\n|\band\b/i.test(commandText(question))) {
     throw new Error("用户仅要求一个操作，请勿添加额外操作");
   }
-  const actions = operations.map(({ tool, args }) => {
+  const actions = operations.map(({ tool, args: submitted }) => {
     const definition = writes.find(t => t.name === tool);
     if (!definition) throw new Error("未授权此操作。请使用列出的工具或追问用户。");
+    // Models sometimes echo a child's ID in both path slots. Its one
+    // authoritative parent came from list_goals. Never override a different
+    // parent or infer a child from a parent.
+    const owner = tool.endsWith("_key_result") && typeof submitted.krId === "string" &&
+      submitted.id === submitted.krId && evidence.keyResultGoals.get(submitted.krId);
+    const args = owner ? { ...submitted, id: owner } : submitted;
     const limit = tool === "create_note" && noteContentLimit(question);
     if (limit && (operations.length !== 1 || typeof args.body !== "string" || !args.body.trim() ||
         limit.fields.some(field => JSON.stringify(args).includes(field)))) {
@@ -91,6 +135,23 @@ export function planActions(operations: z.infer<typeof operation>[], writes: Too
     const invalid = Object.keys(args).filter(k => !Object.hasOwn(shape, k));
     if (invalid.length) throw new Error("未识别的参数：" + invalid.join("、") + "，请查参数格式。");
     requireKnownTargets(definition, args, evidence);
+    checkChild(tool, args, evidence, question);
+    if (domain(definition) === "tasks" && tool !== "create_task") {
+      const taskId = String(tool === "move_task" ? args.movedTaskId : args.id);
+      const parentId = evidence.taskProjects.get(taskId);
+      if (parentId === undefined) throw new Error("请先用 list_tasks 核对任务，不能使用项目或里程碑编号。");
+      const title = namedAfter(question, /任务|待办|\btask\b/i);
+      if (title && operations.length === 1 && evidence.targets.get(taskId) !== title) {
+        throw new Error("请核对任务标题，不能更换用户指定的任务。");
+      }
+      const project = namedAfter(question, /项目|\bproject\b/i);
+      if (project && /项目.{0,16}(?:下|中|里|内|的)(?:的)?.{0,6}(?:任务|待办)/.test(commandText(question)) &&
+          (!parentId || evidence.targets.get(parentId) !== project)) throw new Error("请核对任务所属项目。");
+      if (tool === "move_task" && (args.projectId !== parentId || !Array.isArray(args.tasks) ||
+          !args.tasks.some(row => row?.id === taskId) || args.tasks.some(row => evidence.taskProjects.get(row?.id) !== parentId))) {
+        throw new Error("看板顺序中必须包含当前任务，只能使用该项目的任务。");
+      }
+    }
     if (["delete_note", "permanently_delete_note", "restore_note"].includes(tool)) {
       const named = namedNoteChange(question);
       if (named) {
@@ -236,11 +297,18 @@ export async function prefetch(userId: string, topic: string, access: Access, ev
     const tool = tools.find(t => readOnly(t) && domain(t) === key && t.name === lookup.name);
     if (!tool) continue;
     await evidence.read(userId, tool, lookup.args);
-    if (!writes.length && (key === "goals" || key === "projects")) {
-      const tree = expectedRead(key, topic);
+    const editTask = key === "projects" && writes.some(t => domain(t) === "tasks" && t.name !== "create_task");
+    const editChild = editTask || (key === "projects" && writes.some(t => t.name === "update_milestone" || t.name === "delete_milestone"));
+    if (editChild || (!writes.length && (key === "goals" || key === "projects"))) {
+      const tree = !writes.length && expectedRead(key, topic);
       const names = quoted(topic);
-      const matches = [...evidence.records.values()].filter(r => r.module === key &&
-        (names.length ? names.includes(r.title) : focus?.id === r.id));
+      const parent = editChild && namedAfter(topic, /项目|\bproject\b/i);
+      const candidates = [...evidence.records.values()].filter(r => r.module === key);
+      const matches = candidates.filter(r => parent ? parent === r.title :
+        (names.length ? names.includes(r.title) : focus?.id === r.id) || (editChild && candidates.length === 1));
+      if (editTask && matches.length === 1 && access.permitted.has("tasks")) {
+        await evidence.read(userId, tools.find(t => t.name === "list_tasks")!, { projectId: matches[0].id });
+      }
       if (tree && matches.length === 1) {
         await evidence.read(userId, tools.find(t => t.name === tree)!, { id: matches[0].id });
       } else if (!tree && key === "projects" && matches.length === 1 && access.selected.has("milestones") &&
@@ -249,7 +317,7 @@ export async function prefetch(userId: string, topic: string, access: Access, ev
         // project or task ID to the milestone detail endpoint.
         await evidence.read(userId, tools.find(t => t.name === "list_milestones")!, { projectId: matches[0].id });
         const milestones = [...evidence.records.values()].filter(r => r.module === "milestones" && names.includes(r.title));
-        if (milestones.length === 1 && !evidence.sources.some(s => s.endsWith("（部分）"))) {
+        if (!writes.length && milestones.length === 1 && !evidence.sources.some(s => s.endsWith("（部分）"))) {
           await evidence.read(userId, tools.find(t => t.name === "get_milestone")!, { id: milestones[0].id });
         }
       }

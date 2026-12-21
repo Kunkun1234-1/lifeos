@@ -209,6 +209,61 @@ assert.deepEqual(noteFilter("我之前有关于青竹5826的笔记吗"), { q: "�
 assert.deepEqual([...accessFor("我有关于钱包余额的笔记吗？").permitted], ["notes"]);
 assert.deepEqual([...accessFor("哪些笔记提到健康目标？").permitted], ["notes"]);
 assert.deepEqual(allowed("在项目「阅读计划」中新建里程碑「初稿」"), ["create_milestone"]);
+const renameMilestone = "请将项目「阅读计划」里的里程碑「星桥初稿」重命名为「星桥提纲」。";
+assert.deepEqual(allowed(renameMilestone), ["update_milestone"]);
+assert.deepEqual(allowed("请删除项目「阅读计划」下的里程碑「星桥提纲」。"), ["delete_milestone"]);
+assert.deepEqual(allowed("请删除项目「阅读计划」下的任务「星桥选书」。"), ["delete_task"]);
+assert.deepEqual(allowed("请删除项目「阅读计划」里程碑「初稿」里的任务「星桥选书」。"), ["delete_task"]);
+assert.deepEqual(allowed("请删除人生目标「星桥阅读」下的关键结果「读完三本」。"), ["delete_key_result"]);
+assert.deepEqual(allowed("更新目标的关键结果「三本」进度"), ["update_key_result"]);
+assert.deepEqual(allowed("请删除人生目标「星桥晨读」。"), ["delete_goal"]);
+assert.deepEqual(allowed("请把人生目标「星桥阅读」重命名为「星桥晨读」。"), ["update_goal"]);
+const related = new Evidence(renameMilestone);
+const projectKey = "c" + "p".repeat(24), phaseKey = "c" + "m".repeat(24), taskKey = "c" + "t".repeat(24);
+related.remember({ id: projectKey, module: "projects", title: "阅读计划" });
+related.targets.set(taskKey, taskKey); // An incidental ID from a project's task list.
+const phaseDraft = (id: string, projectId = projectKey) => planActions([
+  { tool: "update_milestone", args: { id, projectId, title: "星桥提纲" } },
+], [tool("update_milestone")], related, renameMilestone);
+assert.throws(() => phaseDraft(taskKey), /list_milestones/);
+related.remember({ id: phaseKey, module: "milestones", title: "星桥初稿" });
+related.milestoneProjects.set(phaseKey, projectKey);
+assert.equal(phaseDraft(phaseKey).args.id, phaseKey);
+related.remember({ id: taskKey, module: "milestones", title: "星桥附录" });
+related.milestoneProjects.set(taskKey, projectKey);
+assert.throws(() => phaseDraft(taskKey), /唯一同名/);
+related.remember({ id: taskKey, module: "milestones", title: "星桥初稿" });
+assert.throws(() => phaseDraft(phaseKey), /唯一同名/);
+const krRequest = "把人生目标「星桥阅读」的关键结果「读完三本」当前进度更新为2本。";
+const goals = new Evidence(krRequest);
+const goalKey = "c" + "g".repeat(24), resultKey = "c" + "k".repeat(24);
+goals.remember({ module: "goals", title: "星桥阅读", id: goalKey });
+goals.remember({ module: "goals", title: "其他目标", id: projectKey });
+goals.targets.set(resultKey, "读完三本");
+const krDraft = (id: string, krId: string) => planActions([
+  { tool: "update_key_result", args: { id, krId, current: 2 } },
+], [tool("update_key_result")], goals, krRequest);
+assert.throws(() => krDraft(goalKey, resultKey), /list_goals/);
+goals.keyResultGoals.set(resultKey, goalKey);
+assert.equal(krDraft(goalKey, resultKey).args.krId, resultKey);
+assert.equal(krDraft(goalKey, resultKey).linked?.krId, "读完三本");
+assert.equal(krDraft(resultKey, resultKey).args.id, goalKey);
+assert.throws(() => krDraft(projectKey, resultKey), /list_goals/);
+assert.throws(() => krDraft(goalKey, goalKey), /list_goals/);
+const boardQuestion = "把项目「阅读计划」里任务「星桥选书」移到看板的进行中一栏。";
+const board = new Evidence(boardQuestion);
+board.remember({ id: projectKey, module: "projects", title: "阅读计划" });
+board.remember({ id: taskKey, module: "tasks", title: "星桥选书" });
+board.remember({ id: goalKey, module: "tasks", title: "另一个项目的任务" });
+const moveCard = (ids: string[]) => planActions([{ tool: "move_task", args: {
+  projectId: projectKey, movedTaskId: taskKey, movedStatus: "IN_PROGRESS", tasks: ids.map((id, position) => ({ id, position })),
+} }], [tool("move_task")], board, boardQuestion);
+assert.throws(() => moveCard([taskKey]), /list_tasks/);
+board.taskProjects.set(taskKey, projectKey);
+board.taskProjects.set(goalKey, "other-project");
+assert.equal(moveCard([taskKey]).args.movedTaskId, taskKey);
+assert.throws(() => moveCard([taskKey, goalKey]), /该项目/);
+assert.throws(() => moveCard([goalKey]), /该项目/);
 assert.equal(reference("打开「星桥」这篇笔记", [], "open-page").focus, undefined);
 assert.equal(reference("帮我找到星桥这篇笔记", [], "open-page").focus, undefined);
 assert.equal(reference("帮我找到这篇笔记", [], "open-page").focus?.id, "open-page");

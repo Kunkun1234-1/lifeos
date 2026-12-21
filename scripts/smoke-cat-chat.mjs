@@ -408,6 +408,30 @@ try {
   const absent = await (await names.request("conversations", { ...editing, question: editing.question.replace("山茶", "山") })).json();
   assert.equal(absent.turns[0].action, undefined);
   assert.match(absent.turns[0].answer, /没有找到同名/);
+  const project = await db.project.create({ data: { userId: names.id, title: "阅读计划" } });
+  const unrelated = await db.task.create({ data: { userId: names.id, projectId: project.id, title: "星桥复核" } });
+  const phase = await db.milestone.create({ data: { userId: names.id, projectId: project.id, title: "星桥初稿" } });
+  const phaseAnswers = [];
+  const phaseRequest = () => names.request("conversations", { revision: 0, personal: true,
+    question: "请将项目「阅读计划」里的里程碑「星桥初稿」重命名为「星桥提纲」。",
+    device: { ...localConfig, answers: phaseAnswers } });
+  const phasePrompt = (await (await phaseRequest()).json()).devicePrompt;
+  const phaseReads = JSON.parse(phasePrompt.messages.at(-1).content).已查询;
+  assert.ok(phaseReads.some(row => row.tool === "list_milestones" && row.结果[0].id === phase.id));
+  assert.ok(!JSON.stringify(phaseReads).includes(unrelated.id));
+  const phaseAnswer = (prompt, id) => ({ tag: prompt.tag,
+    content: JSON.stringify({ tool: "update_milestone", args: { id, title: "星桥提纲", projectId: project.id } }) });
+  phaseAnswers.push(phaseAnswer(phasePrompt, unrelated.id));
+  const retryPhase = await phaseRequest();
+  assert.equal(retryPhase.status, 202, "a task cannot authorize a milestone proposal");
+  phaseAnswers.push(phaseAnswer((await retryPhase.json()).devicePrompt, phase.id));
+  const phaseThread = await (await phaseRequest()).json();
+  assert.equal(phaseThread.turns[0].action.args.id, phase.id);
+  assert.equal((await db.milestone.findUniqueOrThrow({ where: { id: phase.id } })).title, "星桥初稿");
+  assert.ok((await names.request("actions", decision(phaseThread))).ok);
+  assert.equal((await db.milestone.findUniqueOrThrow({ where: { id: phase.id } })).title, "星桥提纲");
+  assert.equal((await db.project.findUniqueOrThrow({ where: { id: project.id } })).title, project.title);
+  assert.equal((await db.task.findUniqueOrThrow({ where: { id: unrelated.id } })).title, unrelated.title);
   assert.equal(chatCalls().length, before);
   const library = await account();
   const addPage = (title, position, parentId = null) => db.note.create({ data: {

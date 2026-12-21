@@ -14,7 +14,7 @@ export const modules = {
   habits: /习惯|打(?:个|一下)?卡|签到|habits?/i,
   routines: /日程|日历|课表|行程|例行|时间表|排期|(?:今天|今日|明天|明日|后天|本周|这周|下周)(?:的|都|我|还|有|什么|哪些|啥|没有)*安排|routines?|schedule|calendar/i,
   "periodic-tasks": /周期任务|[每日周月]常任务|每[日周月]任务|periodic task/i,
-  goals: /目标|关键结果|okr|goals?/i,
+  goals: /目标|关键结果|okr|\bkr\b|key results?|goals?/i,
   projects: /项目|工坊|projects?/i,
   milestones: /里程碑|milestones?/i,
   notes: /笔记|知识[库庫]|知识节点|知识页面|文件夹|子页面|当前页|(?:这篇|本篇|此篇)(?!反思|日记|周报|复盘)|这页|摘录|文档|剪藏|回收站|垃圾桶|灵感库|第二大脑|双向链接|反向链接|\bnotes?\b|knowledge\s*base|obsidian/i,
@@ -195,6 +195,8 @@ export function accessFor(question: string, topic = question, referenced?: Modul
   const multiple = /(?:创建|添加|新建|新增).*(?:以及|和|与|并|再|、)|(?:并|然后|接着|再)(?:帮我|给我)?(?:创建|添加|新建|新增|完成|打卡|修改|删除|保存)/.test(text);
   const permitted = new Set(selected);
   if (selected.has("milestones")) permitted.add("projects");
+  const keyResult = /关键结果|\bkr\b|key results?/i.test(text);
+  const childTask = selected.has("tasks") && /(?:项目|里程碑).{0,16}(?:下|中|里|内|的)(?:的)?(?:未完成|已完成|所有|第.{1,3}个)?(?:任务|待办)/.test(text);
   const canWrite = (tool: ToolDefinition) => {
     const verb = tool.name.split("_")[0];
     if (!requested || !selected.has(domain(tool))) return false;
@@ -202,6 +204,11 @@ export function accessFor(question: string, topic = question, referenced?: Modul
     if (eventSetup) return tool.name === "create_custom_event";
     if (undated && tool.name !== "create_task") return false;
     if (target && !multiple && target !== domain(tool)) return false;
+    // A project or goal used to locate a child is not itself a write target.
+    if (childTask && !multiple && (domain(tool) === "projects" || domain(tool) === "milestones")) return false;
+    if (!multiple && selected.has("milestones") && domain(tool) === "projects" && target !== "projects") return false;
+    if (tool.name.endsWith("_key_result") && !keyResult) return false;
+    if (!multiple && keyResult && (tool.name === "update_goal" || tool.name === "delete_goal")) return false;
     if (tool.name === "create_note" && /(?:追加|补充|附加|加上)/.test(text) && !/新建|创建/.test(text)) return false;
     if (tool.name === "update_task" && /(?:设为|标记为?|标为)已?完成/.test(text)) return false;
     if (tool.name === "update_asset_transaction" && /生活费目标|储蓄率|储蓄比例|钱包设置/.test(operations) &&

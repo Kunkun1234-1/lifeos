@@ -318,7 +318,7 @@ export function projectRecords(tool: string, records: unknown, readTopic = ""): 
     }
   }
   if (Array.isArray(records)) {
-    if (readTopic && tool === "list_projects") {
+    if (tool === "list_projects") {
       // The list contains task IDs and states, not task titles. The tree
       // endpoint remains the source for individual tasks and milestones.
       return records.filter(isObject).map(({ id, title, status, deliverable, startDate, deadline, completedAt,
@@ -362,6 +362,9 @@ export class Evidence {
   readonly modules = new Set<Module>();
   readonly noteBodies = new Map<string, boolean>();
   readonly noteVersions = new Map<string, string>();
+  readonly milestoneProjects = new Map<string, string>();
+  readonly keyResultGoals = new Map<string, string>();
+  readonly taskProjects = new Map<string, string | null>();
   readonly prices = new Map<string, { costGold: number; costMoneyCents: number; version?: string }>();
   readonly sources: string[] = [];
   readonly targets = new Map<string, string>();
@@ -513,6 +516,20 @@ export class Evidence {
       if (visible.includes(JSON.stringify(id))) this.targets.set(id, name);
     }
     if (Array.isArray(preview)) {
+      // Only typed rows returned by their owning collection can authorize a
+      // child mutation. Incidental IDs inside other results do not qualify.
+      for (const item of preview) {
+        if (!isObject(item) || typeof item.id !== "string" || !this.targets.has(item.id)) continue;
+        if (tool.name === "list_milestones" && typeof item.projectId === "string" && item.projectId === args.projectId) {
+          this.milestoneProjects.set(item.id, item.projectId);
+        }
+        if (tool.name === "list_tasks") this.taskProjects.set(item.id, typeof item.projectId === "string" ? item.projectId : null);
+        if (tool.name === "list_goals" && Array.isArray(item.keyResults)) {
+          for (const kr of item.keyResults) {
+            if (isObject(kr) && typeof kr.id === "string" && this.targets.has(kr.id)) this.keyResultGoals.set(kr.id, item.id);
+          }
+        }
+      }
       for (const item of preview.slice(0, 8)) {
         if (!isObject(item) || typeof item.id !== "string" || !this.targets.has(item.id)) continue;
         const title = this.targets.get(item.id)!;
