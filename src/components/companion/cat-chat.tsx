@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, BookHeart, ChevronDown, ChevronLeft, History, LayoutGrid, Library, MessageCircle, Plus, Search, Settings2, Timer, Trash2, X } from "lucide-react";
+import { ArrowUp, BookHeart, ChevronDown, ChevronLeft, History, Laptop, LayoutGrid, Library, MessageCircle, Plus, Search, Settings2, Timer, Trash2, X } from "lucide-react";
 import { flushPendingNotes } from "@/components/notes/use-note-autosave";
 import { memoryKey, useCatMemory } from "@/hooks/use-cat-memory";
 import { recall } from "@/lib/cat-memory";
@@ -16,7 +16,7 @@ import { sendCatRequest } from "@/lib/cat-request";
 import { getDesktopBridge } from "@/lib/desktop-bridge";
 import { runLabel } from "@/lib/ai-models";
 import { libraryQuestion, referencesOpenNote } from "@/lib/assistant-pages";
-import type { CatContext, CatConversation, CatThread, LibraryQuery } from "@/lib/ai-types";
+import { localModelId, type CatContext, type CatConversation, type CatThread, type LibraryQuery } from "@/lib/ai-types";
 import { useCompanionStore } from "@/stores/companion";
 import { ActionCard } from "./cat-action";
 import { CatExamples } from "./cat-examples";
@@ -43,14 +43,27 @@ export function CatChat() {
   const [desktopDraft, setDesktopDraft] = useState("");
   const [error, setError] = useState("");
   const bridge = open ? getDesktopBridge() : null;
+  const localModel = useQuery({
+    queryKey: ["cat-local-model"],
+    enabled: !!bridge?.assistantLocalAvailable,
+    queryFn: async () => !!await bridge?.assistantLocalAvailable?.(),
+    retry: false, refetchOnWindowFocus: false,
+  });
   const model = useMutation({
-    mutationFn: async (enable: boolean) => {
+    mutationFn: async (enable: boolean | "local") => {
       const choice = await bridge?.assistantModel?.(enable);
       if (choice?.error) throw new Error(choice.error);
       return choice?.config;
     },
     onError(e) { setError(e.message); },
   });
+  const usingLocal = model.data?.model === localModelId;
+  const canUseLocal = !!(localModel.data && bridge?.assistantModel && bridge.assistantComplete && !model.data);
+  function chooseLocal() {
+    setError("");
+    setHistory(false);
+    model.mutate("local");
+  }
   const resetModel = model.reset;
   useEffect(() => {
     if (!open) return;
@@ -254,6 +267,10 @@ export function CatChat() {
                 </div>)}
           </div>
           {history && error && <p role="alert">{error}</p>}
+          {canUseLocal && <button className={styles.device} disabled={busy} onClick={chooseLocal}
+            title="在这台 Mac 上运行 Qwen3 4B，对话和记录仍会同步到 LifeOS">
+            <Laptop />用本机模型
+          </button>}
           {bridge?.assistantModel && bridge.assistantComplete && <button className={styles.device} disabled={busy}
             aria-pressed={!!model.data} onClick={() => { setError(""); model.mutate(!model.data); }}>
             <MessageCircle />{model.isPending ? "正在连接…" : model.data ? "切回账号连接" : "用桌宠模型"}
@@ -308,6 +325,8 @@ export function CatChat() {
                     <Link href="/settings#settings-ai" onClick={() => setOpen(false)}>检查模型连接</Link>
                     {!unavailable && !draft && personal && i === current.data.turns.length - 1 &&
                       <button onClick={() => fill(turn.question)}>重新填入问题</button>}
+                    {canUseLocal && !unavailable && !draft && i === current.data.turns.length - 1 &&
+                      <button onClick={() => { fill(turn.question); chooseLocal(); }}>改用本机并填入问题</button>}
                   </div>}
                 </div>
               </div>
@@ -361,8 +380,10 @@ export function CatChat() {
                 {preview ? "返回对话" : "今日概览"}<ChevronDown /></button>
             </div>}
           </div>}
-          {model.data && <span className={styles.deviceInfo}>桌宠模型 · {model.data.model}</span>}
-          {error && <p role="alert">{error}{/模型|密钥|额度/.test(error) &&
+          {model.data && <span role="status" className={styles.deviceInfo}>
+            {usingLocal ? "本机模型 · Qwen3 4B" : "桌宠模型 · " + model.data.model}
+          </span>}
+          {error && <p role="alert">{error}{/模型|密钥|额度|余额/.test(error) &&
             <Link href="/settings#settings-ai" onClick={() => setOpen(false)}>检查模型连接</Link>}</p>}
           {waiting ? null : full ? <button className={styles.connect} onClick={() => choose(null)}>已聊满 50 轮，开启新对话</button>
             : !linked && !personal && !settings.isPending ? <Link className={styles.connect} href="/settings#settings-ai" onClick={() => setOpen(false)}>
@@ -379,6 +400,7 @@ export function CatChat() {
               <button type="submit" aria-label="发送" disabled={unavailable || !draft.trim()}><ArrowUp /></button>
             </form>}
           <small>{status === "running" ? "正在执行，请勿重复提交。" : waiting ? "仅在确认后执行，关闭对话会保留待确认的操作。"
+            : usingLocal ? "Qwen 在本机运行。对话和相关记录仍会同步到 LifeOS。修改前会请你确认。"
             : !personal ? "普通聊天只发送本次问题和最近 8 轮普通对话。查知识库或管理记录请开启「结合应用数据」。"
             : !linked ? <>本地可查笔记、建任务。<Link href="/settings#settings-ai" onClick={() => setOpen(false)}>连接模型</Link>后可分析和规划。</>
             : "修改前会请你确认。模型按需接收概览、近期对话、相关记录" + (memory.query.data?.enabled ? "和记忆。" : "。")}</small>

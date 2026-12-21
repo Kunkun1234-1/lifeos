@@ -284,6 +284,29 @@ try {
   assert.match(devicePrompt.messages.at(-1).content, /2713/);
   const context = JSON.parse(devicePrompt.messages.at(-1).content).今日概览;
   assert.deepEqual(Object.keys(context), ["time"], "note to task must not include unrelated tasks or energy");
+  const localConfig = { model: "qwen3-4b-instruct-2507", thinkingMode: "fast", answers: [] };
+  const localInput = { ...viaDevice(), device: localConfig };
+  for (const invalid of [{ thinkingMode: "deep" }, { endpoint: "https://example.invalid" }, { model: "other" }]) {
+    assert.equal((await device.request("conversations", { ...localInput, device: { ...localConfig, ...invalid } })).status, 400);
+  }
+  const localPending = await device.request("conversations", localInput);
+  assert.equal(localPending.status, 202);
+  const localPrompt = (await localPending.json()).devicePrompt;
+  assert.equal(localPrompt.model, localConfig.model);
+  assert.equal(localPrompt.deep, false);
+  assert(!("key" in localPrompt));
+  assert.notEqual(localPrompt.tag, devicePrompt.tag);
+  const localTurn = tag => device.request("conversations", {
+    ...localInput, device: { ...localConfig, answers: [{ tag, content: JSON.stringify({ answer: "已读到练习 2713，任务需要什么标题？" }) }] },
+  });
+  assert.equal((await localTurn(devicePrompt.tag)).status, 409);
+  const finishedLocal = await localTurn(localPrompt.tag);
+  assert.equal(finishedLocal.status, 201);
+  const localReceipt = (await finishedLocal.json()).turns[0];
+  assert.equal(localReceipt.aiRun.model, localConfig.model);
+  assert.equal(localReceipt.aiRun.desktop, true);
+  assert.match(localReceipt.answer, /2713/);
+  assert.equal(chatCalls().length, before);
   const resinInput = { ...viaDevice(), noteId: undefined, question: "分析我的树脂恢复和剩余量，是否已经回满？" };
   const resinRequest = await device.request("conversations", resinInput);
   assert.equal(resinRequest.status, 202);

@@ -22,7 +22,8 @@ export interface LifeOSDesktopBridge {
   openPetSettings(): Promise<void>;
   openAI(mode?: "translate" | "chat"): Promise<void>;
   onAssistantRequest?(callback: (draft: string) => void): () => void;
-  assistantModel?(enabled: boolean): Promise<{ config?: DeviceModel; error?: string }>;
+  assistantLocalAvailable?(): Promise<boolean>;
+  assistantModel?(enabled: boolean | "local"): Promise<{ config?: DeviceModel; error?: string }>;
   assistantComplete?(prompt: DevicePrompt): Promise<{ answer?: DeviceAnswer; error?: string }>;
   configurePet(patch: Partial<DesktopPetConfig>): Promise<DesktopPetConfig>;
   syncCompanion(payload: CompanionSyncPayload): Promise<boolean>;

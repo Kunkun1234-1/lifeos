@@ -51,7 +51,20 @@ npm run desktop:package
 - 右键或菜单栏爪印：设置、切换计时、找回位置、隐藏、返回 LifeOS、退出。
 - 桌宠设置中的「返回 LifeOS」默认打开项目线上地址；开发时可通过 `LIFEOS_WEB_URL=http://127.0.0.1:3018/desktop-pet` 指定本地入口。
 
-## DeepSeek 翻译与问答
+## 可选的本机模型
+
+在 Apple 芯片 Mac 上，主窗口的猫猫问答可选 Qwen3 4B。点击「用本机模型」后，开启「结合应用数据」即可查知识库、读正文、提出操作草案。关闭问答或点「切回账号连接」会结束本次选择。修改记录前仍需确认。
+
+推理程序使用本机 Metal，按次启动，结束后退出。它不监听端口，也不读取云端模型密钥。LifeOS 的资料检索、对话同步和操作确认仍需要联网。桌宠气泡的独立快捷翻译继续使用其 DeepSeek 连接。
+
+### 构建与安装
+
+1. 准备 CMake 3.24+、Ninja 和 [llama.cpp 源码](https://github.com/ggml-org/llama.cpp/tree/7b923e60af99239b876f33c192b736623ab573cf)。在仓库根目录运行 `LIFEOS_LLAMA_ROOT=/path/to/llama.cpp npm run desktop:package`，安装后启动 LifeOS 一次。未设置此变量的构建会省略本机推理程序。
+2. 单独下载 [Qwen3 4B Instruct 2507 的 Q4_K_M 权重](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf)，约 2.5 GB，遵循 [模型许可](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE)。应用和安装包均不包含权重。
+3. 运行 `node scripts/install-desktop-model.mjs "$HOME/Downloads/Qwen3-4B-Instruct-2507-Q4_K_M.gguf"`。安装程序以 SHA-256 校验文件，不覆盖已有文件。首次推理前应用会再次校验。重新打开猫猫问答即可选择。
+4. 需要释放空间时，先退出应用，仅删除 `~/Library/Application Support/LifeOS/models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf`。如已保留下载的副本，也可以单独清理。
+
+## 账号连接与桌宠问答
 
 ### 查知识库和操作 LifeOS
 

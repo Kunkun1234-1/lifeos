@@ -96,7 +96,8 @@ export type CatTurn = {
 export type CatConversation = CatThread & { turns: CatTurn[] };
 
 // No credentials, endpoints or executable actions cross the desktop bridge.
-export type DeviceModel = { model: "deepseek-flash" | "deepseek-v4-pro"; thinkingMode: ThinkingMode };
+export const localModelId = "qwen3-4b-instruct-2507" as const;
+export type DeviceModel = { model: "deepseek-flash" | "deepseek-v4-pro" | typeof localModelId; thinkingMode: ThinkingMode };
 export type DevicePrompt = {
   tag: string;
   model: DeviceModel["model"];

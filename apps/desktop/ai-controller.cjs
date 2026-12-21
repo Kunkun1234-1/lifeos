@@ -5,6 +5,7 @@ const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const { createVault } = require('./ai-vault.cjs');
 const { registerAssistantModel } = require('./assistant-model.cjs');
+const { createLocalModel } = require('./local-model.cjs');
 const { setPanelWorkspaces } = require('./panel-workspaces.cjs');
 const { requestCompletion, cleanRequest } = require('./ai-client.cjs');
 
@@ -16,7 +17,8 @@ const BUBBLE_WIDTH = 344;
 function createDesktopAI({ bounds, onActivity, onMenuRefresh, openAssistant, trustedMain, confirmModel }) {
   const vault = createVault(app.getPath('userData'), safeStorage);
   const ready = vault.load();
-  const revokeModel = registerAssistantModel({ ipcMain, vault, ready, trustedMain, confirm: confirmModel });
+  const local = app.isPackaged ? createLocalModel(process.resourcesPath, app.getPath('userData')) : null;
+  const revokeModel = registerAssistantModel({ ipcMain, vault, ready, trustedMain, local, confirm: confirmModel });
   const url = pathToFileURL(path.join(__dirname, 'renderer/assistant.html')).href;
 
   let panel = null;

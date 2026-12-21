@@ -1,16 +1,16 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { deepseek, runMode } from "@/lib/ai-models";
-import { thinkingModes, type DevicePrompt } from "@/lib/ai-types";
+import { localModelId, thinkingModes, type DevicePrompt } from "@/lib/ai-types";
 import { LLMError, type ChatOptions } from "@/lib/llm";
 
 export const deviceRequest = z.object({
-  model: z.enum(["deepseek-flash", "deepseek-v4-pro"]),
+  model: z.enum(["deepseek-flash", "deepseek-v4-pro", localModelId]),
   thinkingMode: z.enum(thinkingModes),
   answers: z.array(z.object({
     tag: z.string().regex(/^[a-f0-9]{64}$/), content: z.string().trim().min(1).max(24000),
   }).strict()).max(8),
-}).strict();
+}).strict().refine(d => d.model !== localModelId || d.thinkingMode === "fast");
 
 export class DeviceInference {
   constructor(readonly prompt: DevicePrompt) {}
@@ -21,7 +21,8 @@ export class DeviceInference {
 // permissions, target checks, stored proposal and explicit confirmation.
 export function deviceConnection(userId: string, request: z.infer<typeof deviceRequest>) {
   let cursor = 0;
-  const config = { endpoint: deepseek, model: request.model, thinkingMode: request.thinkingMode };
+  const local = request.model === localModelId;
+  const config = { endpoint: local ? "lifeos:local" : deepseek, model: request.model, thinkingMode: request.thinkingMode };
   return {
     ...config,
     replay: request.answers.length > 0,
@@ -29,7 +30,7 @@ export function deviceConnection(userId: string, request: z.infer<typeof deviceR
       if (cursor !== request.answers.length) throw stale();
     },
     async complete(options: ChatOptions, json = false): Promise<string> {
-      const mode = runMode(config, !!options.complex);
+      const mode = local ? "fast" : runMode(config, !!options.complex);
       const payload = {
         model: request.model, messages: options.messages, deep: mode === "deep",
         limit: options.maxTokens ?? 800, json,

@@ -40,6 +40,14 @@ assert.throws(() => planActions([{ tool: "create_task", args: { title: "练习",
   [tool("create_task")], new Evidence(constrained), constrained), /不设置日期/);
 assert.throws(() => planActions([{ tool: "create_task", args: { title: "练习", schedule: {} } }],
   [tool("create_task")], new Evidence(constrained), constrained), /不设置日期/);
+const source = new Evidence(constrained);
+const sourceId = "cmxinternalnoteforplannedtask";
+source.targets.set(sourceId, "读书计划");
+const taskNotes = (notes: string, question = constrained) => planActions(
+  [{ tool: "create_task", args: { title: "演练", notes } }], [tool("create_task")], source, question).args.notes;
+assert.equal(taskNotes(sourceId), undefined);
+assert.equal(taskNotes("制作十张卡片"), "制作十张卡片");
+assert.equal(taskNotes(sourceId, "创建任务「演练」，备注为" + sourceId), sourceId);
 const requireRoute = createRequire(import.meta.url);
 assert.equal(new Set(tools.map(t => t.name)).size, tools.length);
 assert.deepEqual(new Set(Object.keys(routes)), new Set(tools.map(t => t.route)));

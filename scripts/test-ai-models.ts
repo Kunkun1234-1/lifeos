@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { deepseek, openai, modelId, modelParams, needsThinking, runLabel, runMode, runReceipt, type ModelConfig } from "../src/lib/ai-models";
 
+import { localModelId } from "../src/lib/ai-types";
+
+assert.equal(runLabel({ model: localModelId, mode: "fast", desktop: true }), "本机模型 · Qwen3 4B");
+assert.doesNotMatch(runLabel({ model: localModelId, mode: "provider" }), /本机/);
+
 const config: ModelConfig = { endpoint: deepseek, model: "deepseek-chat", thinkingMode: "auto" };
 assert.equal(modelId(deepseek, "deepseek-reasoner"), "deepseek-flash");
 assert.equal(modelId("https://example.org", "deepseek-chat"), "deepseek-chat");

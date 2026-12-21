@@ -1,5 +1,6 @@
 import { packager } from '@electron/packager';
 import selectionBinary from './build-desktop-native.mjs';
+import { buildLocalModel } from './build-desktop-local.mjs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -12,6 +13,7 @@ const require = createRequire(import.meta.url);
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const out = join(root, 'dist/desktop');
 await mkdir(out, { recursive: true });
+const localResources = buildLocalModel(out);
 
 function detectSigningIdentity() {
   if (process.env.LIFEOS_SIGN_IDENTITY) return process.env.LIFEOS_SIGN_IDENTITY;
@@ -60,7 +62,7 @@ try {
     executableName: 'LifeOS',
     appBundleId: 'com.kunkun1234.lifeos.desktop',
     appVersion: require('../apps/desktop/package.json').version,
-    buildVersion: '5',
+    buildVersion: '6',
     icon: iconPath,
     platform: 'darwin',
     arch: 'arm64',
@@ -69,7 +71,7 @@ try {
     overwrite: true,
     asar: true,
     prune: false,
-    extraResource: [selectionBinary],
+    extraResource: [selectionBinary, ...localResources],
     ignore: [/\/renderer\/assets\/_shot($|\/)/, /\/tests($|\/)/, /\/native($|\/)/, /\.md$/],
     extendInfo: {
       CFBundleDisplayName: 'LifeOS',
@@ -80,7 +82,11 @@ try {
   });
   const bundle = join(paths[0], 'LifeOS.app');
   const identity = detectSigningIdentity();
-  console.log(`Signing with identity: ${identity}`);
+  console.log('Signing desktop app' + (identity === '-' ? ' (ad hoc)' : ''));
+  if (localResources.length) {
+    execFileSync('/usr/bin/codesign', ['--force', '--sign', identity,
+      join(bundle, 'Contents/Resources/lifeos-infer')], { stdio: 'inherit' });
+  }
   execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', identity, bundle], { stdio: 'inherit' });
 
   const zipPath = join(out, 'LifeOS-mac-arm64.zip');

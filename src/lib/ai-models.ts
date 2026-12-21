@@ -1,4 +1,4 @@
-import type { AiRun, AiSettings, ThinkingMode } from "./ai-types";
+import { localModelId, type AiRun, type AiSettings, type ThinkingMode } from "./ai-types";
 
 export const deepseek = "https://api.deepseek.com";
 export const openai = "https://api.openai.com/v1";
@@ -66,6 +66,7 @@ export function runReceipt(config: ModelConfig, complex: boolean, tokens: unknow
 }
 
 export function runLabel(run: AiRun) {
+  if (run.desktop && run.model === localModelId) return "本机模型 · Qwen3 4B";
   const label = run.verified ? "深度思考" : run.mode === "deep" ? "已请求深度思考"
     : run.mode === "fast" ? "快速回答" : "模型默认";
   return (run.desktop ? "桌宠模型 · " : "") + label +
