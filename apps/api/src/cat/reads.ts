@@ -143,6 +143,23 @@ export function directoryBranch(nodes: Args[], root: { id?: string; title?: stri
   return result;
 }
 
+const pageKinds = new Map([
+  ["note", "笔记"], ["folder", "文件夹"], ["highlight", "高亮"],
+  ["quote", "语录"], ["link", "链接"], ["inspiration", "灵感"],
+]);
+
+// A notebook page can itself have children. Depth never determines the
+// page kind. Count just the scoped result, before the model preview is cut.
+export function directoryCounts(rows: Args[]) {
+  return {
+    文件夹数: rows.filter(n => n.kind === "folder").length,
+    笔记数: rows.filter(n => n.kind === "note").length,
+    其他类型数: rows.filter(n => n.kind !== "note" && n.kind !== "folder").length,
+    顶层条目数: rows.filter(n => n.parentId == null).length,
+    有上级的条目数: rows.filter(n => n.parentId != null).length,
+  };
+}
+
 function isBranch(value: unknown): value is { project: Args; milestones: unknown[]; tasks: unknown[] } {
   return isObject(value) && isObject(value.project) && Array.isArray(value.milestones) && Array.isArray(value.tasks);
 }
@@ -176,7 +193,7 @@ export function wishProgress(raw: Args) {
     })) : undefined };
 }
 
-export function projectRecords(tool: string, records: unknown): unknown {
+export function projectRecords(tool: string, records: unknown, readTopic = ""): unknown {
   if (isObject(records)) {
     if (tool === "get_project_tree" && isBranch(records)) return projectBranch(records);
     if (tool === "get_goal_tree" && Array.isArray(records.projects) && records.projects.every(isBranch)) {
@@ -212,7 +229,8 @@ export function projectRecords(tool: string, records: unknown): unknown {
       const nodes = records.nodes.filter(isObject);
       const titles = new Map(nodes.map(n => [n.id, n.title]));
       return nodes.map(({ id, title, kind, parentId, updatedAt, archived }) =>
-        ({ id, title, kind, parentId, 上级页面: parentId == null ? "顶层" : titles.get(parentId), updatedAt, archived }));
+        ({ id, title, kind, 页面类型: pageKinds.get(String(kind)) ?? "其他页面", parentId,
+          上级页面: parentId == null ? "顶层" : titles.get(parentId), updatedAt, archived }));
     }
     if (tool === "get_note_links" && Array.isArray(records.backlinks)) return records.backlinks;
     if (tool === "get_profile") {
@@ -256,7 +274,20 @@ export function projectRecords(tool: string, records: unknown): unknown {
         return { id, name, 状态: state, 当前可使用: status === "available", source, 获取花费金币: costGold,
           获取花费宝石: costGems, 核销金额分: costMoneyCents, redeemedAt, usedAt, discardedAt, description, tier, category };
       });
-      return { 可使用奖励数: rewards.filter(item => item.当前可使用).length, rewards,
+      const available = rewards.filter(item => item.当前可使用);
+      // Reward instances, pending redemptions and streak freezes are
+      // independent collections. Keep the full inventory for any write.
+      if (/可以使用|可以用|可使用|可用|能用/.test(readTopic) &&
+          !/已用|已使用|不可|不能|丢弃|使用过|历史|装备|称号|成就|金币余额|资源|命运点/.test(readTopic)) {
+        const pending = rewards.filter(item => item.状态 === "待核销");
+        return {
+          冻结券可用次数: isObject(freeze) ? freeze.count : undefined,
+          可直接使用的奖励数: available.length,
+          待核销奖励数: pending.length,
+          rewards: [...available, ...pending],
+        };
+      }
+      return { 可使用奖励数: available.length, rewards,
         currency, freeze: projectRecords("get_freezes", freeze), equipment, titles, achievements };
     }
     if (tool === "list_periodic_tasks" && Array.isArray(records.tasks)) {
@@ -287,6 +318,17 @@ export function projectRecords(tool: string, records: unknown): unknown {
     }
   }
   if (Array.isArray(records)) {
+    if (readTopic && tool === "list_projects") {
+      // The list contains task IDs and states, not task titles. The tree
+      // endpoint remains the source for individual tasks and milestones.
+      return records.filter(isObject).map(({ id, title, status, deliverable, startDate, deadline, completedAt,
+        goalId, goal, areaId, area, taskCount, taskDoneCount, tasks, xpReward, goldReward, gemsReward }) => ({
+        id, title, status, deliverable, startDate, deadline, completedAt, goalId, areaId, xpReward, goldReward, gemsReward,
+        关联目标: isObject(goal) ? goal.objective : undefined, 关联领域: isObject(area) ? area.name : undefined,
+        任务总数: taskCount, 已完成任务数: taskDoneCount,
+        已取消任务数: Array.isArray(tasks) ? tasks.filter(t => isObject(t) && t.status === "CANCELED").length : undefined,
+      }));
+    }
     if (tool === "list_events") {
       // Compare the actual event window, progress and claims on replay.
       // A changing millisecond countdown is not a change to the record.
@@ -399,7 +441,7 @@ export class Evidence {
         this.walletPlan = { livingTargetCents, savingsRateBps, carryLivingTarget };
       }
     }
-    let records = projectRecords(tool.name, raw);
+    let records = projectRecords(tool.name, raw, this.analysisOnly ? this.topic : "");
     if (tool.name === "get_notes_tree" && !args.q && Array.isArray(records)) {
       const title = folderName(this.topic);
       const id = !title && this.focus?.module === "notes" ? this.focus.id : undefined;
@@ -422,10 +464,6 @@ export class Evidence {
       const { gold, goldPerPull, ready, totalPulls, pullsSinceRare, pullsSinceEpic, fourStarPityAt, softPityAt, hardPityAt, recent } = raw;
       records = this.analysisOnly ? wishProgress(raw) :
         { gold, goldPerPull, ready, totalPulls, pullsSinceRare, pullsSinceEpic, fourStarPityAt, softPityAt, hardPityAt, recent };
-    }
-    if (this.analysisOnly && tool.name === "get_inventory" && isObject(records) && Array.isArray(records.rewards) &&
-        /可以使用|可以用|可使用|可用|能用/.test(this.topic) && !/全部|所有|已用|已使用|不可|不能|丢弃|使用过|历史|核销/.test(this.topic)) {
-      records = { ...records, rewards: records.rewards.filter(item => isObject(item) && item.当前可使用) };
     }
     if (tool.name === "energy_get_today" && /曲线|时段|逐时|每小时/.test(this.topic) && isObject(raw) && isObject(records)) {
       records = { ...records, curve: raw.curve };
@@ -484,7 +522,9 @@ export class Evidence {
         if (domain(tool) === "notes" && typeof item.updatedAt === "string") this.noteVersions.set(item.id, item.updatedAt);
       }
     }
-    return this.save(tool, args, data.length > 8000 ? visible : preview, truncated,
-      Array.isArray(records) ? records.length : undefined);
+    const detail = data.length > 8000 ? visible : preview;
+    const result = this.analysisOnly && tool.name === "get_notes_tree" && Array.isArray(records) ?
+      { 本次目录查询范围内统计: directoryCounts(records), 页面: detail } : detail;
+    return this.save(tool, args, result, truncated, Array.isArray(records) ? records.length : undefined);
   }
 }

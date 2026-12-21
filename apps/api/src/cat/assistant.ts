@@ -34,12 +34,15 @@ function summaryPolicy(evidence: Evidence) {
   const focus = evidence.calls.has("list_asset_transactions") ? "按已给出的月度合计、流水类别和资金方向回答。原支出与对应退款是两种流水，不重复计算。退款只说明退回的池，内部转账单列，不计入收支或退款。不推测资金来源。" :
     evidence.calls.has("get_gacha_status") ? "区分累计次数、最多还需次数和历史保底标记。按记录判断是否触发保底。奖池已配置不代表金币足够，说明当前能抽几次。不建议充值。" :
     evidence.calls.has("get_freezes") ? "列出冻结券可用和已用次数。记录没有单列补签卡，不推断补签功能或获取渠道。" :
-    evidence.calls.has("get_inventory") ? "根据物品的实际状态和可用数量回答。询问可用物品时只列可使用项，区分领取花费和使用成本。" :
+    evidence.calls.has("get_inventory") ? "询问可用物品时，分行说明冻结券可用次数、可直接使用的奖励名称与数量、待核销奖励数。不要遗漏冻结券，不把待核销算作可直接使用。获取花费不是使用成本，不推测用途或消耗方式。" :
     evidence.calls.has("get_analytics") ? "用经验变化合计、日期和实际记录天数描述成长。领域健康评分只有当前值，不推测历史变化，不把总经验归给某个领域。少于两次观察时说明趋势依据不足。" :
     evidence.calls.has("get_dashboard") ? "先用一句话列出当前等级 level、金币余额 currency.gold 和精力，再用一句话推荐下一项待办。不要复述完成记录，不推断解锁条件或健康值变化。总览任务仅是部分记录。" :
-    evidence.calls.has("get_milestone") ? "依据项目和里程碑记录报告实际名称、状态和已有的验收条件，不猜测任务或完成时间。" :
+    evidence.calls.has("get_milestone") || evidence.calls.has("list_milestones") ?
+      "依据项目和里程碑记录报告实际名称、状态和已有的验收条件。区分任务进度和里程碑状态，不猜测任务或完成时间。" :
+    evidence.calls.size === 1 && evidence.calls.has("list_projects") ?
+      "按项目名称、状态、实际交付物和任务完成数/总数回答。区分已取消和待办，根据用户问题给出下一步建议，不猜测日期、任务名称或依赖关系。" :
     evidence.calls.has("get_daily_task_week") ? "根据每项每日任务的 completedDates 和本周已打卡天数说明本周情况，不推断连续天数或漏打卡。" :
-    evidence.calls.has("get_notes_tree") ? "按上级页面说明目录中的父子关系，不能从标题推断正文。" :
+    evidence.calls.has("get_notes_tree") ? "依据目录统计和页面类型回答。顶层表示位置，笔记不能称为文件夹。文件夹数为零时明确说没有文件夹。根据上级页面说明父子关系，不能从标题推断类型或正文。" :
     evidence.calls.has("list_periodic_tasks") ? "按本期状态列出已打卡和待打卡的任务名。如用户要求改进建议，请为待打卡项给出一条具体建议。不要推断历史、连续天数或漏打卡。" :
     evidence.calls.has("get_goal_tree") || evidence.calls.has("get_project_tree") ?
       "根据目标、项目、里程碑和任务的实际归属简述结构。未分组的任务单列。" : "";

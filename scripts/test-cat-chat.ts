@@ -2,7 +2,7 @@ import "./test-ai-models";
 import "./test-cat-workflows";
 import { accessFor, checkAnswer, domain, modules, queryTopic } from "../apps/api/src/cat/scope";
 import { taskCountRequest, monthRequest } from "../apps/api/src/cat/facts";
-import { directoryBranch, expectedRead, initialRead, projectRecords, wishProgress } from "../apps/api/src/cat/reads";
+import { directoryBranch, directoryCounts, expectedRead, initialRead, projectRecords, wishProgress } from "../apps/api/src/cat/reads";
 import { balancePools, describeBalances, describeTransaction } from "../apps/api/src/cat/balance";
 import assert from "node:assert/strict";
 import { label, proposal, readOnly, schemaFor, summarize, tools } from "../apps/api/src/cat/tools";
@@ -145,6 +145,14 @@ assert.doesNotMatch(JSON.stringify(stash), /storeId|redeemedCount|45/);
 const inventoryTargets = new Map<string, string>();
 summarize(stash, inventoryTargets);
 assert.equal(inventoryTargets.get("ticket"), "休息券");
+const usable = projectRecords("get_inventory", { freeze: { count: 1 }, rewards: [
+  { status: "used", reward: { name: "午休券" } },
+  { status: "pending_fulfillment", reward: { name: "兑换券" } },
+  { status: "available", reward: { name: "休息券" } },
+], titles: { other: true } }, "分析我的背包中可以使用的东西");
+assert.match(JSON.stringify(usable), /"冻结券可用次数":1,"可直接使用的奖励数":1,"待核销奖励数":1/);
+assert.match(JSON.stringify(usable), /休息券.*兑换券/);
+assert.doesNotMatch(JSON.stringify(usable), /午休券|titles/);
 const pass = projectRecords("get_battle_pass", { level: 0, cappedXp: 160, cap: 6000,
   xpIntoLevel: 160, xpForNext: 300, progress: 160 / 300 });
 assert.match(JSON.stringify(pass), /"升到下一级还差经验":140/);
@@ -167,8 +175,12 @@ assert.equal(expectedRead("notes", "请总结笔记「文件夹结构」的正�
 const directory = projectRecords("get_notes_tree", { nodes: [
   { id: "a", title: "阅读", kind: "folder", parentId: null },
   { id: "b", title: "摘录", kind: "note", parentId: "a" },
-] }) as { 上级页面: string }[];
+] }) as { 上级页面: string; 页面类型: string }[];
 assert.deepEqual(directory.map(n => n.上级页面), ["顶层", "阅读"]);
+assert.deepEqual(directory.map(n => n.页面类型), ["文件夹", "笔记"]);
+assert.deepEqual(directoryCounts([...directory, { kind: "link", parentId: "b" }]),
+  { 文件夹数: 1, 笔记数: 1, 其他类型数: 1, 顶层条目数: 1, 有上级的条目数: 2 });
+assert.equal(directoryCounts([{ title: "资源库", kind: "note", parentId: null }]).文件夹数, 0);
 assert.deepEqual(initialRead("notes", "请分析「阅读」文件夹下的层级，列出它的子页面。"),
   { name: "get_notes_tree", args: { flat: true } });
 assert.deepEqual(initialRead("notes", "搜索知识库目录中含有「读书」的文件夹"),
@@ -181,6 +193,11 @@ assert.equal(directoryBranch([{ id: "a", parentId: "b" }, { id: "b", parentId: "
 const branch = { project: { id: "p", title: "晨读" }, milestones: [{ id: "m", title: "大纲" }],
   tasks: [{ id: "t", title: "读三篇", milestoneId: "m", project: { userId: "private" } }] };
 const tree = JSON.stringify(projectRecords("get_goal_tree", { goal: { objective: "学习" }, projects: [branch] }));
+const progress = projectRecords("list_projects", [{ id: "p", title: "阅读", deliverable: "读书手册", status: "active",
+  tasks: [{ id: "private", status: "CANCELED" }, { id: "private2", status: "DONE" }], taskCount: 2, taskDoneCount: 1,
+}], "分析我的项目「阅读」目前的状态");
+assert.match(JSON.stringify(progress), /读书手册.*"任务总数":2,"已完成任务数":1,"已取消任务数":1/);
+assert.doesNotMatch(JSON.stringify(progress), /private/);
 assert.match(tree, /读三篇/);
 assert.match(tree, /"milestoneId":"m"/);
 assert.doesNotMatch(tree, /private/);
