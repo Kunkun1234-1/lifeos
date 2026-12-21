@@ -10,6 +10,7 @@ import { checkRefund, transactionDraft, walletDraft } from "./wallet-draft";
 import { appendDestination, moveDestination, namedNoteChange, noteTarget, sourceNoteTitle } from "./knowledge";
 import { quoted } from "./phrases";
 import { FREEZE_COST_GOLD } from "@/lib/inventory";
+import { noteMoveVersion } from "@/lib/note-tree-version";
 import { normalizeEventMetric, type EventMetric } from "@/lib/events";
 
 const eventMetrics = {
@@ -106,6 +107,9 @@ export function planActions(operations: z.infer<typeof operation>[], writes: Too
       const dest = moveDestination(question);
       const matches = (q: string) => pages.filter(r => r.title.toLowerCase() === q.toLowerCase());
       const origins = source ? matches(source) : [];
+      if (sourceNoteTitle(question) && !origins.some(r => r.id === args.id)) {
+        throw new Error("没有查到所指标题的原页面，请核对后再移动。");
+      }
       if (operations.length === 1 && !evidence.focus && origins.length &&
           (origins.length !== 1 || origins[0].id !== args.id)) {
         throw new Error("请核对要移动的原页面，同名时请用户指明。");
@@ -171,6 +175,12 @@ export function planActions(operations: z.infer<typeof operation>[], writes: Too
         price.costMoneyCents > 0 && "账本自由池 ¥" + (price.costMoneyCents / 100).toFixed(2),
       ].filter(Boolean).join(" 和 ");
       action.warning = cost ? "将扣除 " + cost + "。" + (price.costMoneyCents ? "只记入应用账本。" : "") : "本次无需额外扣款。";
+    }
+    if (tool === "move_note") {
+      const source = evidence.noteVersions.get(String(args.id));
+      const parent = args.parentId ? evidence.noteVersions.get(String(args.parentId)) : undefined;
+      if (!source || (args.parentId && !parent)) throw new Error("请查询原页面和目标目录的当前版本。");
+      action.noteVersion = noteMoveVersion(source, parent);
     }
     if (tool === "update_note" || tool === "append_note") {
       const title = appendTo || sourceNoteTitle(question);

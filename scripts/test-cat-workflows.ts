@@ -385,6 +385,10 @@ const move = (parentId: string | null, q = moving) => planActions([
 ], [tool("move_note")], tree, q);
 assert.throws(() => move(movedPageId), /自身/);
 assert.throws(() => move(null), /目标父页面/);
+assert.throws(() => move(folderId), /当前版本/);
+tree.noteVersions.set(movedPageId, "2026-12-01T00:00:00.000Z");
+tree.noteVersions.set(folderId, "2026-12-02T00:00:00.000Z");
+assert.equal(move(folderId).noteVersion, "2026-12-01T00:00:00.000Z/2026-12-02T00:00:00.000Z");
 assert.equal(move(folderId).args.parentId, folderId);
 assert.equal(move(null, "将笔记「把会议移到周六」移到根目录").args.parentId, null);
 tree.remember({ module: "notes", id: "c" + "d".repeat(24), title: "周末", folder: true });

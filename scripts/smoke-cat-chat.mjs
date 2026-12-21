@@ -74,7 +74,13 @@ async function account() {
     method: input ? "POST" : "GET", body: JSON.stringify(input), redirect: "error", signal: AbortSignal.timeout(10000),
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
   });
-  return { id, request };
+  const move = (pageId, parentId, position, version) => fetch(base + "/api/notes/" + pageId + "/move", {
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
+    body: JSON.stringify({ parentId, position }),
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json",
+      ...(version && { "If-Match": JSON.stringify(version) }) },
+  });
+  return { id, request, move };
 }
 
 const probe = createServer();
@@ -403,6 +409,59 @@ try {
   assert.equal(absent.turns[0].action, undefined);
   assert.match(absent.turns[0].answer, /没有找到同名/);
   assert.equal(chatCalls().length, before);
+  const library = await account();
+  const addPage = (title, position, parentId = null) => db.note.create({ data: {
+    title, position, parentId, body: title + "正文", userId: library.id,
+  } });
+  const movingPage = await addPage("练习", 0);
+  const neighbor = await addPage("收件箱", 1);
+  const destination = await addPage("目标目录", 2);
+  const firstChild = await addPage("子页面", 0, destination.id);
+  const version = (a, b) => a.updatedAt.toISOString() + "/" + (b?.updatedAt.toISOString() ?? "root");
+  const readPage = id => db.note.findUniqueOrThrow({ where: { id } });
+  const moveInto = () => library.move(movingPage.id, destination.id, 0, version(movingPage, destination));
+  assert.equal((await other.move(movingPage.id, null, 1)).status, 404);
+  assert.equal((await library.move(movingPage.id, note.id, 1)).status, 400);
+  assert.equal((await library.move(destination.id, firstChild.id, 0)).status, 400);
+  assert.equal((await moveInto()).status, 200);
+  const moved = await readPage(movingPage.id);
+  assert.equal(moved.parentId, destination.id);
+  assert.equal(moved.position, 0);
+  const untouched = async (page, position) => {
+    const now = await readPage(page.id);
+    assert.deepEqual(now, { ...page, position });
+  };
+  await untouched(neighbor, 0);
+  await untouched(destination, 1);
+  await untouched(firstChild, 1);
+  assert.equal((await moveInto()).status, 409, "a move based on a stale source must not be replayed");
+  assert.equal((await library.move(moved.id, destination.id, 1)).status, 200);
+  await untouched(firstChild, 0);
+  assert.equal((await library.move(moved.id, null, 0, version(await readPage(moved.id)))).status, 200);
+  await untouched(neighbor, 1);
+  await untouched(destination, 2);
+  const beforeRename = version(await readPage(moved.id), destination);
+  await db.note.update({ where: { id: destination.id }, data: { title: "新名称" } });
+  assert.equal((await library.move(moved.id, destination.id, 0, beforeRename)).status, 409);
+  assert.equal((await readPage(moved.id)).parentId, null);
+  await untouched(neighbor, 1);
+  // Concurrent confirmations based on one draft must not both win, even
+  // when moving to the start of a long list shifts every other position.
+  const siblings = Array.from({ length: 500 }, (_, i) => ({
+    userId: library.id, parentId: destination.id, position: i + 1, title: "资料 " + i, body: "",
+  }));
+  await db.note.createMany({ data: siblings });
+  const children = () => db.note.findMany({ where: { userId: library.id, parentId: destination.id },
+    orderBy: { position: "asc" }, select: { id: true, position: true, updatedAt: true } });
+  const beforeShift = await children();
+  const moveVersion = version(await readPage(moved.id), await readPage(destination.id));
+  const concurrentMove = () => library.move(moved.id, destination.id, 0, moveVersion);
+  const attempts = await Promise.all([concurrentMove(), concurrentMove()]);
+  assert.deepEqual(attempts.map(r => r.status).sort(), [200, 409]);
+  const afterShift = await children();
+  assert.equal(afterShift[0].id, moved.id);
+  assert.deepEqual(afterShift.slice(1), beforeShift.map(row => ({ ...row, position: row.position + 1 })));
+  console.log("Note moves passed: sibling edit times, tree order, scoped targets and stale confirmations");
   console.log("Desktop provider passed: scoped note, no key or fallback, stale response, confirmation, replay");
   console.log("Cat API smoke passed: knowledge, privacy, proposals, concurrency, receipts, stale edits, cancellation");
 } finally {

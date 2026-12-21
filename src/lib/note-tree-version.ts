@@ -7,6 +7,10 @@ export const treeFields = {
 
 type Row = NoteTrashNode & { updatedAt: Date };
 
+export function noteMoveVersion(source: string, parent?: string) {
+  return source + "/" + (parent ?? "root");
+}
+
 // A folder's own timestamp does not change when a child is edited or moved.
 // Bind the confirmation to the exact set of affected pages, not their contents.
 export function noteTreeVersion(rows: Row[], affected: string[], detached: string[] = []) {
