@@ -253,6 +253,40 @@ try {
   }
   assert.equal(chatCalls().length, 7);
   console.log("Local module examples passed without a model:", examples.length);
+  // The device owns inference only. Neither a pending request nor a forged
+  // answer may trigger writes or cause a fallback to the server credential.
+  const device = await account();
+  const fixture = await db.note.create({ data: { userId: device.id, title: "练习", body: "桌宠演练 2713" } });
+  const viaDevice = (answers = []) => ({
+    revision: 0, personal: true, noteId: fixture.id, question: "总结当前笔记并创建任务",
+    device: { model: "deepseek-flash", thinkingMode: "fast", answers },
+  });
+  const before = chatCalls().length;
+  const directDevice = await device.request("conversations", { ...viaDevice(), question: "阅读当前笔记" });
+  assert.equal(directDevice.status, 201);
+  assert.match((await directDevice.json()).turns[0].answer, /2713/);
+  const pending = await device.request("conversations", viaDevice());
+  assert.equal(pending.status, 202);
+  const { devicePrompt } = await pending.json();
+  assert.equal(devicePrompt.json, true);
+  assert.equal(devicePrompt.deep, false);
+  assert(!("key" in devicePrompt));
+  assert.match(devicePrompt.messages.at(-1).content, /2713/);
+  const response = { tag: devicePrompt.tag, content: JSON.stringify({ tool: "create_task", args: { title: "桌宠演练任务" } }) };
+  assert.equal((await device.request("conversations", viaDevice([{ ...response, tag: "0".repeat(64) }]))).status, 409);
+  const plan = await device.request("conversations", viaDevice([response]));
+  assert.equal(plan.status, 201);
+  const planned = await plan.json();
+  assert.equal(planned.turns[0].aiRun.desktop, true);
+  assert.equal(planned.turns[0].action.status, "pending");
+  assert.equal(await db.task.count({ where: { userId: device.id } }), 0);
+  const approved = decision(planned);
+  assert.equal((await other.request("actions", approved)).status, 404);
+  assert.equal((await device.request("actions", approved)).status, 200);
+  assert.equal((await device.request("actions", approved)).status, 409);
+  assert.equal(await db.task.count({ where: { userId: device.id, title: "桌宠演练任务" } }), 1);
+  assert.equal(chatCalls().length, before);
+  console.log("Desktop provider passed: scoped note, no key or fallback, stale response, confirmation, replay");
   console.log("Cat API smoke passed: knowledge, privacy, proposals, concurrency, receipts, stale edits, cancellation");
 } finally {
   if (api.exitCode == null && api.signalCode == null) {

@@ -60,7 +60,7 @@ try {
     executableName: 'LifeOS',
     appBundleId: 'com.kunkun1234.lifeos.desktop',
     appVersion: require('../apps/desktop/package.json').version,
-    buildVersion: '4',
+    buildVersion: '5',
     icon: iconPath,
     platform: 'darwin',
     arch: 'arm64',

@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('lifeosDesktop', {
   hidePet: () => ipcRenderer.invoke('app:pet-hide'),
   openPetSettings: () => ipcRenderer.invoke('app:pet-settings'),
   openAI: mode => ipcRenderer.invoke('app:ai-open', mode),
+  assistantModel: enabled => ipcRenderer.invoke('app:assistant-model', enabled),
+  assistantComplete: prompt => ipcRenderer.invoke('app:assistant-complete', prompt),
   onAssistantRequest: callback => {
     const handler = (_, draft) => callback(draft);
     ipcRenderer.on('app:assistant-open', handler);

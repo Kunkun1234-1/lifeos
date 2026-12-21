@@ -57,6 +57,9 @@
 .example button svg { color: var(--fg-muted); }
 .side, .chat { min-height: 0; display: flex; flex-direction: column; }
 .side { padding: 18px 12px 10px; background: var(--tint); gap: 10px; }
+.side .device { justify-content: flex-start; }
+.side .device[aria-pressed=true], .deviceInfo { color: var(--accent-strong); }
+.deviceInfo { font-size: 12px; margin-block: 2px 5px; }
 .side strong { margin: 12px 8px 0; font-size: 12px; font-weight: 550; color: var(--fg-subtle); }
 .threadSearch { display: flex; align-items: center; gap: 6px; padding: 0 10px; min-height: 38px; border-radius: 10px; background: var(--bg-elevated); color: var(--fg-muted); }
 .threadSearch:focus-within { box-shadow: var(--ring); }

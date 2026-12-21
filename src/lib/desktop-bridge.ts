@@ -1,5 +1,6 @@
 import type { CompanionTimer } from "@/lib/companion";
 import type { DesktopPetConfig } from "@/lib/desktop-pet";
+import type { DeviceAnswer, DeviceModel, DevicePrompt } from "@/lib/ai-types";
 import type { CompanionSyncPayload } from "@/lib/native-companion";
 
 export type DesktopCompanionAction = {
@@ -21,6 +22,8 @@ export interface LifeOSDesktopBridge {
   openPetSettings(): Promise<void>;
   openAI(mode?: "translate" | "chat"): Promise<void>;
   onAssistantRequest?(callback: (draft: string) => void): () => void;
+  assistantModel?(enabled: boolean): Promise<{ config?: DeviceModel; error?: string }>;
+  assistantComplete?(prompt: DevicePrompt): Promise<{ answer?: DeviceAnswer; error?: string }>;
   configurePet(patch: Partial<DesktopPetConfig>): Promise<DesktopPetConfig>;
   syncCompanion(payload: CompanionSyncPayload): Promise<boolean>;
   getCompanionState(): Promise<{

@@ -346,6 +346,9 @@ function createMainWindow() {
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload-main.cjs'),
+      // A temporary login for desktop integration tests never reads or
+      // overwrites an existing browser session.
+      ...(process.env.LIFEOS_TEMPORARY_WEB_SESSION === '1' ? { partition: 'lifeos-temporary' } : {}),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -639,6 +642,16 @@ if (!app.requestSingleInstanceLock()) {
     const icon = nativeImage.createFromPath(path.join(__dirname, 'tray.png'));
     ai = createDesktopAI({
       openAssistant: createAssistantBridge({ ipcMain, trustedMain, openMainWindow }),
+      trustedMain,
+      confirmModel: async model => {
+        const result = await dialog.showMessageBox(mainWin, {
+          type: 'question', buttons: ['允许本次使用', '取消'], defaultId: 1, cancelId: 1,
+          message: '让猫猫问答使用桌宠的 DeepSeek 连接？',
+          detail: '当前对话窗口的问题、上下文和按需查询的资料将由本机发给 ' + model +
+            '。模型回答会返回 LifeOS 保存和校验。密钥留在本机，费用由此 DeepSeek 账号承担。\n\n关闭问答即停止授权，每次最多 30 分钟或 40 次模型调用。修改记录仍需确认。',
+        });
+        return result.response === 0;
+      },
       bounds: (width, height) => bubbleBounds(win.getBounds(), currentArea(), width, height),
       onMenuRefresh: () => refreshMenus(),
       onActivity: phase => {

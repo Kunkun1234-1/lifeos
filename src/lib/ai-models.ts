@@ -68,5 +68,6 @@ export function runReceipt(config: ModelConfig, complex: boolean, tokens: unknow
 export function runLabel(run: AiRun) {
   const label = run.verified ? "深度思考" : run.mode === "deep" ? "已请求深度思考"
     : run.mode === "fast" ? "快速回答" : "模型默认";
-  return label + (run.reasoningTokens ? " · " + run.reasoningTokens.toLocaleString("zh-CN") + " 推理 tokens" : "");
+  return (run.desktop ? "桌宠模型 · " : "") + label +
+    (run.reasoningTokens ? " · " + run.reasoningTokens.toLocaleString("zh-CN") + " 推理 tokens" : "");
 }

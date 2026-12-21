@@ -5,7 +5,7 @@ import { prisma } from "./prisma";
 import type { AiEndpoint, AiRun, AiSettings, ThinkingMode } from "./ai-types";
 import { deepseek, openai, modelId, modelParams, providerFor, runMode, runReceipt, type ModelConfig } from "./ai-models";
 
-type ChatOptions = {
+export type ChatOptions = {
   messages: { role: "system" | "user" | "assistant"; content: string }[];
   maxTokens?: number;
   temperature?: number;
@@ -16,7 +16,7 @@ type ChatOptions = {
   onUsage?: (run: AiRun) => void;
 };
 
-type Connection = ModelConfig & { key: string };
+type Connection = ModelConfig & { key: string; serverDefault?: boolean };
 
 export class LLMError extends Error {
   constructor(message: string, public status = 502) {
@@ -27,6 +27,15 @@ export class LLMError extends Error {
 
 const serverModel = () => process.env.DEEPSEEK_MODEL?.trim() || "deepseek-flash";
 const serverEndpoint = () => (process.env.DEEPSEEK_BASE_URL?.trim() || deepseek).replace(/\/+$/, "");
+
+// Dashboard pastes can include an entire Authorization header, paired
+// quotes or a literal trailing line break. Never rewrite a personal key.
+function serverCredential() {
+  const raw = process.env.DEEPSEEK_API_KEY?.trim() ?? "";
+  if (serverEndpoint() !== deepseek) return raw;
+  return raw.replace(/(?:\\r)?\\n$/, "").trim()
+    .replace(/^(['"])(.+)\1$/, "$2").replace(/^(?:Authorization:\s*)?Bearer\s+/i, "").trim();
+}
 
 // Only administrator-approved destinations may receive credentials. Never follow redirects.
 function endpoints(): AiEndpoint[] {
@@ -71,7 +80,7 @@ function openKey(row: AiConnection) {
 export async function aiState(userId: string) {
   const row = await prisma.aiConnection.findUnique({ where: { userId } });
   const providers = endpoints();
-  const serverKey = process.env.DEEPSEEK_API_KEY?.trim();
+  const serverKey = serverCredential();
   const enabled = row?.enabled ?? true;
   const thinkingMode: ThinkingMode = row?.thinkingMode === "deep" || row?.thinkingMode === "fast" ? row.thinkingMode : "auto";
   const defaultModel = modelId(serverEndpoint(), serverModel());
@@ -83,7 +92,7 @@ export async function aiState(userId: string) {
       } catch { /* Key rotation requires re-entry. Never fall back to a different provider. */ }
     }
   } else if (serverKey) {
-    connection = { endpoint: serverEndpoint(), key: serverKey, model: defaultModel, thinkingMode };
+    connection = { endpoint: serverEndpoint(), key: serverKey, model: defaultModel, thinkingMode, serverDefault: true };
   }
   const settings: AiSettings = {
     endpoints: providers, thinkingMode, serverProvider: providerFor(serverEndpoint()), serverModel: serverKey ? defaultModel : null,
@@ -122,7 +131,12 @@ export async function chat(connection: Connection, opts: ChatOptions, json = fal
       if (!res.ok) {
         if (canRetry && [400, 422].includes(res.status) &&
           /response[_ ]format|json[_ ](?:object|mode)/i.test((await res.text()).slice(0, 2000))) continue;
-        if ([401, 403].includes(res.status)) throw new LLMError("模型服务拒绝了密钥，请在设置中检查。");
+        if ([401, 402, 403].includes(res.status)) {
+          const issue = res.status === 401 ? "密钥无效或已过期" : res.status === 402 ? "额度不足" : "没有访问权限";
+          throw new LLMError(connection.serverDefault
+            ? "服务器默认模型" + issue + "。可在 AI 模型设置中选择个人连接。"
+            : "当前模型" + issue + "，请在 AI 模型设置中检查个人连接。");
+        }
         if (res.status === 429) throw new LLMError("模型请求过于频繁或额度不足，请稍后再试。", 429);
         if ([400, 404, 422].includes(res.status)) throw new LLMError("请检查模型名称和接口兼容性。");
         throw new LLMError("模型服务暂时不可用，请稍后再试。");

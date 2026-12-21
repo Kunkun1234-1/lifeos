@@ -12,6 +12,7 @@ import { memoryKey, useCatMemory } from "@/hooks/use-cat-memory";
 import { recall } from "@/lib/cat-memory";
 import { useAiSettings } from "@/hooks/use-ai-settings";
 import { api } from "@/lib/fetcher";
+import { sendCatRequest } from "@/lib/cat-request";
 import { getDesktopBridge } from "@/lib/desktop-bridge";
 import { runLabel } from "@/lib/ai-models";
 import { libraryQuestion, referencesOpenNote } from "@/lib/assistant-pages";
@@ -41,6 +42,23 @@ export function CatChat() {
   const [draft, setDraft] = useState("");
   const [desktopDraft, setDesktopDraft] = useState("");
   const [error, setError] = useState("");
+  const bridge = open ? getDesktopBridge() : null;
+  const model = useMutation({
+    mutationFn: async (enable: boolean) => {
+      const choice = await bridge?.assistantModel?.(enable);
+      if (choice?.error) throw new Error(choice.error);
+      return choice?.config;
+    },
+    onError(e) { setError(e.message); },
+  });
+  const resetModel = model.reset;
+  useEffect(() => {
+    if (!open) return;
+    return () => {
+      resetModel();
+      void getDesktopBridge()?.assistantModel?.(false).catch(() => {});
+    };
+  }, [open, userId, resetModel]);
   const preferenceKey = "lifeos-cat-context:" + userId;
   const [personal, setPersonal] = useState(() => {
     try { return localStorage.getItem(preferenceKey) !== "off"; }
@@ -80,12 +98,12 @@ export function CatChat() {
   const send = useMutation({
     mutationFn: async (request: string | LibraryQuery) => {
       if (personal && noteId) await flushPendingNotes();
-      return api<CatConversation>(path, { method: "POST", json: {
+      return sendCatRequest({
         id: active ?? undefined, personal, revision: current.data?.revision ?? 0,
         ...(typeof request === "string"
           ? { question: request, noteId: personal && referencesOpenNote.test(request) ? noteId : undefined }
           : { library: request }),
-      } });
+      }, model.data);
     },
     onSuccess(thread, question) {
       cache.setQueryData(detailKey(thread.id), thread);
@@ -133,10 +151,10 @@ export function CatChat() {
       void current.refetch();
     },
   });
-  const busy = send.isPending || remove.isPending || decision.isPending;
+  const busy = send.isPending || remove.isPending || decision.isPending || model.isPending;
   const status = current.data?.turns.at(-1)?.action?.status;
   const waiting = status === "pending" || status === "running";
-  const linked = !!settings.data?.configured;
+  const linked = !!model.data || !!settings.data?.configured;
   const full = (current.data?.turns.length ?? 0) >= 50;
   const unavailable = busy || waiting || (!linked && !personal) || !userId || full || (!!active && !current.data);
   const prompts = personal ? (noteId ? [linked ? "总结当前笔记" : "阅读当前笔记", "查看我的知识库", "给当前笔记追加「待补充」"]
@@ -236,6 +254,10 @@ export function CatChat() {
                 </div>)}
           </div>
           {history && error && <p role="alert">{error}</p>}
+          {bridge?.assistantModel && bridge.assistantComplete && <button className={styles.device} disabled={busy}
+            aria-pressed={!!model.data} onClick={() => { setError(""); model.mutate(!model.data); }}>
+            <MessageCircle />{model.isPending ? "正在连接…" : model.data ? "切回账号连接" : "用桌宠模型"}
+          </button>}
           <Link href="/settings#settings-ai" onClick={() => setOpen(false)}><Settings2 />AI 模型设置</Link>
         </aside>
         <div className={styles.chat}>
@@ -334,6 +356,7 @@ export function CatChat() {
                 {preview ? "返回对话" : "今日概览"}<ChevronDown /></button>
             </div>}
           </div>}
+          {model.data && <span className={styles.deviceInfo}>桌宠模型 · {model.data.model}</span>}
           {error && <p role="alert">{error}</p>}
           {waiting ? null : full ? <button className={styles.connect} onClick={() => choose(null)}>已聊满 50 轮，开启新对话</button>
             : !linked && !personal && !settings.isPending ? <Link className={styles.connect} href="/settings#settings-ai" onClick={() => setOpen(false)}>

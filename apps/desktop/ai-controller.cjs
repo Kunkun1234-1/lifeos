@@ -4,6 +4,7 @@ const { pathToFileURL } = require('node:url');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const { createVault } = require('./ai-vault.cjs');
+const { registerAssistantModel } = require('./assistant-model.cjs');
 const { setPanelWorkspaces } = require('./panel-workspaces.cjs');
 const { requestCompletion, cleanRequest } = require('./ai-client.cjs');
 
@@ -12,9 +13,10 @@ const TRANSLATE_SHORTCUT = 'CommandOrControl+Alt+T';
 const CHAT_SHORTCUT = 'CommandOrControl+Alt+A';
 const BUBBLE_WIDTH = 344;
 
-function createDesktopAI({ bounds, onActivity, onMenuRefresh, openAssistant }) {
+function createDesktopAI({ bounds, onActivity, onMenuRefresh, openAssistant, trustedMain, confirmModel }) {
   const vault = createVault(app.getPath('userData'), safeStorage);
   const ready = vault.load();
+  const revokeModel = registerAssistantModel({ ipcMain, vault, ready, trustedMain, confirm: confirmModel });
   const url = pathToFileURL(path.join(__dirname, 'renderer/assistant.html')).href;
 
   let panel = null;
@@ -411,6 +413,7 @@ function createDesktopAI({ bounds, onActivity, onMenuRefresh, openAssistant }) {
     requirePanel(event);
     await ready;
     await vault.save({ key: input?.key, model: input?.model || vault.status().model });
+    revokeModel();
     state.error = '';
     state.hint = '';
     publish();
@@ -420,6 +423,7 @@ function createDesktopAI({ bounds, onActivity, onMenuRefresh, openAssistant }) {
     requirePanel(event);
     cancel(false);
     await ready;
+    revokeModel();
     await vault.clear();
     publish();
     return vault.status();
@@ -518,6 +522,7 @@ function createDesktopAI({ bounds, onActivity, onMenuRefresh, openAssistant }) {
       }
     },
     dispose: () => {
+      revokeModel();
       stopSelectionWatcher();
       cancel(false);
       clearTimeout(publishHandle);

@@ -3,6 +3,7 @@ export type ThinkingMode = typeof thinkingModes[number];
 export type AiRun = {
   model: string;
   mode: "deep" | "fast" | "provider";
+  desktop?: boolean;
   reasoningTokens?: number;
   verified?: boolean;
 };
@@ -92,6 +93,18 @@ export type CatTurn = {
 };
 
 export type CatConversation = CatThread & { turns: CatTurn[] };
+
+// No credentials, endpoints or executable actions cross the desktop bridge.
+export type DeviceModel = { model: "deepseek-flash" | "deepseek-v4-pro"; thinkingMode: ThinkingMode };
+export type DevicePrompt = {
+  tag: string;
+  model: DeviceModel["model"];
+  messages: { role: "system" | "user" | "assistant"; content: string }[];
+  json: boolean;
+  deep: boolean;
+  limit: number;
+};
+export type DeviceAnswer = { tag: string; content: string };
 
 export type CatContext = {
   energy: string;

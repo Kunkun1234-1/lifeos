@@ -5,6 +5,7 @@ import { libraryScopes, type CatTurn } from "@/lib/ai-types";
 import { libraryQuestion } from "@/lib/assistant-pages";
 import { z } from "zod";
 import { reply } from "../../../../cat/assistant";
+import { deviceConnection, DeviceInference, deviceRequest } from "../../../../cat/device";
 import { noteList } from "../../../../cat/direct";
 import { previewNoteChanges } from "../../../../cat/actions";
 import { accessFor, blockedRead, modules } from "../../../../cat/scope";
@@ -24,6 +25,7 @@ const Thread = z.object({
 const Send = z.union([
   Thread.extend({
     personal: z.boolean().default(false), noteId: z.string().cuid().optional(),
+    device: deviceRequest.optional(),
     question: z.string().trim().min(1).max(2000),
   }),
   Thread.extend({
@@ -64,6 +66,8 @@ export async function POST(req: Request) {
   }
   try {
     const { personal } = parsed.data;
+    const device = "device" in parsed.data && parsed.data.device
+      ? deviceConnection(userId, parsed.data.device) : null;
     const memory = personal && !library && !blockedRead(question) ? await getMemory(userId) : null;
     const recordRequest = /^(?:猫猫[，, ]*)?(?:请|麻烦)?(?:你)?(?:帮我)?记(?:一下|下)/.test(question)
       && (Object.values(modules).some(re => re.test(question)) || accessFor(question).action);
@@ -86,9 +90,10 @@ export async function POST(req: Request) {
         : !facts.length ? "这次没有保存。请用一句简短的话描述固定习惯或偏好，避免临时安排和敏感信息。"
         : "记住了。下次新建对话时，我也会参考这个偏好。" };
     } else {
-      turn = await reply(userId, await getLLM(userId), turns, question, personal, relevant,
+      turn = await reply(userId, device ?? await getLLM(userId), turns, question, personal, relevant,
         personal && "noteId" in parsed.data ? parsed.data.noteId : undefined);
     }
+    device?.checkComplete();
     if (turn.action) {
       const error = await previewNoteChanges(userId, turn.action);
       if (error) return Response.json({ error }, { status: 409 });
@@ -112,6 +117,9 @@ export async function POST(req: Request) {
     });
     return Response.json(saved, { status: id ? 200 : 201 });
   } catch (e) {
+    if (e instanceof DeviceInference) return Response.json({ devicePrompt: e.prompt }, {
+      status: 202, headers: { "Cache-Control": "private, no-store" },
+    });
     if (e instanceof ThreadConflict) return conflict();
     if (e instanceof MemoryConflict) return changed();
     if (e instanceof LLMError) return Response.json({ error: e.message }, { status: e.status });
