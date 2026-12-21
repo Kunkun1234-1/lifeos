@@ -1,4 +1,5 @@
 import { quoted } from "./phrases";
+import { describeTransaction } from "./balance";
 import type { WalletPlan } from "./wallet-draft";
 import { monthKey } from "@/lib/finance";
 import { REGEN_INTERVAL_MS } from "@/lib/resin";
@@ -30,6 +31,8 @@ export function expectedRead(key: Module, text: string) {
     ? "list_asset_transactions" : "get_assets";
   if (key === "review") return /本周总结|本周周报/.test(text) ? "get_week_summary" : "list_reviews";
   if (key === "energy") return /报告|周|月|趋势|昨天/.test(text) ? "energy_get_report" : "energy_get_today";
+  if (key === "periodic-tasks" && /每日任务|日常任务/.test(text) &&
+      /周视图|本周|这周|这一周/.test(text) && !/每周任务|周常任务|每月任务|月常任务/.test(text)) return "get_daily_task_week";
   if (key === "projects" && /项目结构|项目树/.test(text)) return "get_project_tree";
   if (key === "goals" && /目标结构|目标树/.test(text)) return "get_goal_tree";
   return null;
@@ -65,6 +68,7 @@ export function initialRead(key: Module, text: string): { name: string; args: Ar
   if (key === "principles") return { name: "list_principles", args: /归档/.test(text) ? { archived: true } : {} };
   if (key === "decisions") return { name: "list_decisions", args: {} };
   if (key === "periodic-tasks" && !/昨天|明天|上周|下周|上月|下月|\d/.test(text)) {
+    if (expected === "get_daily_task_week") return { name: expected, args: {} };
     const frequency = /月/.test(text) ? "MONTHLY" : /周任务|每周/.test(text) ? "WEEKLY" : /每日|日常/.test(text) ? "DAILY" : undefined;
     if (frequency) return { name: "list_periodic_tasks", args: { frequency } };
   }
@@ -81,7 +85,8 @@ export function initialRead(key: Module, text: string): { name: string; args: Ar
       return { name: "list_asset_transactions", args: { type: "expense", ...(necessity && { necessity }) } };
     }
     const periods = text.match(/本月|这个月|上个月|上月/g);
-    if (periods?.length === 1 && !/昨天|今天|本周|上周|近[0-9一二三四五六七八九十]/.test(text)) {
+    if (periods?.length && periods.every(p => p.startsWith("上") === periods[0].startsWith("上")) &&
+        !/昨天|今天|本周|上周|近[0-9一二三四五六七八九十]/.test(text)) {
       const now = new Date();
       const date = new Date(now.getFullYear(), now.getMonth() - Number(periods[0].startsWith("上")), 1);
       const type = /收入|收支|退款/.test(text) ? undefined : /消费|支出|花了|开销/.test(text) ? "expense" : undefined;
@@ -154,6 +159,23 @@ function projectBranch(value: Args) {
   return { project, milestones, tasks: projectRecords("list_tasks", tasks) };
 }
 
+// The 4-star counter includes higher tiers. A configured pool is independent
+// of the user's balance. Keep thresholds distinct from past results.
+export function wishProgress(raw: Args) {
+  const { gold, goldPerPull, ready, totalPulls, pullsSinceRare, pullsSinceEpic, fourStarPityAt, softPityAt, hardPityAt, recent } = raw;
+  const remaining = (limit: unknown, current: unknown) =>
+    typeof limit === "number" && typeof current === "number" ? Math.max(0, limit - current) : undefined;
+  const affordable = typeof gold === "number" && typeof goldPerPull === "number" && goldPerPull > 0 ?
+    Math.floor(gold / goldPerPull) : undefined;
+  return { 累计祈愿次数: totalPulls, 奖池已配置: ready, 当前金币: gold, 每次消耗金币: goldPerPull, 金币足够抽几次: affordable,
+    四星或更高: { 连续未出次数: pullsSinceRare, 保底最多还需次数: remaining(fourStarPityAt, pullsSinceRare) },
+    五星: { 连续未出次数: pullsSinceEpic, 概率提升起始抽数: softPityAt, 硬保底最多还需次数: remaining(hardPityAt, pullsSinceEpic) },
+    最近记录: Array.isArray(recent) ? recent.filter(isObject).map(({ reward, tier, pulledAt, goldSpent, pity }) => ({
+      奖励: isObject(reward) ? reward.name : undefined, tier, pulledAt, 花费金币: goldSpent,
+      保底标记: pity === "hard" ? "硬保底" : pity === "soft" ? "软保底" : "未触发",
+    })) : undefined };
+}
+
 export function projectRecords(tool: string, records: unknown): unknown {
   if (isObject(records)) {
     if (tool === "get_project_tree" && isBranch(records)) return projectBranch(records);
@@ -197,10 +219,27 @@ export function projectRecords(tool: string, records: unknown): unknown {
       const { name, timezone, visionStatement, coreValues, identityStatements, motto, level, totalXp } = records;
       return { name, timezone, visionStatement, coreValues, identityStatements, motto, level, totalXp, class: records.class };
     }
+    if (tool === "get_analytics" && isObject(records.heatmap)) {
+      const { period, areaXp, areas, taskByArea, moodTrend, ratingDist, decisionsTotal } = records;
+      const days = Object.entries(records.heatmap).filter((pair): pair is [string, number] => typeof pair[1] === "number");
+      const active = days.filter(([, xp]) => xp !== 0);
+      const current = Array.isArray(areas) ? areas.filter(isObject).map(({ name, attributeKey, attributeXp, healthScore }) =>
+        ({ name, attributeKey, attributeXp, healthScore })) : [];
+      return { period, 经验统计天数: days.length, 经验变化合计: days.reduce((sum, [, xp]) => sum + xp, 0),
+        非零经验天数: active.length, 每日经验变化仅列非零日期: Object.fromEntries(active),
+        按领域记录的经验变化: areaXp, 当前领域快照无历史评分: current,
+        近30天按领域完成任务数: taskByArea, 近30天复盘: moodTrend, ratingDist, decisionsTotal };
+    }
     if (tool === "get_dashboard") {
       const { user, areas, tasksTodo, tasksDone, commissions, routines } = records;
-      const { level, totalXp, currency } = isObject(user) ? user : {};
-      return { level, totalXp, currency, areas, tasksTodo, tasksDone, commissions, routines };
+      const { level, totalXp, currency, xpIntoLevel, xpForNext } = isObject(user) ? user : {};
+      const tasks = (rows: unknown) => Array.isArray(rows) ? rows.filter(isObject).map(
+        ({ id, title, priority, status, dueDate, scheduledDate, estimatedMinutes, xpReward, goldReward, completedAt }) =>
+          ({ id, title, priority, status, dueDate, scheduledDate, estimatedMinutes, xpReward, goldReward, completedAt })) : [];
+      const scores = Array.isArray(areas) ? areas.filter(isObject).map(({ name, healthScore, attributeXp }) =>
+        ({ name, healthScore, attributeXp })) : [];
+      return { level, totalXp, xpIntoLevel, xpForNext, currency, 当前领域: scores,
+        部分待办: tasks(tasksTodo), 最近完成: tasks(tasksDone), commissions, routines: projectRecords("list_routines", routines) };
     }
     if (tool === "get_freezes") {
       return { 道具: "冻结券", 当前可用: records.count, 累计已使用: records.totalUsed, 每枚购买单价金币: records.costGold };
@@ -291,7 +330,8 @@ export class Evidence {
   walletPlan?: WalletPlan;
   private results = new Map<string, string>();
 
-  constructor(private topic = "", readonly focus?: CatRecord, private readEnergy?: () => Promise<unknown>) {}
+  constructor(private topic = "", readonly focus?: CatRecord, private readEnergy?: () => Promise<unknown>,
+    private analysisOnly = false) {}
 
   remember(record: CatRecord) {
     this.targets.set(record.id, record.title);
@@ -380,7 +420,12 @@ export class Evidence {
     if (tool.name === "get_gacha_status" && isObject(raw) &&
         !/奖池|奖品|奖励|抽到什么|概率|稀有度/.test(this.topic)) {
       const { gold, goldPerPull, ready, totalPulls, pullsSinceRare, pullsSinceEpic, fourStarPityAt, softPityAt, hardPityAt, recent } = raw;
-      records = { gold, goldPerPull, ready, totalPulls, pullsSinceRare, pullsSinceEpic, fourStarPityAt, softPityAt, hardPityAt, recent };
+      records = this.analysisOnly ? wishProgress(raw) :
+        { gold, goldPerPull, ready, totalPulls, pullsSinceRare, pullsSinceEpic, fourStarPityAt, softPityAt, hardPityAt, recent };
+    }
+    if (this.analysisOnly && tool.name === "get_inventory" && isObject(records) && Array.isArray(records.rewards) &&
+        /可以使用|可以用|可使用|可用|能用/.test(this.topic) && !/全部|所有|已用|已使用|不可|不能|丢弃|使用过|历史|核销/.test(this.topic)) {
+      records = { ...records, rewards: records.rewards.filter(item => isObject(item) && item.当前可使用) };
     }
     if (tool.name === "energy_get_today" && /曲线|时段|逐时|每小时/.test(this.topic) && isObject(raw) && isObject(records)) {
       records = { ...records, curve: raw.curve };
@@ -402,9 +447,14 @@ export class Evidence {
     }
     const names = new Map<string, string>();
     const preview = summarize(records, names);
+    if (this.analysisOnly && tool.name === "list_asset_transactions" && Array.isArray(preview)) {
+      for (const [index, row] of preview.entries()) if (isObject(row)) preview[index] = describeTransaction(row);
+    }
     let data = JSON.stringify(preview);
     const truncated = data.length > 8000 || data.includes("（已截断）") || (Array.isArray(records) && records.length > MAX_PREVIEW_ITEMS)
       || hasPartialBranch(tool.name, raw)
+      || (tool.name === "get_inventory" && isObject(records) && Array.isArray(records.rewards) && records.rewards.length > MAX_PREVIEW_ITEMS)
+      || (tool.name === "get_gacha_status" && isObject(raw) && Array.isArray(raw.recent) && raw.recent.length > MAX_PREVIEW_ITEMS)
       || (tool.name === "get_notes_tree" && isObject(raw) && Array.isArray(raw.nodes) && raw.nodes.length >= 2000);
     // A complete hierarchy is already a scoped lookup of the child collections.
     // Do not substitute a partial tree for a separate task or milestone query.

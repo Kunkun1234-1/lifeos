@@ -2,6 +2,7 @@ import type { CatTurn } from "@/lib/ai-types";
 import { prisma } from "@/lib/prisma";
 import { addDaysYMD, formatYMDInTz } from "@/lib/date";
 import { monthKey, monthWindow } from "@/lib/finance";
+import { money } from "./balance";
 
 const statuses = {
   未完成: ["TODO", "IN_PROGRESS", "REVIEW"],
@@ -73,9 +74,18 @@ export async function monthlyAmount(userId: string, period: string, kind: string
   const labels = { income: "收入", expense: "支出（未扣退款）", refund: "退款" };
   const totals = types.map(type => {
     const amounts = rows.filter(r => r.type === type).map(r =>
-      new Intl.NumberFormat("zh-CN", { style: "currency", currency: r.currencyCode }).format((r._sum.amountCents ?? 0) / 100));
+      money(r._sum.amountCents ?? 0, r.currencyCode));
     return labels[type] + " " + (amounts.join("、") || "0.00");
   });
+  if (kind === "收支") {
+    const net = new Map<string, number>();
+    for (const { type, currencyCode, _sum } of rows) {
+      if (type !== "expense" && type !== "refund") continue;
+      const cents = (_sum.amountCents ?? 0) * (type === "refund" ? -1 : 1);
+      net.set(currencyCode, (net.get(currencyCode) ?? 0) + cents);
+    }
+    totals.push("支出减当月退款 " + ([...net].map(([currency, cents]) => money(cents, currency)).join("、") || "0.00"));
+  }
   return monthKey(month) + " " + totals.join("，") + "。";
 }
 

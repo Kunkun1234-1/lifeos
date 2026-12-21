@@ -53,12 +53,30 @@ function directPools(q: string): WalletPoolKey[] {
 }
 
 type Balance = { type: WalletPoolKey; balanceCents: number; currencyCode: string };
+export const money = (cents: number, currency: string) =>
+  new Intl.NumberFormat("zh-CN", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100);
+
+// Refunds credit the original pool. They do not debit a second pool like
+// internal transfers do. Give read-only analysis a single explicit direction.
+export function describeTransaction(row: Record<string, unknown>) {
+  const { id, type, amountCents, currencyCode, occurredAt, counterparty, sourcePoolType, targetPoolType, necessity, refunded } = row;
+  const pool = (key: unknown) => typeof key === "string" && Object.hasOwn(names, key) ? names[key as WalletPoolKey] : "未注明的资金池";
+  const kind = type === "expense" ? "支出" : type === "refund" ? "退款" : type === "transfer" ? "内部转账" : type === "income" ? "收入" : type;
+  const flow = type === "transfer" ? pool(sourcePoolType) + " → " + pool(targetPoolType) + "（不计收支）" :
+    type === "refund" ? "退款原路退回" + pool(targetPoolType) + "（没有转出池）" :
+    type === "expense" ? "从" + pool(sourcePoolType) + "扣出" :
+    type === "income" ? "收入" : undefined;
+  const amount = typeof amountCents === "number" && typeof currencyCode === "string" && /^[A-Z]{3}$/.test(currencyCode) ?
+    money(amountCents, currencyCode) : undefined;
+  return { id, occurredAt, 流水类别: kind, 资金方向: flow, 金额: amount, 币种: currencyCode, 对方: counterparty,
+    原支出已退款: type === "expense" ? refunded : undefined,
+    必要性: necessity === "essential" ? "必要" : necessity === "optional" ? "非必要" : undefined };
+}
+
 export function describeBalances(requested: WalletPoolKey[], pools: Balance[]) {
   const rows = requested.map(type => pools.find(pool => pool.type === type));
   if (rows.some(row => !row)) return "钱包缺少对应资金池的记录，请到资产页核对。";
   const amounts = rows.filter((row): row is Balance => !!row);
-  const money = (cents: number, currency: string) =>
-    new Intl.NumberFormat("zh-CN", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100);
   const lines = amounts.map(p => names[p.type] + "当前余额为 " + money(p.balanceCents, p.currencyCode) + "。");
   if (amounts.length > 1 && new Set(amounts.map(p => p.currencyCode)).size === 1) {
     const total = amounts.reduce((sum, p) => sum + p.balanceCents, 0);

@@ -215,11 +215,20 @@ export async function prefetch(userId: string, topic: string, access: Access, ev
     await evidence.read(userId, tool, lookup.args);
     if (!writes.length && (key === "goals" || key === "projects")) {
       const tree = expectedRead(key, topic);
-      if (tree) {
-        const names = quoted(topic);
-        const matches = [...evidence.records.values()].filter(r => r.module === key &&
-          (names.length ? names.includes(r.title) : focus?.id === r.id));
-        if (matches.length === 1) await evidence.read(userId, tools.find(t => t.name === tree)!, { id: matches[0].id });
+      const names = quoted(topic);
+      const matches = [...evidence.records.values()].filter(r => r.module === key &&
+        (names.length ? names.includes(r.title) : focus?.id === r.id));
+      if (tree && matches.length === 1) {
+        await evidence.read(userId, tools.find(t => t.name === tree)!, { id: matches[0].id });
+      } else if (!tree && key === "projects" && matches.length === 1 && access.selected.has("milestones") &&
+          !evidence.modules.has("milestones") && !evidence.sources.some(s => s.endsWith("（部分）"))) {
+        // Resolve a milestone through its owning project. Never pass a
+        // project or task ID to the milestone detail endpoint.
+        await evidence.read(userId, tools.find(t => t.name === "list_milestones")!, { projectId: matches[0].id });
+        const milestones = [...evidence.records.values()].filter(r => r.module === "milestones" && names.includes(r.title));
+        if (milestones.length === 1 && !evidence.sources.some(s => s.endsWith("（部分）"))) {
+          await evidence.read(userId, tools.find(t => t.name === "get_milestone")!, { id: milestones[0].id });
+        }
       }
     }
     if (key === "notes" && tool.name === "search_notes" && !focus) {

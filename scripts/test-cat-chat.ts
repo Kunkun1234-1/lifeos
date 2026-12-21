@@ -2,8 +2,8 @@ import "./test-ai-models";
 import "./test-cat-workflows";
 import { accessFor, checkAnswer, domain, modules, queryTopic } from "../apps/api/src/cat/scope";
 import { taskCountRequest, monthRequest } from "../apps/api/src/cat/facts";
-import { directoryBranch, expectedRead, initialRead, projectRecords } from "../apps/api/src/cat/reads";
-import { balancePools, describeBalances } from "../apps/api/src/cat/balance";
+import { directoryBranch, expectedRead, initialRead, projectRecords, wishProgress } from "../apps/api/src/cat/reads";
+import { balancePools, describeBalances, describeTransaction } from "../apps/api/src/cat/balance";
 import assert from "node:assert/strict";
 import { label, proposal, readOnly, schemaFor, summarize, tools } from "../apps/api/src/cat/tools";
 
@@ -87,6 +87,29 @@ assert.doesNotMatch(JSON.stringify(projectRecords("list_routines", [{
 }])), /private/);
 assert.equal(initialRead("assets", "分析一下本月的消费")?.name, "list_asset_transactions");
 assert.equal(initialRead("assets", "本周消费明细"), null);
+assert.deepEqual(initialRead("assets", "请根据本月的收支明细分析本月支出状况"), initialRead("assets", "分析这个月收支明细"));
+assert.equal(initialRead("assets", "对比上月与本月的消费明细"), null);
+assert.equal(initialRead("assets", "对比本月和上周的支出"), null);
+const refundRow = describeTransaction({ type: "refund", targetPoolType: "living", amountCents: 1200, currencyCode: "CNY" });
+assert.equal(refundRow.流水类别, "退款");
+assert.match(refundRow.金额!, /12\.00/);
+assert.match(refundRow.资金方向!, /原路退回生活费池/);
+assert.doesNotMatch(refundRow.资金方向!, /储蓄池|自由池/);
+assert.match(describeTransaction({ type: "transfer", sourcePoolType: "flexible", targetPoolType: "savings" }).资金方向!,
+  /自由池 → 储蓄池.*不计收支/);
+const growth = projectRecords("get_analytics", { heatmap: { "2026-12-01": 0, "2026-12-02": 40, "2026-12-03": -5 },
+  areas: [{ name: "学习", healthScore: 50, userId: "private" }] });
+assert.match(JSON.stringify(growth), /"经验变化合计":35,"非零经验天数":2/);
+assert.doesNotMatch(JSON.stringify(growth), /private|2026-12-01/);
+const wishes = wishProgress({ gold: 25, goldPerPull: 160, ready: true, totalPulls: 1, pullsSinceRare: 1, pullsSinceEpic: 1,
+  fourStarPityAt: 10, softPityAt: 74, hardPityAt: 90, recent: [{ tier: "common", pity: null }] });
+assert.equal(wishes.金币足够抽几次, 0);
+assert.equal(wishes.四星或更高.保底最多还需次数, 9);
+assert.equal(wishes.五星.硬保底最多还需次数, 89);
+assert.equal(wishes.最近记录?.[0].保底标记, "未触发");
+assert.deepEqual(initialRead("periodic-tasks", "本周每日任务的打卡情况"), { name: "get_daily_task_week", args: {} });
+assert.equal(initialRead("periodic-tasks", "上周每日任务周视图"), null);
+assert.deepEqual(initialRead("periodic-tasks", "每周任务完成情况"), { name: "list_periodic_tasks", args: { frequency: "WEEKLY" } });
 assert.deepEqual(initialRead("resin", "查看我的树脂还有没有剩余，只回复有或没有。"), { name: "get_resin", args: {} });
 const fullMeter = { current: 200, max: 200, isFull: true };
 const currentEvent = { id: "first", name: "阅读周", status: "active", endsAt: "2027-01-02", bonusClaimed: false };
