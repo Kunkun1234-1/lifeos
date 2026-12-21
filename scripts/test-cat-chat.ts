@@ -89,6 +89,14 @@ assert.equal(initialRead("assets", "分析一下本月的消费")?.name, "list_a
 assert.equal(initialRead("assets", "本周消费明细"), null);
 assert.deepEqual(initialRead("resin", "查看我的树脂还有没有剩余，只回复有或没有。"), { name: "get_resin", args: {} });
 const fullMeter = { current: 200, max: 200, isFull: true };
+const currentEvent = { id: "first", name: "阅读周", status: "active", endsAt: "2027-01-02", bonusClaimed: false };
+const eventView = projectRecords("list_events", [{ ...currentEvent, msToEnd: 10000 }]);
+assert.deepEqual(eventView, projectRecords("list_events", [{ ...currentEvent, msToEnd: 8800 }]));
+assert.notDeepEqual(eventView, projectRecords("list_events", [{ ...currentEvent, status: "ended" }]));
+assert.notDeepEqual(eventView, projectRecords("list_events", [{ ...currentEvent, bonusClaimed: true }]));
+const eventSetup = accessFor("请新建自定义活动「星桥读书节」，活动包含一项任务「晨读」，完成一次即可领取10金币。");
+assert.deepEqual([...eventSetup.selected], ["events"]);
+assert.deepEqual(tools.filter(t => !readOnly(t) && eventSetup.canWrite(t)).map(t => t.name), ["create_custom_event"]);
 assert.deepEqual(projectRecords("get_resin", { ...fullMeter, updatedAt: "2026-12-23T01:03:07Z" }),
   projectRecords("get_resin", { ...fullMeter, updatedAt: "2026-12-23T01:04:11Z" }));
 const recovering = { current: 198, max: 200, isFull: false, updatedAt: "2026-12-23T01:00:00Z" };
@@ -101,6 +109,31 @@ const titles = JSON.stringify(projectRecords("list_titles", { unlockedCount: 1, 
 assert.match(titles, /初心者/);
 assert.match(titles, /启程/);
 assert.doesNotMatch(titles, /private/);
+const stash = projectRecords("get_inventory", { rewards: [
+  { id: "ticket", source: "gacha", status: "available", costGold: 160,
+    reward: { id: "storeId", name: "休息券", redeemedCount: 1, costGold: 45 } },
+  { id: "spent", status: "used", costGold: 6, reward: { name: "午休券" } },
+  { id: "order", status: "pending_fulfillment", reward: { name: "兑换券" } },
+] }) as { 可使用奖励数: number; rewards: { id: string; name: string; 当前可使用: boolean; 获取花费金币: number }[] };
+assert.equal(stash.可使用奖励数, 1);
+assert.deepEqual(stash.rewards.map(r => r.当前可使用), [true, false, false]);
+assert.equal(stash.rewards[0].获取花费金币, 160);
+assert.doesNotMatch(JSON.stringify(stash), /storeId|redeemedCount|45/);
+const inventoryTargets = new Map<string, string>();
+summarize(stash, inventoryTargets);
+assert.equal(inventoryTargets.get("ticket"), "休息券");
+const pass = projectRecords("get_battle_pass", { level: 0, cappedXp: 160, cap: 6000,
+  xpIntoLevel: 160, xpForNext: 300, progress: 160 / 300 });
+assert.match(JSON.stringify(pass), /"升到下一级还差经验":140/);
+assert.match(JSON.stringify(pass), /"进度百分比":53/);
+assert.match(JSON.stringify(projectRecords("get_battle_pass", { cappedXp: 6000, cap: 6000, xpIntoLevel: 0, xpForNext: 300 })),
+  /"升到下一级还差经验":0/);
+assert.deepEqual(projectRecords("get_freezes", { count: 1, totalUsed: 0, costGold: 50 }),
+  { 道具: "冻结券", 当前可用: 1, 累计已使用: 0, 每枚购买单价金币: 50 });
+assert.match(JSON.stringify(projectRecords("get_daily_task_week", { tasks: [{ completedDates: ["2026-12-21"] }] })),
+  /"本周已打卡天数":1/);
+assert.match(JSON.stringify(projectRecords("list_periodic_tasks", { tasks: [{ completed: true }, { completed: false }] })),
+  /"本期完成数":1/);
 assert.deepEqual(initialRead("energy", "我现在的精力如何？"), { name: "energy_get_today", args: {} });
 assert.deepEqual(initialRead("tasks", "列出进行中的任务"), { name: "list_tasks", args: { status: "IN_PROGRESS" } });
 assert.equal(initialRead("assets", "查看上周消费流水"), null);

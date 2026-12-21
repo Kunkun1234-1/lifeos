@@ -56,6 +56,13 @@ export function initialRead(key: Module, text: string): { name: string; args: Ar
     if (frequency) return { name: "list_periodic_tasks", args: { frequency } };
   }
   if (key === "assets" && expectedRead(key, text) === "list_asset_transactions") {
+    const permissions = accessFor(text);
+    if (tools.some(t => (t.name === "update_asset_transaction" || t.name === "delete_asset_transaction") && permissions.canWrite(t))) {
+      const source = commandText(text).split(/改成|改为|修改为|调整为|更新为/)[0];
+      const type = /退款/.test(source) ? "refund" : /支出|消费|开销/.test(source) ? "expense" :
+        /收入/.test(source) ? "income" : /转账/.test(source) ? "transfer" : undefined;
+      return { name: "list_asset_transactions", args: type ? { type } : {} };
+    }
     if (/(?:退款|退回)/.test(text) && accessFor(text).canWrite(tools.find(t => t.name === "refund_asset_transaction")!)) {
       const necessity = /非必要支出/.test(text) ? "optional" : /必要支出/.test(text) ? "essential" : undefined;
       return { name: "list_asset_transactions", args: { type: "expense", ...(necessity && { necessity }) } };
@@ -86,7 +93,7 @@ export function initialRead(key: Module, text: string): { name: string; args: Ar
   return null;
 }
 
-export function projectRecords(tool: string, records: unknown) {
+export function projectRecords(tool: string, records: unknown): unknown {
   if (isObject(records)) {
     if (tool === "energy_get_today") {
       const { current, overall, needsRecovery, todayCore, top3, localDate, timezone, lastCompletion, lastCalibration, sleepDue } = records;
@@ -125,9 +132,43 @@ export function projectRecords(tool: string, records: unknown) {
       const { level, totalXp, currency } = isObject(user) ? user : {};
       return { level, totalXp, currency, areas, tasksTodo, tasksDone, commissions, routines };
     }
+    if (tool === "get_freezes") {
+      return { 道具: "冻结券", 当前可用: records.count, 累计已使用: records.totalUsed, 每枚购买单价金币: records.costGold };
+    }
+    if (tool === "get_inventory" && Array.isArray(records.rewards)) {
+      // The nested reward describes the shop listing. Its price and global
+      // redemption counter do not describe this particular inventory item.
+      const { currency, freeze, equipment, titles, achievements } = records;
+      const rewards = records.rewards.filter(isObject).map(item => {
+        const { name, description, tier, category } = isObject(item.reward) ? item.reward : {};
+        const { id, status, source, redeemedAt, usedAt, discardedAt, costGold, costGems, costMoneyCents } = item;
+        const state = status === "available" ? "未使用，可使用" : status === "pending_fulfillment" ? "待核销" :
+          status === "used" ? "已使用" : status === "discarded" ? "已丢弃" : status;
+        return { id, name, 状态: state, 当前可使用: status === "available", source, 获取花费金币: costGold,
+          获取花费宝石: costGems, 核销金额分: costMoneyCents, redeemedAt, usedAt, discardedAt, description, tier, category };
+      });
+      return { 可使用奖励数: rewards.filter(item => item.当前可使用).length, rewards,
+        currency, freeze: projectRecords("get_freezes", freeze), equipment, titles, achievements };
+    }
+    if (tool === "list_periodic_tasks" && Array.isArray(records.tasks)) {
+      const { frequency, periodStart, periodEnd, today, timeZone } = records;
+      const tasks = records.tasks.filter(isObject).map(({ id, title, completed, completedAt }) => ({ id, title, completed, completedAt }));
+      return { frequency, periodStart, periodEnd, today, timeZone, 本期完成数: tasks.filter(t => t.completed).length,
+        本期总数: tasks.length, 说明: "仅表示本期，无法据此推断连续完成天数。", tasks };
+    }
+    if (tool === "get_daily_task_week" && Array.isArray(records.tasks)) {
+      const { periodStart, periodEnd, today, timeZone } = records;
+      const tasks = records.tasks.filter(isObject).map(({ id, title, availableFrom, completedDates }) =>
+        ({ id, title, availableFrom, completedDates, 本周已打卡天数: Array.isArray(completedDates) ? completedDates.length : 0 }));
+      return { periodStart, periodEnd, today, timeZone, tasks };
+    }
     if (tool === "get_battle_pass") {
       const { weekStart, weekEnd, totalXp, cappedXp, cap, level, xpIntoLevel, xpForNext, progress, missions, claimedLevels, rewards } = records;
-      return { weekStart, weekEnd, level, 本级进度: { xpIntoLevel, xpForNext, progress },
+      const full = typeof cappedXp === "number" && typeof cap === "number" && cappedXp >= cap;
+      const remaining = typeof xpForNext === "number" && typeof xpIntoLevel === "number"
+        ? Math.max(0, xpForNext - xpIntoLevel) : undefined;
+      return { weekStart, weekEnd, level, 本级进度: { 已满级: full, 本级已获经验: xpIntoLevel,
+        升到下一级还差经验: full ? 0 : remaining, 进度百分比: typeof progress === "number" ? Math.round(progress * 100) : undefined },
         本周经验: { totalXp, cappedXp, cap }, missions, claimedLevels, rewards };
     }
     if (tool === "get_assets") {
@@ -136,6 +177,12 @@ export function projectRecords(tool: string, records: unknown) {
     }
   }
   if (Array.isArray(records)) {
+    if (tool === "list_events") {
+      // Compare the actual event window, progress and claims on replay.
+      // A changing millisecond countdown is not a change to the record.
+      return records.map(({ id, key, name, description, isCustom, startsAt, endsAt, status, missions, bonus, bonusClaimed, allMissionsClaimed }) =>
+        ({ id, key, name, description, isCustom, startsAt, endsAt, status, missions, bonus, bonusClaimed, allMissionsClaimed }));
+    }
     if (tool === "search_notes" || tool === "list_note_trash") {
       return records.map(({ id, title, kind, tags, parentId, updatedAt, archived }) =>
         ({ id, title, kind, tags, parentId, updatedAt, archived }));
@@ -151,8 +198,8 @@ export function projectRecords(tool: string, records: unknown) {
       });
     }
     if (tool === "list_asset_transactions") {
-      return records.map(({ id, type, occurredAt, amountCents, currencyCode, necessity, sourcePoolType, targetPoolType, counterparty, refund }) =>
-        ({ id, type, occurredAt, amountCents, currencyCode, necessity, sourcePoolType, targetPoolType, counterparty, refunded: !!refund }));
+      return records.map(({ id, type, occurredAt, updatedAt, amountCents, currencyCode, necessity, sourcePoolType, targetPoolType, counterparty, refund }) =>
+        ({ id, type, occurredAt, updatedAt, amountCents, currencyCode, necessity, sourcePoolType, targetPoolType, counterparty, refunded: !!refund }));
     }
   }
   return records;
@@ -169,6 +216,7 @@ export class Evidence {
   readonly records = new Map<string, CatRecord>();
   readonly lookups: unknown[] = [];
   readonly expenses = new Map<string, { amountCents: number; counterparty?: string }>();
+  readonly transactions = new Map<string, Args>();
   walletPlan?: WalletPlan;
   private results = new Map<string, string>();
 
@@ -237,6 +285,10 @@ export class Evidence {
     }
     let records = projectRecords(tool.name, raw);
     if (tool.name === "list_asset_transactions" && Array.isArray(records)) {
+      // Keep originals server-side. The model only sees the limited projection.
+      if (Array.isArray(raw)) for (const original of raw) {
+        if (isObject(original) && typeof original.id === "string") this.transactions.set(original.id, original);
+      }
       for (const row of records) {
         if (isObject(row) && row.type === "expense" && !row.refunded && typeof row.amountCents === "number" && typeof row.id === "string") {
           this.expenses.set(row.id, { amountCents: row.amountCents,

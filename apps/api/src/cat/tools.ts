@@ -163,6 +163,8 @@ export function proposal(t: ToolDefinition, raw: Args, targets: Map<string, stri
     ? "将动用储蓄池余额。只修改应用账本，不会发起银行转账。"
     : "这笔必要支出将动用自由池。只修改应用账本。") :
     t.name.startsWith("permanently_") ? "此操作无法撤销。" :
+    t.name === "rollover_wallet" ? "将上月生活费结余转入自由池，仅影响应用内账本。" :
+    t.name === "regenerate_commissions" ? "将重新抽取今日委托，已有进度时无法重置。" :
     t.route.startsWith("/api/assets") ? "只修改应用内账本，不会发起银行转账。" :
     t.name === "update_note" && "body" in args ? "将替换这篇笔记的完整正文。" :
     t.method === "DELETE" ? "请核对删除或归档对象及其关联内容。" :

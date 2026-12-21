@@ -127,8 +127,13 @@ try {
   assert.equal(found.turns[0].records[0].id, note.id);
   const read = await ask("阅读第一篇", found);
   assert.ok(read.turns.at(-1).answer.includes("间隔复习"));
-  for (const question of ["我有关于间隔复习的笔记吗？", "哪些笔记提到间隔复习", "间隔复习在我的知识库里吗？"]) {
+  for (const question of [
+    "我有关于间隔复习的笔记吗？", "哪些笔记提到间隔复习", "间隔复习在我的知识库里吗？",
+    "知识库里提到间隔复习的笔记有哪些", "列出知识库里所有提到间隔复习的笔记",
+    "列出知识库里提到「间隔复习」的笔记",
+  ]) {
     const hit = (await ask(question)).turns[0];
+    assert.ok(!hit.aiRun && !hit.modelError && !hit.action, question);
     assert.equal(hit.search.total, 1, question);
     assert.equal(hit.records[0].id, note.id);
   }

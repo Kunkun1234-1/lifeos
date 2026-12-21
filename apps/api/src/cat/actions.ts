@@ -116,7 +116,8 @@ export async function executeAction(userId: string, action: CatAction,
     const tool = tools.find(t => t.name === step.tool && !readOnly(t));
     try {
       if (!tool) throw new Error("Unsupported operation");
-      const data = await execute(userId, tool, { ...step.args, idempotencyKey: step.id }, step.noteVersion ?? step.rewardVersion);
+      const version = step.noteVersion ?? step.rewardVersion ?? step.transactionVersion;
+      const data = await execute(userId, tool, { ...step.args, idempotencyKey: step.id }, version);
       receipt(step, data);
     } catch (error) {
       failure(step, error);

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
 import { WalletTransactionCreateSchema } from "@/lib/validators";
 import {
+  checkWalletVersion,
   reverseWalletAllocations,
   WalletRuleError,
   walletTransactionInclude,
@@ -35,6 +36,7 @@ export async function PATCH(
         include: { allocations: true, refund: { select: { id: true } } },
       });
       if (!existing) throw new WalletRuleError("流水不存在", 404);
+      checkWalletVersion(req, existing.updatedAt);
       if (existing.type === "refund" || existing.refund) {
         throw new WalletRuleError("退款流水及已退款支出不能编辑", 409);
       }
@@ -56,7 +58,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const userId = await getCurrentUserId();
@@ -68,6 +70,7 @@ export async function DELETE(
         include: { allocations: true, refund: { select: { id: true } } },
       });
       if (!transaction) throw new WalletRuleError("流水不存在", 404);
+      checkWalletVersion(req, transaction.updatedAt);
       if (transaction.refund) {
         throw new WalletRuleError("请先删除对应的退款流水", 409);
       }

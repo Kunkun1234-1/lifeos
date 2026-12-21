@@ -1,4 +1,4 @@
-import { afterCommand, quoted } from "./phrases";
+import { afterCommand, maskQuoted, quoted } from "./phrases";
 import type { CatAction, CatRecord, CatTurn } from "@/lib/ai-types";
 import { assistantPage, referencesOpenNote } from "@/lib/assistant-pages";
 import { prisma } from "@/lib/prisma";
@@ -317,8 +317,10 @@ export async function directReply(userId: string, question: string, topic: strin
     const filter = noteFilter(topic);
     // A subject such as “关于阅读的笔记” asks for matches. Only the words
     // outside that subject describe what to do with them.
-    const intent = filter.q && /关于|有关|相关|关键词|含有|包含|提到/.test(text) && !quoted(topic).length
-      ? text.replace(filter.q, "") : text;
+    // Keep a boundary around the search term. Removing it from “提到 X 的笔记”
+    // would create “提到的” and route a plain lookup to the model.
+    const intent = quoted(topic).length ? maskQuoted(topic, "·") :
+      filter.q && /关于|有关|相关|关键词|含有|包含|提到/.test(text) ? text.replace(filter.q, "·") : text;
     if (needsModel.test(intent)) return;
     const folder = /文件夹(?:里|中|下|内|的内容)|目录下|子页面/.test(text);
     if (ref.focus || folder || readBody.test(intent) && !/打开(?:我的)?知识库[。？！!？]?$/i.test(text)) {

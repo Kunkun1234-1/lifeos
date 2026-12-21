@@ -36,6 +36,48 @@ export function checkRefund(question: string, id: string, expenses: ReadonlyMap<
   }
 }
 
+// The ledger PATCH route replaces the whole row. Carry over values from
+// the scoped original; the model may see only a summary of this record.
+export function transactionDraft(tool: string, args: Fields, question: string, original: Fields): Fields {
+  if (tool === "refund_asset_transaction") return args;
+  const text = maskQuoted(question).normalize("NFKC");
+  const change = /(?:(?:修改|调整|更改|改|更新|设)(?:为|成|到|至)|(?:新金额|金额)(?:为|是|:))\s*/;
+  const before = text.split(change)[0];
+  const previousAmount = unique(before, /(?<![\d.,])(\d{1,8}(?:\.\d{1,2})?)\s*(?:元|块)/g);
+  if (previousAmount !== undefined && original.currencyCode === "CNY" && previousAmount !== original.amountCents) {
+    throw new Error("原金额与用户描述不符，请重新核对流水。");
+  }
+  const names = quoted(question);
+  if (names.length === 1 && !/备注|附言|摘要|交易对象|商家/.test(text) &&
+      !String(original.counterparty ?? "").includes(names[0])) {
+    throw new Error("交易对象与用户描述不符，请重新核对流水。");
+  }
+  if (tool === "delete_asset_transaction") return args;
+  if (original.type === "refund" || original.refund) throw new Error("退款及已退款的流水不能修改。");
+  const changed = text.split(change);
+  const cents = changed.length === 2 && original.currencyCode === "CNY"
+    ? unique(changed[1], /(?<![\d.,])(\d{1,8}(?:\.\d{1,2})?)\s*(?:元|块)/g) : undefined;
+  const amountOnly = cents !== undefined && !/同时|并且|另外|再把|并将|备注|附言|摘要|币种|日期|时间|美元|港元|日元|欧元|汇率|换算/.test(text);
+  const input: Fields = { id: args.id };
+  for (const key of ["type", "currencyCode", "amountCents", "occurredAt", "note", "counterparty",
+    "sourcePoolType", "targetPoolType", "necessity"]) {
+    if (original[key] != null) input[key] = original[key];
+  }
+  if (amountOnly) input.amountCents = cents;
+  else Object.assign(input, args);
+  if (amountOnly && input.type === "income" && args.allocations) input.allocations = args.allocations;
+  if (input.type === "income" && !input.allocations && original.type === "income" && Array.isArray(original.allocations)) {
+    const shares: Record<string, number> = { livingCents: 0, savingsCents: 0, flexibleCents: 0 };
+    for (const row of original.allocations) {
+      const field = row?.pool?.type + "Cents";
+      if (Object.hasOwn(shares, field) && typeof row?.amountCents === "number") shares[field] += row.amountCents;
+    }
+    if (Object.values(shares).reduce((n, v) => n + v, 0) === input.amountCents) input.allocations = shares;
+    else throw new Error("调整收入金额时需要核对三池分配，请向用户确认分配后传入 allocations。");
+  }
+  return input;
+}
+
 export function walletDraft(tool: string, args: Fields, question: string, plan?: WalletPlan): Fields {
   if (!["initialize_wallet", "update_wallet_settings", "create_asset_transaction"].includes(tool)) return args;
   const text = maskQuoted(question).normalize("NFKC").replace(/(\d),(?=\d{3}(?!\d))/g, "$1");

@@ -197,6 +197,13 @@ export async function applyWalletAllocation(
   pool.balanceCents = updatedPool.balanceCents;
 }
 
+export function checkWalletVersion(request: Request, updatedAt: Date) {
+  const expected = request.headers.get("If-Match");
+  if (expected && expected !== JSON.stringify(updatedAt.toISOString())) {
+    throw new WalletRuleError("这笔流水已变更，未执行操作。请重新查询并确认。", 409);
+  }
+}
+
 export class WalletRuleError extends Error {
   constructor(message: string, readonly status = 400) {
     super(message);

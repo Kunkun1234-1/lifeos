@@ -4,13 +4,15 @@ import { createRequire } from "node:module";
 import { bundle, executeAction, MAX_STEPS, receipt } from "../apps/api/src/cat/actions";
 import { completeTitle, continuation, createSimple, navigation, reference } from "../apps/api/src/cat/direct";
 import { routes } from "../apps/api/src/cat/dispatch";
-import { excerpt, noteFilter, noteTarget } from "../apps/api/src/cat/knowledge";
+import { excerpt, moveDestination, noteFilter, noteTarget } from "../apps/api/src/cat/knowledge";
 import { afterCommand } from "../apps/api/src/cat/phrases";
 import { listRequest } from "../apps/api/src/cat/lists";
 import { overviewRequest } from "../apps/api/src/cat/overviews";
 import { planActions, requireKnownTargets, step } from "../apps/api/src/cat/planning";
 import { Evidence, expectedRead } from "../apps/api/src/cat/reads";
-import { checkRefund, walletDraft } from "../apps/api/src/cat/wallet-draft";
+import { checkRefund, transactionDraft, walletDraft } from "../apps/api/src/cat/wallet-draft";
+import { checkWalletVersion } from "../src/lib/wallet-ledger";
+import { parseMissions } from "../src/lib/events";
 import { normalizeSchedule, timedCreation } from "../apps/api/src/cat/schedule";
 import { accessFor, checkAnswer, domain, modules, readableAnswer } from "../apps/api/src/cat/scope";
 import { proposal, readOnly, tools } from "../apps/api/src/cat/tools";
@@ -65,6 +67,33 @@ assert.doesNotThrow(() => checkRefund("为「书店」的12元支出登记全额
 assert.throws(() => checkRefund("为「商场」的12元支出登记全额退款", "original", expenses), /交易对象/);
 assert.throws(() => checkRefund("只退6元", "original", expenses), /全额退款/);
 assert.throws(() => checkRefund("给它退款", "other", expenses), /原支出/);
+const oldExpense = {
+  id: "original", type: "expense", amountCents: 1200, currencyCode: "CNY", necessity: "essential",
+  counterparty: "书店", sourcePoolType: "living", note: "原来的备注", occurredAt: "2026-12-08T09:12:00.000Z",
+};
+const adjust = "修改账本中「书店」的12元必要支出，将金额改成14.05元，其余保持原样。";
+const ledger = new Evidence(adjust);
+ledger.remember({ module: "assets", id: oldExpense.id, title: "书店" });
+const changeAmount = () => planActions([{ tool: "update_asset_transaction",
+  args: { id: oldExpense.id, amountCents: 14, counterparty: "错商户", necessity: "necessary" } }],
+  [tool("update_asset_transaction")], ledger, adjust);
+assert.throws(changeAmount, /原流水/);
+ledger.transactions.set(oldExpense.id, { ...oldExpense, updatedAt: oldExpense.occurredAt });
+assert.equal(changeAmount().transactionVersion, oldExpense.occurredAt);
+assert.deepEqual(changeAmount().args, { ...oldExpense, amountCents: 1405, acknowledgeWarning: false });
+assert.throws(() => transactionDraft("delete_asset_transaction", {}, "删除「书店」的50元支出", oldExpense), /原金额/);
+assert.throws(() => transactionDraft("delete_asset_transaction", {}, "删除「影院」的12元支出", oldExpense), /交易对象/);
+const ledgerRequest = new Request("https://example.invalid/", { headers: { "If-Match": JSON.stringify(oldExpense.occurredAt) } });
+assert.doesNotThrow(() => checkWalletVersion(ledgerRequest, new Date(oldExpense.occurredAt)));
+assert.throws(() => checkWalletVersion(ledgerRequest, new Date("2026-12-09")), /流水已变更/);
+const oldMission = { key: "first", title: "首次反思", metric: "review_daily", target: 1, goldReward: 10 };
+assert.equal(parseMissions(JSON.stringify([oldMission]))[0].metric, "daily_review");
+const eventDraft = (metric: string) => planActions([{ tool: "create_custom_event", args: {
+  name: "阅读周", startsAt: "2027-01-01T00:00:00Z", endsAt: "2027-01-07T23:59:59Z", missions: [{ ...oldMission, metric }],
+} }], [tool("create_custom_event")], new Evidence(), "创建活动，包含一项任务，完成一次每日反思可领取10金币");
+assert.doesNotThrow(() => eventDraft("daily_review"));
+assert.throws(() => eventDraft("task_done"), /daily_review/);
+assert.throws(() => eventDraft("unknown"), /metric/);
 const initWallet = "初始化我的钱包。生活费目标100元，储蓄率20%，生活费池初始余额100元，储蓄池初始余额20元，自由池初始余额30元。";
 assert.deepEqual(walletDraft("initialize_wallet", { savingsRateBps: 20, carryLivingTarget: false }, initWallet), {
   livingTargetCents: 10000, savingsRateBps: 2000, carryLivingTarget: true,
@@ -270,6 +299,8 @@ for (const q of ["分析我的成长趋势", "上周的每日任务", "不要读
   assert.equal(overviewRequest(q), undefined, q);
 }
 const event = timedCreation("明天上午9点到10点安排日程「读书会」", "2026-12-31")!;
+assert.deepEqual(timedCreation("给我创建一个明天早上9点到10点的日程「读书会」。", "2026-12-31"), event);
+assert.deepEqual(timedCreation("给我创建一个明天早上9点到10点的日程读书会。", "2026-12-31"), event);
 const normalized = normalizeSchedule(event.tool, event.args);
 assert.equal(decodeNotes(String(normalized.notes)).meta?.date, "2027-01-01");
 assert.equal(decodeNotes(String(normalized.notes)).meta?.purpose, "calendar");
@@ -285,6 +316,23 @@ assert.deepEqual(timedCreation("新建任务「写提纲」，安排在明天下
 assert.throws(() => proposal(tool("create_task"), { title: "不合法", schedule: { scheduledDate: "2026-02-30", scheduledStart: 300, scheduledEnd: 301 } }, new Map()));
 
 const evidence = new Evidence("修改笔记", previous.records![0]);
+const moving = "把知识库笔记「把会议移到周六」移动到文件夹「周末」下。";
+assert.deepEqual(moveDestination(moving), { root: false, title: "周末", folder: true });
+assert.deepEqual(moveDestination("将笔记「计划」移到知识库根目录"), { root: true });
+assert.equal(moveDestination("给笔记「移到周六」追加一句「移到周日」"), undefined);
+const tree = new Evidence(moving);
+const movedPageId = "c" + "a".repeat(24), folderId = "c" + "b".repeat(24);
+tree.remember({ module: "notes", id: movedPageId, title: "把会议移到周六" });
+tree.remember({ module: "notes", id: folderId, title: "周末", folder: true });
+const move = (parentId: string | null, q = moving) => planActions([
+  { tool: "move_note", args: { id: movedPageId, parentId, position: 0 } },
+], [tool("move_note")], tree, q);
+assert.throws(() => move(movedPageId), /自身/);
+assert.throws(() => move(null), /目标父页面/);
+assert.equal(move(folderId).args.parentId, folderId);
+assert.equal(move(null, "将笔记「把会议移到周六」移到根目录").args.parentId, null);
+tree.remember({ module: "notes", id: "c" + "d".repeat(24), title: "周末", folder: true });
+assert.throws(() => move(folderId), /重名/);
 for (const r of previous.records!) evidence.remember(r);
 const edit = (id = "a") => planActions([{ tool: "update_note", args: { id, body: "新正文" } }], [tool("update_note")], evidence, "修改笔记");
 assert.throws(() => requireKnownTargets(tool("complete_task"), { id: "a" }, evidence));

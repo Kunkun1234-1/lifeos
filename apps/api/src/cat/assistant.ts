@@ -7,7 +7,7 @@ import { catClock, catContext } from "./context";
 import { factReply, monthlyAmount } from "./facts";
 import { accessFor, checkAnswer, domain, queryTopic, readableAnswer } from "./scope";
 import { Evidence, expectedRead } from "./reads";
-import { noteFilter } from "./knowledge";
+import { moveDestination, noteFilter } from "./knowledge";
 import { completeTitle, continuation, directReply, navigation, reference, referenceModule } from "./direct";
 import { planActions, prefetch, requireKnownTargets, step, toolCatalog } from "./planning";
 import { label, readOnly, schemaFor, tools } from "./tools";
@@ -127,6 +127,17 @@ export async function reply(userId: string, connection: Connection | null, turns
   catch {
     return result(ref.focus ? "没有读到所选记录，请核对它是否仍然存在。" : "读取应用记录失败，请打开对应页面核对，或稍后重试。");
   }
+  if (writes.some(t => t.name === "move_note")) {
+    const dest = moveDestination(topic);
+    if (dest && !dest.root) {
+      const matches = [...evidence.records.values()].filter(r => r.module === "notes" && !r.trash &&
+        (!dest.folder || r.folder) && r.title.toLowerCase() === dest.title.toLowerCase());
+      if (matches.length > 1) return {
+        ...result("找到了多个同名目标「" + dest.title + "」。为避免移错，请先区分它们的名称再移动。"),
+        records: matches.slice(0, 8), localFact: true, destination: "notes",
+      };
+    }
+  }
   if (access.required.has("notes") && !ref.focus && missing().includes("get_note") &&
     !/对比|比较|所有|全部|多篇|几篇|[两二三四五六七八九十\d]篇|分别|这些|整[个份]知识库/.test(topic)) {
     const filter = noteFilter(topic);
@@ -194,7 +205,7 @@ export async function reply(userId: string, connection: Connection | null, turns
       continue;
     }
     const batch = "actions" in parsed.data ? parsed.data.actions : null;
-    const { tool, args } = "tool" in parsed.data ? parsed.data : parsed.data.actions[0];
+    const { tool, args: supplied } = "tool" in parsed.data ? parsed.data : parsed.data.actions[0];
     const definition = [...reads, ...writes].find(t => t.name === tool);
     if (!definition) {
       if (++corrections > 2) break;
@@ -202,6 +213,10 @@ export async function reply(userId: string, connection: Connection | null, turns
       continue;
     }
     const schema = () => JSON.stringify({ tool, description: definition.description, parameters: schemaFor(definition) });
+    // Some small models emit just the name for a no-argument action.
+    // Only the explicitly requested, parameterless tool can become a draft.
+    const args = supplied ?? (writes.length === 1 && writes[0] === definition &&
+      ["regenerate_commissions", "rollover_wallet", "buy_freeze"].includes(tool) ? {} : undefined);
     if (!args) { instruct(schema()); continue; }
     if (batch || !readOnly(definition)) {
       if (missing().length) { instruct("请先查询草案所需的参考记录：" + missing().join("、")); continue; }

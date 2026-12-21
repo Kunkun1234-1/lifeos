@@ -45,6 +45,18 @@ export function eventStatus(startsAt: Date, endsAt: Date, now = new Date()): Eve
 }
 
 /** Parse the missions JSON column safely. Drops malformed entries. */
+// Older activity forms used these spellings. Resolve them when reading
+// existing records so the UI and the assistant count the same progress.
+export function normalizeEventMetric(metric: string): string {
+  switch (metric) {
+    case "habit_pos": return "habit_tick";
+    case "review_daily": return "daily_review";
+    case "review_weekly": return "weekly_review";
+    case "decision_added": return "decision_logged";
+    default: return metric;
+  }
+}
+
 export function parseMissions(raw: string): EventMission[] {
   let arr: unknown;
   try {
@@ -57,7 +69,7 @@ export function parseMissions(raw: string): EventMission[] {
     if (!m || typeof m !== "object") return false;
     const o = m as Record<string, unknown>;
     return typeof o.key === "string" && typeof o.title === "string" && typeof o.metric === "string" && typeof o.target === "number";
-  });
+  }).map(m => ({ ...m, metric: normalizeEventMetric(m.metric) as EventMetric }));
 }
 
 /**

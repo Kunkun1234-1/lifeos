@@ -6,8 +6,17 @@ import { bundle, MAX_STEPS } from "./actions";
 import { Evidence, expectedRead, initialRead } from "./reads";
 import { accessFor, commandText, domain, undatedTaskRequest, type Module } from "./scope";
 import { label, proposal, readOnly, tools } from "./tools";
-import { checkRefund, walletDraft } from "./wallet-draft";
+import { checkRefund, transactionDraft, walletDraft } from "./wallet-draft";
+import { moveDestination, noteTarget } from "./knowledge";
 import { FREEZE_COST_GOLD } from "@/lib/inventory";
+import { normalizeEventMetric, type EventMetric } from "@/lib/events";
+
+const eventMetrics = {
+  task_done: "完成任务", habit_tick: "正向习惯打卡", routine_done: "完成日程", commission_full: "委托全勤",
+  daily_review: "每日反思或每日复盘", weekly_review: "每周反思或每周复盘",
+  decision_logged: "新增决策", decision_reviewed: "复盘决策", principle_added: "新增原则",
+  note_added: "新增笔记", project_done: "完成项目", goal_done: "完成目标",
+} satisfies Record<EventMetric, string>;
 
 const operation = z.object({ tool: z.string().trim().min(1), args: z.record(z.string(), z.unknown()) }).strict();
 export const step = z.union([
@@ -21,6 +30,13 @@ export function toolCatalog(definitions: ToolDefinition[]) {
   return definitions.map(t => {
     if (t.name === "buy_freeze") return 'buy_freeze() 花 ' + FREEZE_COST_GOLD +
       ' 金币购买 1 个习惯冻结道具。只能返回 {"tool":"buy_freeze","args":{}}，金额和数量由系统确定。';
+    if (t.name === "move_note") return "move_note(id,parentId,position) id 是原页面，parentId 是目标文件夹或父页面的 ID，根目录为 null，首位 position 为 0。";
+    if (t.name === "regenerate_commissions") return 'regenerate_commissions() 重新生成今日委托，传 args:{}。';
+    if (t.name === "rollover_wallet") return 'rollover_wallet() 上月生活费结余转入自由池，传 args:{}。';
+    if (t.name === "create_custom_event") return "create_custom_event(name,startsAt,endsAt,missions) 活动起止时间传 ISO 日期时间。missions 数组中每项包含 key、title、metric、target，金币奖励用 goldReward。metric 必须对应实际达成条件：" + JSON.stringify(eventMetrics);
+    if (t.name === "claim_event_reward") return "claim_event_reward(id,missionKey) 活动 ID 配合对应任务的 key 领取奖励，最终奖励用 __bonus__。";
+    if (t.name === "update_asset_transaction") return "update_asset_transaction(id,amountCents?,type?,necessity?,sourcePoolType?,targetPoolType?,currencyCode?,allocations?,counterparty?,note?,occurredAt?) 只传原流水 id 和要求修改的字段，其余由系统保留。";
+    if (t.name === "move_task") return "move_task(projectId,movedTaskId,movedStatus,tasks) 在项目看板移动任务，进行中为 IN_PROGRESS，tasks 必含被移动任务，格式 [{id,position:0}]。";
     const shape = mcpInputSchema(t.schema).shape;
     const fields = Object.keys(shape).filter(k => !["idempotencyKey", "preferences", "onboarded"].includes(k))
       .map(k => k + (shape[k].isOptional() ? "?" : ""));
@@ -68,6 +84,25 @@ export function planActions(operations: z.infer<typeof operation>[], writes: Too
     const invalid = Object.keys(args).filter(k => !Object.hasOwn(shape, k));
     if (invalid.length) throw new Error("未识别的参数：" + invalid.join("、") + "，请查参数格式。");
     requireKnownTargets(definition, args, evidence);
+    if (tool === "move_note") {
+      if (args.id === args.parentId) throw new Error("不能把笔记移动到自身，请分别查询原页面与目标。");
+      const pages = [...evidence.records.values()].filter(r => r.module === "notes" && !r.trash);
+      const source = noteTarget(question).q;
+      const dest = moveDestination(question);
+      const matches = (q: string) => pages.filter(r => r.title.toLowerCase() === q.toLowerCase());
+      const origins = source ? matches(source) : [];
+      if (operations.length === 1 && !evidence.focus && origins.length &&
+          (origins.length !== 1 || origins[0].id !== args.id)) {
+        throw new Error("请核对要移动的原页面，同名时请用户指明。");
+      }
+      if (dest?.root && args.parentId !== null) throw new Error("移动到根目录须使用 parentId: null。");
+      if (dest && !dest.root) {
+        const parents = matches(dest.title).filter(r => !dest.folder || r.folder);
+        if (parents.length !== 1 || parents[0].id !== args.parentId) {
+          throw new Error("请用 search_notes 单独查询目标父页面「" + dest.title + "」，用其 ID 作为 parentId。若没有或重名请追问。");
+        }
+      }
+    }
     if (tool === "refund_asset_transaction") checkRefund(question, String(args.id), evidence.expenses);
     if (operations.length === 1 && evidence.focus?.module === domain(definition)
       && typeof args.id === "string" && args.id !== evidence.focus.id) {
@@ -84,6 +119,19 @@ export function planActions(operations: z.infer<typeof operation>[], writes: Too
     // Reading a note to extract tasks is not a request to copy its full text
     // or internal ID into each task. Only include requested task descriptions.
     const input = { ...args };
+    if (tool === "create_custom_event" && Array.isArray(args.missions)) {
+      const text = commandText(question);
+      const expected = args.missions.length === 1 && !/每周.*每日|每日.*每周/.test(text)
+        ? /(?:每日|每天|日常)(?:反思|复盘)/.test(text) ? "daily_review" :
+          /(?:每周|每星期)(?:反思|复盘)/.test(text) ? "weekly_review" : undefined
+        : undefined;
+      input.missions = args.missions.map(m => {
+        const metric = typeof m?.metric === "string" ? normalizeEventMetric(m.metric) : "";
+        if (!Object.hasOwn(eventMetrics, metric)) throw new Error("不支持这项活动指标，请查阅可用的 metric。");
+        if (expected && metric !== expected) throw new Error("请使用 " + expected + " 统计用户要求的反思次数。");
+        return { ...m, metric };
+      });
+    }
     if (tool === "tick_habit") input.toggle = false;
     if (tool === "create_task" && typeof input.notes === "string") {
       const value = input.notes.trim();
@@ -91,8 +139,13 @@ export function planActions(operations: z.infer<typeof operation>[], writes: Too
       if ((evidence.targets.has(value) && !question.includes(value)) ||
           (evidence.noteBodies.size && !includeDetails && !question.includes(value))) delete input.notes;
     }
-    const values = operations.length === 1 ? walletDraft(tool, input, question, evidence.walletPlan) : input;
+    const editing = ["update_asset_transaction", "delete_asset_transaction", "refund_asset_transaction"].includes(tool);
+    const original = editing ? evidence.transactions.get(String(args.id)) : undefined;
+    if (editing && typeof original?.updatedAt !== "string") throw new Error("请先查询原流水，核对交易时间和金额。");
+    const values = original ? transactionDraft(tool, input, operations.length === 1 ? question : "", original) :
+      operations.length === 1 ? walletDraft(tool, input, question, evidence.walletPlan) : input;
     const action = proposal(definition, values, evidence.targets);
+    if (typeof original?.updatedAt === "string") action.transactionVersion = original.updatedAt;
     if (tool === "redeem_reward" || (tool === "manage_inventory_reward" && args.action === "fulfill")) {
       const price = evidence.prices.get(String(args.id));
       if (!price || (tool === "redeem_reward" && !price.version)) throw new Error("请先查询商品及其当前价格。");
@@ -119,7 +172,8 @@ export async function prefetch(userId: string, topic: string, access: Access, ev
   const keys = new Set(access.required);
   for (const t of writes) {
     if (t.pathKeys?.length || t.name === "complete_commission" || t.name === "move_task" ||
-        t.name === "buy_freeze" || t.name === "update_wallet_settings" || t.name === "buy_home_item" || t.name.startsWith("equip_")) keys.add(domain(t));
+        t.name === "buy_freeze" || t.name === "update_wallet_settings" || t.name === "rollover_wallet" ||
+        t.name === "buy_home_item" || t.name.startsWith("equip_")) keys.add(domain(t));
   }
   if (access.selected.has("milestones")) keys.add("projects");
   if (focus && access.permitted.has(focus.module as Module)) {
@@ -128,9 +182,22 @@ export async function prefetch(userId: string, topic: string, access: Access, ev
       if (!/移动|放进|移到|移入|挪到/.test(topic)) keys.delete("notes");
     }
   }
+  const moving = writes.some(t => t.name === "move_note") && moveDestination(topic);
+  if (moving && !moving.root) {
+    await evidence.read(userId, tools.find(t => t.name === "search_notes")!,
+      { q: moving.title, ...(moving.folder && { kind: "folder" }) });
+  }
   for (const key of keys) {
     if (evidence.calls.size >= 6) break;
     const lookup = initialRead(key, topic);
+    if (key === "periodic-tasks" && !lookup && !writes.length && /周期任务/.test(topic) &&
+        !/日|天|周(?!期)|月|年|过去|近期|最近|历史|连续|上期|下期|\d/.test(commandText(topic))) {
+      const periods = tools.find(t => t.name === "list_periodic_tasks")!;
+      for (const frequency of ["DAILY", "WEEKLY", "MONTHLY"]) {
+        await evidence.read(userId, periods, { frequency });
+      }
+      continue;
+    }
     if (!lookup) continue;
     const tool = tools.find(t => readOnly(t) && domain(t) === key && t.name === lookup.name);
     if (!tool) continue;

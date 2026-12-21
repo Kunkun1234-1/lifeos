@@ -1,4 +1,4 @@
-import { maskQuoted, quoted } from "./phrases";
+import { afterCommand, maskQuoted, quoted } from "./phrases";
 import { commandText } from "./scope";
 import type { Prisma } from "@prisma/client";
 import type { CatRecord, CatSearch } from "@/lib/ai-types";
@@ -163,6 +163,20 @@ export function noteTarget(question: string): Filter {
   if (trash) filter.trash = true;
   if (archived) filter.archived = true;
   return filter;
+}
+
+// Resolve the destination separately from the page to move. A title may
+// itself contain “移到”, so only inspect verbs outside quoted names.
+export function moveDestination(question: string) {
+  const rest = afterCommand(question, /移动到|移到|移入|挪到|放进|放到|搬到|到(?=文件夹|根目录)|\bto\s+(?=folder|root)/i);
+  if (!rest || /^(?:回收站|垃圾桶)/.test(rest)) return;
+  const text = maskQuoted(rest, "·");
+  if (/^(?:知识库的?)?(?:根目录|顶层|root)\s*[。！.!]?$/i.test(text)) return { root: true } as const;
+  const title = quoted(rest)[0] ?? rest.replace(/[。！.!]$/, "")
+    .replace(/^(?:知识库的?)?(?:文件夹|目录|页面|笔记)(?:名为|叫做|叫)?\s*/, "")
+    .replace(/(?:文件夹|目录|页面|笔记)?(?:里面?|下方?|中|内)?$/, "").trim();
+  if (!title || title.length > 200 || (!quoted(rest).length && /[,，。；]|然后|并且|第.{0,3}个|^这[篇个]|^那[篇个]/.test(title))) return;
+  return { root: false, title, folder: /文件夹|目录|folder/i.test(text) } as const;
 }
 
 export async function readKnowledge(userId: string, id: string, trash = false) {

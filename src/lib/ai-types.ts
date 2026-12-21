@@ -37,6 +37,7 @@ export type CatAction = {
   linked?: Record<string, string>;
   noteVersion?: string;
   rewardVersion?: string;
+  transactionVersion?: string;
   steps?: CatAction[];
   warning?: string;
   status: "pending" | "running" | "done" | "cancelled" | "failed";

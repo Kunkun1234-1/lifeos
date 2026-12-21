@@ -5,12 +5,13 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
 import {
   applyWalletAllocation,
+  checkWalletVersion,
   WalletRuleError,
   walletTransactionInclude,
 } from "@/lib/wallet-ledger";
 
 export async function POST(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const userId = await getCurrentUserId();
@@ -27,6 +28,7 @@ export async function POST(
         include: { allocations: true, refund: { select: { id: true } } },
       });
       if (!expense) throw new WalletRuleError("支出流水不存在", 404);
+      checkWalletVersion(req, expense.updatedAt);
       if (expense.type !== "expense") throw new WalletRuleError("只有支出可以退款");
       if (expense.refund) throw new WalletRuleError("这笔支出已经退款", 409);
       const sourceAllocation = expense.allocations.find(

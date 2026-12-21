@@ -49,11 +49,14 @@ function scheduleTitle(raw: string, range: string) {
   const text = maskQuoted(raw).trim().replace(/[。！!]+$/, "");
   const compact = text.replace(/\s/g, "");
   const prefix = /^(?:请你|请|帮我|给我|我想|在|从|安排|新增|新建|添加|创建|一个|一项|一条|日程|任务|待办|排个|加个|加一个|[，,:：])+/;
-  if (title) return compact.replace(range, "").replace(prefix, "") ? undefined : title;
+  if (title) {
+    const phrase = compact.includes(range + "的") ? range + "的" : range;
+    return compact.replace(phrase, "").replace(prefix, "") ? undefined : title;
+  }
   if (!/安排|新建|新增|添加|创建|排个|加个/.test(text)) return;
   const position = compact.indexOf(range);
   if (position < 0 || compact.slice(0, position).replace(prefix, "")) return;
-  const tail = compact.slice(position + range.length).replace(prefix, "").replace(/^(?:的|叫做|叫|名为)/, "");
+  const tail = compact.slice(position + range.length).replace(/^的/, "").replace(prefix, "").replace(/^(?:的|叫做|叫|名为)/, "");
   if (!tail || /[「」《》“”"、，,;；。!?？！]|明天|今天|后天|优先级|截止|每天|每周|重复|提醒|并且|然后|再给|修改|删除|取消|推迟|提前|第[一二三四五六七八九\d]|\d[点时]|:\d\d/.test(tail)) return;
   // Restore internal spaces, including in English titles.
   for (let i = text.length - 1, left = tail.length; i >= 0; i--) {

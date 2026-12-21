@@ -146,6 +146,15 @@ export function accessFor(question: string, topic = question, referenced?: Modul
   if (/精力周报|精力回顾/.test(text)) selected.delete("review");
   if (/决策复盘|复盘决策/.test(text)) selected.delete("review");
   if (/任务奖励|活动奖励|通行证奖励/.test(text)) selected.delete("rewards");
+  // A mission and its prize are fields on the event being created, not a
+  // separate instruction to complete a task or claim an existing reward.
+  const eventSetup = /(?:新建|创建|新增|添加)(?:一个|一项)?(?:自定义)?活动/.test(text) &&
+    /(?:包含|包括|活动任务|任务为|任务是|任务目标|达成条件)/.test(text) &&
+    !/结合|根据|参考|然后|同时|另外|并且|再(?:帮我|把|创建|新建|添加|给我)/.test(text);
+  if (eventSetup) {
+    selected.clear();
+    selected.add("events");
+  }
   if (/我的习惯和偏好|记住|记得|长期记忆|我习惯|我喜欢/.test(text) && !/习惯打卡/.test(text)) selected.delete("habits");
   if (/树脂余额|金币余额/.test(text)) selected.delete("assets");
   // A quoted in-game price does not ask for the dashboard or task list.
@@ -172,6 +181,7 @@ export function accessFor(question: string, topic = question, referenced?: Modul
   const canWrite = (tool: ToolDefinition) => {
     const verb = tool.name.split("_")[0];
     if (!requested || !selected.has(domain(tool))) return false;
+    if (eventSetup) return tool.name === "create_custom_event";
     if (undated && tool.name !== "create_task") return false;
     if (target && !multiple && target !== domain(tool)) return false;
     if (tool.name === "create_note" && /(?:追加|补充|附加|加上)/.test(text) && !/新建|创建/.test(text)) return false;
