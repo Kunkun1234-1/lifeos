@@ -61,7 +61,7 @@ export function queryTopic(question: string, turns: readonly CatTurn[]) {
 }
 
 const commands: Record<string, RegExp> = {
-  create: /新建|创建|新增|添加|增加|建[一个条篇份]|加[一个条篇份到入]|记[一个条篇下到入]|录入|记录[一下我到]|(?:记|写|记录)(?:笔记|待办|任务|日程|文档)|记账|存入|存到|存为|写[一篇个入到下]|记到|生成.{0,4}(?:任务|待办|笔记|项目|日程|计划|目标)|拆[分解]?成|汇总为|保存|转入|转出|转账|转成|转为|放进|放到|收录|安排|排个|排上|加个会|约个|设个|设一个|提醒我|设置提醒|create|add\b|record\b|transfer|schedule\b/i,
+  create: /新建|创建|新增|添加|增加|建[一个条篇份]|加[一个条篇份到入]|记[一个条篇下到入]|录入|记录[一下我到]|(?:记|写|记录)(?:笔记|待办|任务|日程|文档)|记账|存入|存到|存为|写[一篇个入到下]|记到|生成.{0,4}(?:任务|待办|笔记|文档|项目|日程|计划|目标)|拆[分解]?成|汇总为|保存|转入|转出|转账|转成|转为|放进|放到|收录|安排|排个|排上|加个会|约个|设个|设一个|提醒我|设置提醒|create|add\b|record\b|transfer|schedule\b/i,
   update: /修改|更新|编辑|调整|改[为成到名下]|改个名|设为|设置|更改|重命名|标为|标记|置顶|归档|取消归档|加标签|推迟|延期|提前|排期|安排到|挪到|换成|关联|绑定|改写|润色|替换|update|edit\b|rename/i,
   append: /补充|追加|附加|加上|末尾.{0,4}加|接着写|续写|append/i,
   delete: /删除|删掉|删[了去]|移除|移[入到进](?:回收站|垃圾桶)|delete|remove/i,
@@ -105,6 +105,22 @@ export function undatedTaskRequest(question: string) {
       !/(?:创建|新建|新增|添加|转成|拆[解分]?成|生成|建|加)(?:[一二两三四五六几多\d][个条项份]?)?(?:新的?)?(?:任务|待办)/.test(text)) return;
   return question.replace(omitTaskDate, "");
 }
+
+// A request to leave fields out of a new note is a content constraint.
+// Match only a final list of known fields after an explicit creation verb.
+// A veto of a read, save or other operation must stay in the command.
+const noteFields = new Set(["姓名", "人名", "作者", "负责人", "联系人", "联系方式", "电话", "手机号",
+  "邮箱", "地址", "日期", "时间", "标签", "来源", "链接", "网址", "编号", "核对码", "验证码", "备注"]);
+export function noteContentLimit(question: string) {
+  const clause = question.match(/[，,；;。]\s*请?(?:不要|别|无需|不用|不必|不需要|不)(?:写入?|列出|保留|包括|包含|显示|附带|带上|提及|添加)(?:原文中?的?)?([^，,；;。！？!?\n]{1,64})[。！!\s]*$/);
+  if (!clause) return;
+  const request = question.slice(0, clause.index);
+  const text = commandText(request);
+  if (!/(?:创建|新建|新增|生成)(?:一[篇条份个])?(?:新的?)?(?:笔记|文档)/.test(text) ||
+      !/根据|参考|阅读|提取|整理|改写|总结|正文/.test(text)) return;
+  const fields = clause[1].split(/、|和|或|以及|与/).map(f => f.trim());
+  if (fields.every(f => noteFields.has(f))) return { request, fields };
+}
 // Use the same verbs to detect a mutation and to authorize each individual
 // tool. A status like "未完成" in a source list never grants "完成".
 function operationText(question: string) {
@@ -131,7 +147,8 @@ function writeIntent(text: string) {
 
 export function accessFor(question: string, topic = question, referenced?: Module) {
   const undated = topic === question ? undatedTaskRequest(question) : undefined;
-  const text = commandText(undated ?? topic);
+  const limit = topic === question ? noteContentLimit(question) : undefined;
+  const text = commandText(undated ?? limit?.request ?? topic);
   const selected = new Set((Object.keys(modules) as Module[]).filter(key => modules[key].test(text)));
   if (referenced && Object.hasOwn(modules, referenced)) selected.add(referenced);
   if (/提醒我|加个提醒|创建提醒|设置提醒/.test(text)) selected.add("tasks");
@@ -169,7 +186,7 @@ export function accessFor(question: string, topic = question, referenced?: Modul
   }
   const blocked = blockedRead(text);
   if (blocked || /^(?:什么是|介绍一下|解释一下|如何使用|怎么使用|我喜欢|我习惯|我通常|我每天|what is )/i.test(text) && !/帮我|查一下|结合|我的/.test(text)) selected.clear();
-  const operations = operationText(undated ?? question);
+  const operations = operationText(undated ?? limit?.request ?? question);
   const requested = topic === question && writeIntent(operations) && !blocked;
   // Reading a note to generate a task (or vice versa) only authorizes a
   // proposal in the destination. A prior result supplies an object, never a verb.
@@ -181,6 +198,7 @@ export function accessFor(question: string, topic = question, referenced?: Modul
   const canWrite = (tool: ToolDefinition) => {
     const verb = tool.name.split("_")[0];
     if (!requested || !selected.has(domain(tool))) return false;
+    if (limit && tool.name !== "create_note") return false;
     if (eventSetup) return tool.name === "create_custom_event";
     if (undated && tool.name !== "create_task") return false;
     if (target && !multiple && target !== domain(tool)) return false;
@@ -200,7 +218,7 @@ export function accessFor(question: string, topic = question, referenced?: Modul
     for (const t of tools) if (!readOnly(t) && canWrite(t)) required.delete(domain(t));
   }
   const notesAsSource = target !== "notes" || modules.notes.test(text.slice(0, destination?.index));
-  if (action && notesAsSource && selected.has("notes") && /根据|总结|概括|提取|整理出|转成|转为|读完|拆[分解]?成|汇总为/.test(text)) required.add("notes");
+  if (action && notesAsSource && selected.has("notes") && /根据|总结|概括|提取|整理出|转成|转为|读完|阅读笔记|参考笔记|拆[分解]?成|汇总为/.test(text)) required.add("notes");
   return { selected, required, permitted, canWrite, action };
 }
 

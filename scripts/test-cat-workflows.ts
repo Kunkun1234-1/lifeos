@@ -34,6 +34,20 @@ const local = (q: string) => createSimple(q, accessFor(q));
 const constrained = "请阅读知识库笔记「读书计划」，按正文的三个步骤各创建一个任务。每个标题加“演练”前缀，共三项，不要设置日期。";
 assert.deepEqual(allowed(constrained), ["create_task"]);
 assert.ok(accessFor(constrained).required.has("notes"));
+const limitedNote = "请根据笔记「阅读计划」的正文，新建一篇笔记「清单」，把步骤改写成清单，不要写负责人或核对码。";
+assert.deepEqual(allowed(limitedNote), ["create_note"]);
+assert.ok(accessFor(limitedNote).required.has("notes"));
+assert.deepEqual(allowed("阅读笔记并生成一份文档，不要包含邮箱和电话"), ["create_note"]);
+assert.equal(local("创建笔记「新清单」，正文为「阅读」，不要写日期"), undefined);
+for (const q of ["根据原文新建笔记，不要写入知识库", "请不要新建笔记，正文不要写日期",
+  "根据笔记创建一篇笔记，先别保存，不写人名", "只看正文，不要创建笔记，不要写负责人", "根据笔记新建笔记，不要读取原文",
+  "新建笔记，不要写任何内容", "根据原文新建笔记，不要写负责人或删除旧笔记"]) {
+  assert.deepEqual(allowed(q), [], q);
+}
+assert.throws(() => planActions([{ tool: "create_note", args: { title: "清单", body: "负责人是小青" } }],
+  [tool("create_note")], new Evidence(limitedNote), limitedNote), /省略/);
+assert.equal(planActions([{ tool: "create_note", args: { title: "清单", body: "选定三篇材料" } }],
+  [tool("create_note")], new Evidence(limitedNote), limitedNote).args.body, "选定三篇材料");
 assert.equal(local("新建任务「练习」，不设截止时间")?.action?.args.title, "练习");
 assert.equal(local("新建任务「练习，不要设置日期」")?.action?.args.title, "练习，不要设置日期");
 for (const q of ["不要创建任务", "只看知识库，不要创建任务，不要设置日期", "别删除任务，不设置日期", "新建任务，不要创建笔记，不设日期"]) {

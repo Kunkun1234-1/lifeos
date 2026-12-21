@@ -4,7 +4,7 @@ import { mcpInputSchema } from "../mcp/input-schema";
 import type { ToolDefinition } from "../mcp/tools";
 import { bundle, MAX_STEPS } from "./actions";
 import { Evidence, expectedRead, initialRead } from "./reads";
-import { accessFor, commandText, domain, undatedTaskRequest, type Module } from "./scope";
+import { accessFor, commandText, domain, noteContentLimit, undatedTaskRequest, type Module } from "./scope";
 import { label, proposal, readOnly, tools } from "./tools";
 import { checkRefund, transactionDraft, walletDraft } from "./wallet-draft";
 import { moveDestination, namedNoteChange, noteTarget } from "./knowledge";
@@ -70,6 +70,11 @@ export function planActions(operations: z.infer<typeof operation>[], writes: Too
   const actions = operations.map(({ tool, args }) => {
     const definition = writes.find(t => t.name === tool);
     if (!definition) throw new Error("未授权此操作。请使用列出的工具或追问用户。");
+    const limit = tool === "create_note" && noteContentLimit(question);
+    if (limit && (operations.length !== 1 || typeof args.body !== "string" || !args.body.trim() ||
+        limit.fields.some(field => JSON.stringify(args).includes(field)))) {
+      throw new Error("请只生成一篇有正文的笔记，按要求省略这些字段和对应内容：" + limit.fields.join("、"));
+    }
     if (tool === "create_task" && undatedTaskRequest(question) && (args.dueDate != null || args.schedule != null)) {
       throw new Error("用户要求不设置日期。请移除 dueDate 和 schedule 后重新提交任务草案。");
     }
