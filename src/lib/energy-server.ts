@@ -8,7 +8,7 @@ import { chatJSON, getLLM } from "./llm";
 import { prisma } from "./prisma";
 import { rateLimit } from "./rate-limit";
 
-export async function energyToday(userId: string): Promise<EnergyToday> {
+export async function energyToday(userId: string, observedAt?: number): Promise<EnergyToday> {
   const [user, tasks, calibration, llm] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: snapshotSelect }),
     prisma.task.findMany({
@@ -27,8 +27,17 @@ export async function energyToday(userId: string): Promise<EnergyToday> {
     }),
     getLLM(userId),
   ]);
-  const now = new Date();
-  const { localDate } = energyClock(user, now);
+  let now = new Date();
+  const { localDate, day } = energyClock(user, now);
+  // A device may need several requests to finish a turn. Keep its minute
+  // fixed while re-reading live records. Never rewind across a new snapshot,
+  // midnight, the energy-day boundary, or an expired observation.
+  if (observedAt && observedAt >= user.energyUpdatedAt.getTime() &&
+      observedAt <= now.getTime() && now.getTime() - observedAt < 5 * 60_000) {
+    const start = new Date(observedAt);
+    const clock = energyClock(user, start);
+    if (clock.localDate === localDate && clock.day === day) now = start;
+  }
   const [rhythm, logs, covered] = await Promise.all([
     refreshRhythm(userId, user.energyChronotypeJson, localDate),
     prisma.energyLog.findMany({ where: { userId, localDate }, orderBy: { createdAt: "asc" } }),

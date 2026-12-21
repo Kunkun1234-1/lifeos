@@ -100,6 +100,7 @@ export type CatConversation = CatThread & { turns: CatTurn[] };
 export const localModelId = "qwen3-4b-instruct-2507" as const;
 export type DeviceModel = { model: "deepseek-flash" | "deepseek-v4-pro" | typeof localModelId; thinkingMode: ThinkingMode };
 export type DevicePrompt = {
+  observedAt?: number;
   tag: string;
   model: DeviceModel["model"];
   messages: { role: "system" | "user" | "assistant"; content: string }[];
@@ -107,7 +108,7 @@ export type DevicePrompt = {
   deep: boolean;
   limit: number;
 };
-export type DeviceAnswer = { tag: string; content: string };
+export type DeviceAnswer = { tag: string; content: string; observedAt?: number };
 
 export type CatContext = {
   energy: string;

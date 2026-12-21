@@ -6,6 +6,8 @@ import { bundle, MAX_STEPS } from "./actions";
 import { Evidence, expectedRead, initialRead } from "./reads";
 import { accessFor, commandText, domain, undatedTaskRequest, type Module } from "./scope";
 import { label, proposal, readOnly, tools } from "./tools";
+import { checkRefund, walletDraft } from "./wallet-draft";
+import { FREEZE_COST_GOLD } from "@/lib/inventory";
 
 const operation = z.object({ tool: z.string().trim().min(1), args: z.record(z.string(), z.unknown()) }).strict();
 export const step = z.union([
@@ -17,6 +19,8 @@ type Access = ReturnType<typeof accessFor>;
 
 export function toolCatalog(definitions: ToolDefinition[]) {
   return definitions.map(t => {
+    if (t.name === "buy_freeze") return 'buy_freeze() 花 ' + FREEZE_COST_GOLD +
+      ' 金币购买 1 个习惯冻结道具。只能返回 {"tool":"buy_freeze","args":{}}，金额和数量由系统确定。';
     const shape = mcpInputSchema(t.schema).shape;
     const fields = Object.keys(shape).filter(k => !["idempotencyKey", "preferences", "onboarded"].includes(k))
       .map(k => k + (shape[k].isOptional() ? "?" : ""));
@@ -52,10 +56,19 @@ export function planActions(operations: z.infer<typeof operation>[], writes: Too
     if (tool === "create_task" && undatedTaskRequest(question) && (args.dueDate != null || args.schedule != null)) {
       throw new Error("用户要求不设置日期。请移除 dueDate 和 schedule 后重新提交任务草案。");
     }
+    if (tool === "buy_freeze") {
+      const text = commandText(question).normalize("NFKC");
+      const amount = text.match(/(\d+(?:\.\d+)?)\s*金币/);
+      if (amount && Number(amount[1]) !== FREEZE_COST_GOLD) {
+        throw new Error("每个冻结道具固定花费 " + FREEZE_COST_GOLD + " 金币，请核对预算后追问用户。");
+      }
+      if (Object.keys(args).length) throw new Error('购买一个冻结道具只传 {"tool":"buy_freeze","args":{}}，不要填写价格、类型或数量。');
+    }
     const shape = mcpInputSchema(definition.schema).shape;
     const invalid = Object.keys(args).filter(k => !Object.hasOwn(shape, k));
     if (invalid.length) throw new Error("未识别的参数：" + invalid.join("、") + "，请查参数格式。");
     requireKnownTargets(definition, args, evidence);
+    if (tool === "refund_asset_transaction") checkRefund(question, String(args.id), evidence.expenses);
     if (operations.length === 1 && evidence.focus?.module === domain(definition)
       && typeof args.id === "string" && args.id !== evidence.focus.id) {
       throw new Error("请按用户所指的记录提交操作，不要更换目标。");
@@ -78,7 +91,8 @@ export function planActions(operations: z.infer<typeof operation>[], writes: Too
       if ((evidence.targets.has(value) && !question.includes(value)) ||
           (evidence.noteBodies.size && !includeDetails && !question.includes(value))) delete input.notes;
     }
-    const action = proposal(definition, input, evidence.targets);
+    const values = operations.length === 1 ? walletDraft(tool, input, question, evidence.walletPlan) : input;
+    const action = proposal(definition, values, evidence.targets);
     if (tool === "redeem_reward" || (tool === "manage_inventory_reward" && args.action === "fulfill")) {
       const price = evidence.prices.get(String(args.id));
       if (!price || (tool === "redeem_reward" && !price.version)) throw new Error("请先查询商品及其当前价格。");
@@ -105,7 +119,7 @@ export async function prefetch(userId: string, topic: string, access: Access, ev
   const keys = new Set(access.required);
   for (const t of writes) {
     if (t.pathKeys?.length || t.name === "complete_commission" || t.name === "move_task" ||
-        t.name === "buy_home_item" || t.name.startsWith("equip_")) keys.add(domain(t));
+        t.name === "buy_freeze" || t.name === "update_wallet_settings" || t.name === "buy_home_item" || t.name.startsWith("equip_")) keys.add(domain(t));
   }
   if (access.selected.has("milestones")) keys.add("projects");
   if (focus && access.permitted.has(focus.module as Module)) {

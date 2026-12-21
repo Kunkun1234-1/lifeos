@@ -10,6 +10,7 @@ import { listRequest } from "../apps/api/src/cat/lists";
 import { overviewRequest } from "../apps/api/src/cat/overviews";
 import { planActions, requireKnownTargets, step } from "../apps/api/src/cat/planning";
 import { Evidence, expectedRead } from "../apps/api/src/cat/reads";
+import { checkRefund, walletDraft } from "../apps/api/src/cat/wallet-draft";
 import { normalizeSchedule, timedCreation } from "../apps/api/src/cat/schedule";
 import { accessFor, checkAnswer, domain, modules, readableAnswer } from "../apps/api/src/cat/scope";
 import { proposal, readOnly, tools } from "../apps/api/src/cat/tools";
@@ -53,6 +54,44 @@ assert.equal(taskNotes("提取的原文和内部核对码"), undefined);
 assert.equal(taskNotes("制作十张卡片", "根据笔记创建任务，备注留一份说明"), "制作十张卡片");
 assert.equal(readableAnswer("推荐「读书计划」（ID: " + sourceId + "）。", source.targets), "推荐「读书计划」。");
 assert.equal(readableAnswer("阅读 " + sourceId + "，核对码 ZR459887555400。", source.targets), "阅读 读书计划，核对码 ZR459887555400。");
+for (const q of [
+  "请根据我的成就解锁情况，选一个可以争取的成就并说明理由。",
+  "哪些成就值得解锁？", "这项成就的解锁条件是什么？", "奖励兑换记录", "我该不该购买冻结道具？",
+  "帮我看看祈愿记录和保底进度", "根据称号解锁进度给我一个建议",
+]) assert.deepEqual(allowed(q), [], q);
+assert.deepEqual(allowed("解锁自定义成就「读书达人」"), ["unlock_achievement"]);
+const expenses = new Map([["original", { amountCents: 1200, counterparty: "书店" }]]);
+assert.doesNotThrow(() => checkRefund("为「书店」的12元支出登记全额退款", "original", expenses));
+assert.throws(() => checkRefund("为「商场」的12元支出登记全额退款", "original", expenses), /交易对象/);
+assert.throws(() => checkRefund("只退6元", "original", expenses), /全额退款/);
+assert.throws(() => checkRefund("给它退款", "other", expenses), /原支出/);
+const initWallet = "初始化我的钱包。生活费目标100元，储蓄率20%，生活费池初始余额100元，储蓄池初始余额20元，自由池初始余额30元。";
+assert.deepEqual(walletDraft("initialize_wallet", { savingsRateBps: 20, carryLivingTarget: false }, initWallet), {
+  livingTargetCents: 10000, savingsRateBps: 2000, carryLivingTarget: true,
+  livingBalanceCents: 10000, savingsBalanceCents: 2000, flexibleBalanceCents: 3000,
+});
+const wallet = { livingTargetCents: 4356, savingsRateBps: 1500, carryLivingTarget: false };
+assert.deepEqual(walletDraft("update_wallet_settings", { livingTargetCents: 0, savingsRateBps: 12 }, "储蓄率设为12.50％", wallet),
+  { ...wallet, savingsRateBps: 1250 });
+assert.deepEqual(walletDraft("update_wallet_settings", {}, "生活费目标调为1,200.05元", wallet),
+  { ...wallet, livingTargetCents: 120005 });
+assert.throws(() => walletDraft("update_wallet_settings", {}, "把储蓄率设为10%"), /钱包设置/);
+assert.equal(walletDraft("create_asset_transaction", { amountCents: 12 }, "记一笔12.02元，备注「原价50元」").amountCents, 1202);
+assert.deepEqual(walletDraft("create_asset_transaction", { note: "推测的用途" }, "交易对象「书店」，花了12元"),
+  { amountCents: 1200, counterparty: "书店" });
+assert.deepEqual(walletDraft("create_asset_transaction", {}, "转账5元，备注写「交易对象：原价80元」"),
+  { amountCents: 500, note: "交易对象：原价80元" });
+assert.equal(walletDraft("create_asset_transaction", { amountCents: 4 }, "转账0.04元").amountCents, 4);
+assert.equal(walletDraft("create_asset_transaction", {}, "收入2美元").amountCents, undefined);
+assert.equal(walletDraft("create_asset_transaction", {}, "收入20元和30元").amountCents, undefined);
+assert.deepEqual(allowed("把储蓄率设为25%"), ["update_wallet_settings"]);
+assert.deepEqual(allowed("用50金币购买一个习惯冻结道具"), ["buy_freeze"]);
+assert.deepEqual([...accessFor("用50金币购买一个习惯冻结道具").selected], ["freeze"]);
+const freezeDraft = (question: string, args = {}) => planActions([{ tool: "buy_freeze", args }],
+  [tool("buy_freeze")], new Evidence(), question);
+assert.match(freezeDraft("用50金币购买一个冻结道具").warning ?? "", /50 金币/);
+assert.throws(() => freezeDraft("用20金币购买一个冻结道具"), /预算/);
+assert.throws(() => freezeDraft("购买冻结道具", { gold: 50 }), /不要填写/);
 const requireRoute = createRequire(import.meta.url);
 assert.equal(new Set(tools.map(t => t.name)).size, tools.length);
 assert.deepEqual(new Set(Object.keys(routes)), new Set(tools.map(t => t.route)));

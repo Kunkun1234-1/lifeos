@@ -110,6 +110,7 @@ export function undatedTaskRequest(question: string) {
 function operationText(question: string) {
   return commandText(question).replace(/(?:标记|设置|标|设)(?:为|成)已完成/g, "标记完成")
     .replace(/(?:祈愿|抽卡|抽奖|装备)(?:的)?(?:记录|历史|情况|详情|列表|状态|规则)|(?:正在|现在|已)?装备的(?:头像框)?/g, "")
+    .replace(/(?:解锁|领取|兑换|购买|使用|打卡|装备|交易|抽取)(?:的)?(?:进度|情况|记录|历史|条件|要求|规则|状态|次数|建议|攻略|方式|限制)/g, "")
     .replace(/未打卡|没有打卡|没打卡|待打卡|打过卡|打卡了吗|打卡次数|打卡率|打卡天数|已完成了|完成时间|已置顶|置顶的|归档的|已购买|购买过/g, "")
     .replace(/已完成|未完成|完成率|完成情况|待完成|完成的|完成数|已装备|当前装备|我的装备|打卡情况|打卡记录|打卡了|已打卡|退款记录|购买记录|已领取|已解锁|已兑换|已归档|已删除|记账记录|转账记录|转入记录|复盘记录|最近的复盘|我的复盘|上周复盘|月复盘|复盘内容|设置情况|兑换记录/g, "");
 }
@@ -120,7 +121,7 @@ function writeIntent(text: string) {
     && !compound) return false;
   // Some module names are also verbs ("装备", "祈愿", "复盘"). An analysis
   // request with a greeting or other prefix must still be read-only.
-  const analysis = text.search(/分析|评估|对比|介绍|了解|解释|统计|展示|列举|查询|查查|推荐|总结/);
+  const analysis = text.search(/分析|评估|对比|介绍|了解|解释|统计|展示|列举|查询|查查|推荐|总结|说明理由|值得|应不应该|该不该|可不可以|是否应该|适合|建议|可以争取|更划算/);
   if (!compound && analysis >= 0 && !/创建|新建|添加|新增|修改|记录到|写入|存到|删除|重命名|完成任务/.test(text.slice(0, analysis))) return false;
   if (!compound && /(?:查询|查一下|搜索|搜一下|列出|找一下|有哪些|有什么|安排了什么|安排是什么|是否|我的未完成|没完成的|没做完的|待完成的|还没完成|最近更新|上次更新|查找|看一下|看看|查看|list my|show my|search my)/i.test(text)) return false;
   return !/了[吗么]|过[吗么]|是否|完成多少|完成几|有几|不要|不许|别|不用|无需|不需要|不能|不想|禁止|停止|只查|只看|只读|先别|如何|怎么|有没有|多少|哪些|do not|don't|how |what /i.test(text)
@@ -147,6 +148,9 @@ export function accessFor(question: string, topic = question, referenced?: Modul
   if (/任务奖励|活动奖励|通行证奖励/.test(text)) selected.delete("rewards");
   if (/我的习惯和偏好|记住|记得|长期记忆|我习惯|我喜欢/.test(text) && !/习惯打卡/.test(text)) selected.delete("habits");
   if (/树脂余额|金币余额/.test(text)) selected.delete("assets");
+  // A quoted in-game price does not ask for the dashboard or task list.
+  if (/\d+\s*金币/.test(text) && /购买|兑换|抽|祈愿/.test(text) &&
+      !modules.dashboard.test(text.replace(/\d+\s*金币/g, ""))) selected.delete("dashboard");
   // A search term or a page title is not permission to look up a second domain.
   const noteQuery = /(?:知识库|笔记|文档)(?:里|中)|(?:有关于|关于|写过|有没有|搜索|查找|找到|找出|阅读|打开|查一下|查查|搜一下|找一下|检索).{0,25}(?:笔记|知识库|文档)|(?:哪些|哪篇)(?:笔记|文档)(?:提到|包含|涉及)|(?:知识库|笔记).{0,6}(?:搜索|搜一下|找一下|查找)|(?:search|find).{0,14}(?:notes|knowledge base)/i;
   const crossModule = /结合|对照|以及|同时|并且|然后|转成|转为|生成|提取|根据|参考|规划|拆解|(?:创建|新建|添加|加到|加入|保存到|写入|安排).{0,5}(?:任务|项目|目标|日程|待办)|(?:项目|目标|任务).{0,6}(?:关联|存到|保存到|添加到|写入)/;
@@ -172,6 +176,8 @@ export function accessFor(question: string, topic = question, referenced?: Modul
     if (target && !multiple && target !== domain(tool)) return false;
     if (tool.name === "create_note" && /(?:追加|补充|附加|加上)/.test(text) && !/新建|创建/.test(text)) return false;
     if (tool.name === "update_task" && /(?:设为|标记为?|标为)已?完成/.test(text)) return false;
+    if (tool.name === "update_asset_transaction" && /生活费目标|储蓄率|储蓄比例|钱包设置/.test(operations) &&
+        !/流水|交易|那笔|这笔/.test(operations)) return false;
     if (tool.name === "delete_note" && commands.permanently.test(text)) return false;
     if (tool.name === "update_note" && commands.append.test(text) && !commands.update.test(text)) return false;
     if (verb === "archive" && /取消归档|恢复/.test(text)) return false;

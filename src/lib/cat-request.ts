@@ -24,6 +24,6 @@ export async function sendCatRequest(request: Send, config?: DeviceModel): Promi
     if (!reply.answer || reply.answer.tag !== result.devicePrompt.tag) {
       throw new Error(reply.error || "桌面端连接中断，请重新选择模型。");
     }
-    answers.push({ tag: reply.answer.tag, content: reply.answer.content });
+    answers.push({ tag: reply.answer.tag, content: reply.answer.content, observedAt: result.devicePrompt.observedAt });
   }
 }

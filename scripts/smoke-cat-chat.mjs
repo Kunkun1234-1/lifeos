@@ -319,6 +319,23 @@ try {
   assert.equal(localReceipt.aiRun.desktop, true);
   assert.match(localReceipt.answer, /2713/);
   assert.equal(chatCalls().length, before);
+  const energyInput = { ...localInput, noteId: undefined, question: "根据我当前的精力，推荐一个适合做的任务并说明原因。" };
+  const energyRequest = await device.request("conversations", energyInput);
+  assert.equal(energyRequest.status, 202);
+  const energyPrompt = (await energyRequest.json()).devicePrompt;
+  assert(Number.isSafeInteger(energyPrompt.observedAt));
+  const energy = JSON.parse(energyPrompt.messages.at(-1).content).已查询.find(row => row.tool === "energy_get_today").结果;
+  assert.equal(typeof energy.overall, "number");
+  assert(!("curve" in energy) && !("minute" in energy) && !("candidates" in energy));
+  const energyResult = { tag: energyPrompt.tag, observedAt: energyPrompt.observedAt,
+    content: JSON.stringify({ answer: "请先休息一会儿，再做简短的任务。" }) };
+  const acceptEnergy = () => device.request("conversations", {
+    ...energyInput, device: { ...localConfig, answers: [energyResult] },
+  });
+  assert.equal((await acceptEnergy()).status, 201);
+  await db.task.create({ data: { userId: device.id, title: "变更中的任务" } });
+  assert.equal((await acceptEnergy()).status, 409, "a changed task must still invalidate the old recommendation");
+  await db.task.deleteMany({ where: { userId: device.id, title: "变更中的任务" } });
   const resinInput = { ...viaDevice(), noteId: undefined, question: "分析我的树脂恢复和剩余量，是否已经回满？" };
   const resinRequest = await device.request("conversations", resinInput);
   assert.equal(resinRequest.status, 202);

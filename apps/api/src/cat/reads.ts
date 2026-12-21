@@ -1,4 +1,5 @@
 import { quoted } from "./phrases";
+import type { WalletPlan } from "./wallet-draft";
 import { monthKey } from "@/lib/finance";
 import { REGEN_INTERVAL_MS } from "@/lib/resin";
 import type { CatRecord, CatSearch } from "@/lib/ai-types";
@@ -55,6 +56,10 @@ export function initialRead(key: Module, text: string): { name: string; args: Ar
     if (frequency) return { name: "list_periodic_tasks", args: { frequency } };
   }
   if (key === "assets" && expectedRead(key, text) === "list_asset_transactions") {
+    if (/(?:退款|退回)/.test(text) && accessFor(text).canWrite(tools.find(t => t.name === "refund_asset_transaction")!)) {
+      const necessity = /非必要支出/.test(text) ? "optional" : /必要支出/.test(text) ? "essential" : undefined;
+      return { name: "list_asset_transactions", args: { type: "expense", ...(necessity && { necessity }) } };
+    }
     const periods = text.match(/本月|这个月|上个月|上月/g);
     if (periods?.length === 1 && !/昨天|今天|本周|上周|近[0-9一二三四五六七八九十]/.test(text)) {
       const now = new Date();
@@ -83,6 +88,14 @@ export function initialRead(key: Module, text: string): { name: string; args: Ar
 
 export function projectRecords(tool: string, records: unknown) {
   if (isObject(records)) {
+    if (tool === "energy_get_today") {
+      const { current, overall, needsRecovery, todayCore, top3, localDate, timezone, lastCompletion, lastCalibration, sleepDue } = records;
+      const tasks = Array.isArray(records.candidates) ? records.candidates.filter(isObject) : [];
+      const recommended = Array.isArray(top3) ? top3.filter(isObject).map(({ id, reason }) => ({
+        id, reason, title: tasks.find(task => task.id === id)?.title,
+      })) : [];
+      return { localDate, timezone, current, overall, needsRecovery, sleepDue, todayCore, lastCalibration, lastCompletion, recommended };
+    }
     if (tool === "get_resin") {
       // Derived countdowns and the full-meter read time change on every
       // request. Preserve absolute recovery times, limits and actual balances.
@@ -112,6 +125,11 @@ export function projectRecords(tool: string, records: unknown) {
       const { level, totalXp, currency } = isObject(user) ? user : {};
       return { level, totalXp, currency, areas, tasksTodo, tasksDone, commissions, routines };
     }
+    if (tool === "get_battle_pass") {
+      const { weekStart, weekEnd, totalXp, cappedXp, cap, level, xpIntoLevel, xpForNext, progress, missions, claimedLevels, rewards } = records;
+      return { weekStart, weekEnd, level, 本级进度: { xpIntoLevel, xpForNext, progress },
+        本周经验: { totalXp, cappedXp, cap }, missions, claimedLevels, rewards };
+    }
     if (tool === "get_assets") {
       const { summary, plan, pools } = records;
       return { summary, plan, pools };
@@ -133,8 +151,8 @@ export function projectRecords(tool: string, records: unknown) {
       });
     }
     if (tool === "list_asset_transactions") {
-      return records.map(({ id, type, occurredAt, amountCents, currencyCode, necessity, sourcePoolType, targetPoolType, counterparty }) =>
-        ({ id, type, occurredAt, amountCents, currencyCode, necessity, sourcePoolType, targetPoolType, counterparty }));
+      return records.map(({ id, type, occurredAt, amountCents, currencyCode, necessity, sourcePoolType, targetPoolType, counterparty, refund }) =>
+        ({ id, type, occurredAt, amountCents, currencyCode, necessity, sourcePoolType, targetPoolType, counterparty, refunded: !!refund }));
     }
   }
   return records;
@@ -150,9 +168,11 @@ export class Evidence {
   readonly targets = new Map<string, string>();
   readonly records = new Map<string, CatRecord>();
   readonly lookups: unknown[] = [];
+  readonly expenses = new Map<string, { amountCents: number; counterparty?: string }>();
+  walletPlan?: WalletPlan;
   private results = new Map<string, string>();
 
-  constructor(private topic = "", readonly focus?: CatRecord) {}
+  constructor(private topic = "", readonly focus?: CatRecord, private readEnergy?: () => Promise<unknown>) {}
 
   remember(record: CatRecord) {
     this.targets.set(record.id, record.title);
@@ -184,7 +204,8 @@ export class Evidence {
       return this.save(tool, args, { total: search.total, offset: search.offset, notes },
         search.total > notes.length, notes.length);
     }
-    const raw = await run(userId, tool, args);
+    const raw = tool.name === "energy_get_today" && this.readEnergy
+      ? await this.readEnergy() : await run(userId, tool, args);
     if (raw == null || typeof raw !== "object" || "error" in raw) throw new Error("Invalid read result");
     const rewards = tool.name === "list_rewards" ? raw : tool.name === "get_inventory" && isObject(raw) ? raw.rewards : null;
     if (Array.isArray(rewards)) {
@@ -208,7 +229,29 @@ export class Evidence {
         length: body.length, offset, nextOffset: end < body.length ? end : undefined,
       }, !complete);
     }
+    if (tool.name === "get_assets" && isObject(raw) && isObject(raw.plan)) {
+      const { livingTargetCents, savingsRateBps, carryLivingTarget } = raw.plan;
+      if (typeof livingTargetCents === "number" && typeof savingsRateBps === "number" && typeof carryLivingTarget === "boolean") {
+        this.walletPlan = { livingTargetCents, savingsRateBps, carryLivingTarget };
+      }
+    }
     let records = projectRecords(tool.name, raw);
+    if (tool.name === "list_asset_transactions" && Array.isArray(records)) {
+      for (const row of records) {
+        if (isObject(row) && row.type === "expense" && !row.refunded && typeof row.amountCents === "number" && typeof row.id === "string") {
+          this.expenses.set(row.id, { amountCents: row.amountCents,
+            counterparty: typeof row.counterparty === "string" ? row.counterparty : undefined });
+        }
+      }
+    }
+    if (tool.name === "get_gacha_status" && isObject(raw) &&
+        !/奖池|奖品|奖励|抽到什么|概率|稀有度/.test(this.topic)) {
+      const { gold, goldPerPull, ready, totalPulls, pullsSinceRare, pullsSinceEpic, fourStarPityAt, softPityAt, hardPityAt, recent } = raw;
+      records = { gold, goldPerPull, ready, totalPulls, pullsSinceRare, pullsSinceEpic, fourStarPityAt, softPityAt, hardPityAt, recent };
+    }
+    if (tool.name === "energy_get_today" && /曲线|时段|逐时|每小时/.test(this.topic) && isObject(raw) && isObject(records)) {
+      records = { ...records, curve: raw.curve };
+    }
     // Match explicit names and previously displayed records BEFORE trimming.
     // The name of a quoted record does not grant access to another module.
     if (Array.isArray(records)) {
@@ -216,7 +259,7 @@ export class Evidence {
       const rank = (item: Args) => {
         if (!isObject(item)) return 0;
         if (this.focus?.id && item.id === this.focus.id) return 4;
-        const name = String(item.title ?? item.name ?? item.objective ?? "");
+        const name = String(item.title ?? item.name ?? item.objective ?? item.counterparty ?? "");
         if (!name) return 0;
         if (terms.includes(name)) return 3;
         if (this.topic.includes(name)) return 2;

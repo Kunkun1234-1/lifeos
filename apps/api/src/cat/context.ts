@@ -17,8 +17,8 @@ export async function catClock(userId: string) {
   return { time: formatYMDInTz(now, timezone) + " " + time + " " + timezone };
 }
 
-export async function catContext(userId: string): Promise<CatContext> {
-  const day = await energyToday(userId);
+export async function catContext(userId: string, snapshot?: Awaited<ReturnType<typeof energyToday>>): Promise<CatContext> {
+  const day = snapshot ?? await energyToday(userId);
   const { localDate, minute, current, candidates } = day;
   const [routines, awaitingReview] = await Promise.all([prisma.routine.findMany({
     where: { userId, archived: false, completions: { none: { date: localDate } } },

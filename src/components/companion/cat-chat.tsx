@@ -58,7 +58,7 @@ export function CatChat() {
     onError(e) { setError(e.message); },
   });
   const usingLocal = model.data?.model === localModelId;
-  const canUseLocal = !!(localModel.data && bridge?.assistantModel && bridge.assistantComplete && !model.data);
+  const canUseLocal = !!(localModel.data && bridge?.assistantModel && bridge.assistantComplete && !usingLocal);
   function chooseLocal() {
     setError("");
     setHistory(false);
@@ -383,8 +383,11 @@ export function CatChat() {
           {model.data && <span role="status" className={styles.deviceInfo}>
             {usingLocal ? "本机模型 · Qwen3 4B" : "桌宠模型 · " + model.data.model}
           </span>}
-          {error && <p role="alert">{error}{/模型|密钥|额度|余额/.test(error) &&
-            <Link href="/settings#settings-ai" onClick={() => setOpen(false)}>检查模型连接</Link>}</p>}
+          {error && <p role="alert">{error}{/模型|密钥|额度|余额/.test(error) && <>
+            {canUseLocal && <button disabled={busy} onClick={chooseLocal}>改用本机模型</button>}
+            {usingLocal && /授权已结束|重新选择/.test(error) && <button disabled={busy} onClick={chooseLocal}>重新启用本机模型</button>}
+            <Link href="/settings#settings-ai" onClick={() => setOpen(false)}>检查模型连接</Link>
+          </>}</p>}
           {waiting ? null : full ? <button className={styles.connect} onClick={() => choose(null)}>已聊满 50 轮，开启新对话</button>
             : !linked && !personal && !settings.isPending ? <Link className={styles.connect} href="/settings#settings-ai" onClick={() => setOpen(false)}>
               <Settings2 />前往 AI 模型设置</Link>

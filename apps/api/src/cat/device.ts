@@ -8,6 +8,7 @@ export const deviceRequest = z.object({
   model: z.enum(["deepseek-flash", "deepseek-v4-pro", localModelId]),
   thinkingMode: z.enum(thinkingModes),
   answers: z.array(z.object({
+    observedAt: z.number().int().nonnegative().optional(),
     tag: z.string().regex(/^[a-f0-9]{64}$/), content: z.string().trim().min(1).max(24000),
   }).strict()).max(8),
 }).strict().refine(d => d.model !== localModelId || d.thinkingMode === "fast");
@@ -21,10 +22,12 @@ export class DeviceInference {
 // permissions, target checks, stored proposal and explicit confirmation.
 export function deviceConnection(userId: string, request: z.infer<typeof deviceRequest>) {
   let cursor = 0;
+  const observedAt = request.answers[0]?.observedAt ?? Date.now();
   const local = request.model === localModelId;
   const config = { endpoint: local ? "lifeos:local" : deepseek, model: request.model, thinkingMode: request.thinkingMode };
   return {
     ...config,
+    observedAt,
     replay: request.answers.length > 0,
     checkComplete() {
       if (cursor !== request.answers.length) throw stale();
@@ -48,7 +51,7 @@ export function deviceConnection(userId: string, request: z.infer<typeof deviceR
       });
       const tag = createHash("sha256").update(JSON.stringify([userId, cursor, { ...payload, messages }])).digest("hex");
       const answer = request.answers[cursor];
-      if (!answer) throw new DeviceInference({ ...payload, tag });
+      if (!answer) throw new DeviceInference({ ...payload, tag, observedAt });
       if (answer.tag !== tag) throw stale();
       cursor++;
       options.onUsage?.({ model: config.model, mode, desktop: true });
