@@ -21,6 +21,7 @@
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		7CA1B2C3D4E5F60718293A01 /* NativeAuthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CA1B2C3D4E5F60718293A03 /* NativeAuthPlugin.swift */; };
 		7CA1B2C3D4E5F60718293A02 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CA1B2C3D4E5F60718293A04 /* MainViewController.swift */; };
+		AC175A008C994C1DB5426E11 /* StartupRecoveryPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC175A008C994C1DB5426E12 /* StartupRecoveryPolicy.swift */; };
 		7CA1B2C3D4E5F60718293A10 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7CA1B2C3D4E5F60718293A12 /* PrivacyInfo.xcprivacy */; };
 		7CA1B2C3D4E5F60718293A11 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7CA1B2C3D4E5F60718293A12 /* PrivacyInfo.xcprivacy */; };
 		94C98BB81278172F29E9C51E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3326DDEE6F5AC841D2C6D341 /* Assets.xcassets */; };
@@ -83,6 +84,7 @@
 		6732F112FF0F4287EF6FAA63 /* CompanionIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CompanionIntents.swift; sourceTree = "<group>"; };
 		7CA1B2C3D4E5F60718293A03 /* NativeAuthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAuthPlugin.swift; sourceTree = "<group>"; };
 		7CA1B2C3D4E5F60718293A04 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
+		AC175A008C994C1DB5426E12 /* StartupRecoveryPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartupRecoveryPolicy.swift; sourceTree = "<group>"; };
 		7CA1B2C3D4E5F60718293A05 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		7CA1B2C3D4E5F60718293A12 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
@@ -149,6 +151,7 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				7CA1B2C3D4E5F60718293A03 /* NativeAuthPlugin.swift */,
 				7CA1B2C3D4E5F60718293A04 /* MainViewController.swift */,
+				AC175A008C994C1DB5426E12 /* StartupRecoveryPolicy.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -328,6 +331,7 @@
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 				7CA1B2C3D4E5F60718293A01 /* NativeAuthPlugin.swift in Sources */,
 				7CA1B2C3D4E5F60718293A02 /* MainViewController.swift in Sources */,
+				AC175A008C994C1DB5426E11 /* StartupRecoveryPolicy.swift in Sources */,
 				FBBA436F819EAE4091EE452C /* CompanionAttributes.swift in Sources */,
 				F68B525CE9EA9906E91864BD /* CompanionEngine.swift in Sources */,
 				C45894733DC8EF014FC61FB3 /* CompanionIntents.swift in Sources */,
