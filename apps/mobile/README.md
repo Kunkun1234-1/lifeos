@@ -2,6 +2,7 @@
 
 Capacitor 8 + Swift Package Manager 的 iOS 应用壳，WebView 默认加载线上站点
 `https://lifeos-topaz-chi.vercel.app`，断网时回退到内置 `offline.html`。
+首次连接超过 15 秒或停在本地回退页时，会给出原生重试按钮；重试使用当前配置的远程地址（不重载本地占位页）。正常连接、超时、离线和恢复状态可执行 `sh apps/mobile/tests/test-startup.sh` 回归测试。
 
 ## 前置条件
 
